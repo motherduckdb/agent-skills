@@ -20,9 +20,9 @@ Store newly minted token secrets immediately — they are shown once.
 - [Endpoint Summary](#endpoint-summary)
 - [Service Account Provisioning](#service-account-provisioning)
 - [Token Lifecycle](#token-lifecycle)
-- [Short-Lived Tokens with Context](#short-lived-tokens-with-context)
 - [Duckling Configuration](#duckling-configuration)
 - [Active Accounts](#active-accounts)
+- [Short-Lived Tokens with Context](#short-lived-tokens-with-context)
 - [Dive Embed Sessions](#dive-embed-sessions)
 - [Error Responses](#error-responses)
 

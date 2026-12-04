@@ -181,7 +181,7 @@ Call `get_flight_guide` (no arguments) first — it returns the current authorin
 
 | Tool | Required | Optional | Notes |
 | --- | --- | --- | --- |
-| `create_flight` | `name`, `source_code` | `requirements_txt`, `config`, `flight_secret_names`, `access_token_name`, `schedule_cron`, `max_runtime_sec`, `instance_type` | Returns flight `id` + `current_version` (1). |
+| `create_flight` | `name`, `source_code` | `requirements_txt`, `config`, `flight_secret_names`, `access_token_name`, `schedule_cron`, `max_runtime_sec`, `instance_type`, `metadata` | Returns flight `id` + `current_version` (1). `metadata.chart` is raw Mermaid without fences (64 KiB max); `chart` is the only supported key. |
 | `update_flight` | `id` | any field above, plus `name` | PATCH; content fields bump the version; `schedule_cron: ""` clears; validate runtime cap first. |
 | `edit_flight_source` | `id`, `edits[]` | — | Each edit: `{old_string, new_string, replace_all?}`; `old_string` must match exactly once unless `replace_all`. Applied sequentially; creates a new version. No prior `get_flight` needed. MCP-only. |
 | `get_flight` | `id` | `version` | Metadata + full version snapshot (source, requirements, config, secrets) in one call. |
@@ -258,7 +258,7 @@ Avoid: `executemany()` (row-by-row under the hood), many small `INSERT` round-tr
 | --- | --- |
 | Run `FAILED`, non-zero `exit_code` | Python exception in `main()` — read `get_flight_logs` for the traceback. |
 | `ImportError` / `ModuleNotFoundError` | Package missing from `requirements_txt` or version mismatch; fix and `update_flight`. |
-| Fails at `duckdb.connect("md:")` with a version error | Unpinned or unsupported `duckdb`; resolve and pin a version from `https://motherduck.com/docs/duckdb-versions.json`. The included examples retain their tested pin for reproducibility. |
+| Fails at `duckdb.connect("md:")` with a version error | Unpinned or unsupported `duckdb`; pin the version `get_flight_guide` names, or the one `https://api.motherduck.com/latest_supported_duckdb_version.txt` returns. |
 | `KeyError` on a secret env var | The secret was not included in `flight_secret_names`, the parameter name differs from the expected uppercase key, or the code chose the wrong namespaced alias. |
 | `MOTHERDUCK_TOKEN` missing | Wrong `access_token_name` label. |
 | Schedule didn't fire | Schedule `disabled`, or the cron is UTC and you expected local time. |

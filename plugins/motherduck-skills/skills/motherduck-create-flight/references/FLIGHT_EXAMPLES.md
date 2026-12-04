@@ -700,7 +700,7 @@ create_flight(
 )
 ```
 
-   With SQL, the same call is `FROM MD_CREATE_FLIGHT(name := ..., source_code := ..., requirements_txt := ..., flight_secret_names := ['pg'], config := MAP {...})`. Leave `instance_type` out: the plan default always works, and a size the plan doesn't allow is rejected.
+   With SQL, the same call is `FROM MD_CREATE_FLIGHT(name := ..., source_code := ..., requirements_txt := ..., flight_secret_names := ['pg'], config := MAP {...}, metadata := MAP {'chart': '<mermaid>'})`. Leave `instance_type` out: the plan default always works, and a size the plan doesn't allow is rejected.
 3. Trigger one on-demand run (`run_flight`), poll `get_flight_run` until terminal when available (otherwise use `list_flight_runs`), and read `get_flight_logs`. Fix issues with `edit_flight_source`.
 4. Attach the schedule only after a clean run: `update_flight(id, schedule_cron = "0 6 * * *")` — cron is UTC, and schedule changes do not create a new version.
 

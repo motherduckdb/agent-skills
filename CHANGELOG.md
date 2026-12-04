@@ -19,7 +19,7 @@ Customer-facing release notes for MotherDuck Skills. Each section becomes the Gi
 - `motherduck-load-data`: attached Iceberg catalogs, including Microsoft Fabric OneLake, `table_resolution = 'eager'`, and the `__` placeholder column.
 - `motherduck-connect` and `motherduck-enable-self-serve-analytics`: Sigma (public beta) and the MotherDuck for Excel add-in (preview).
 - `motherduck-security-governance`: Azure regions (`eastus`, `uksouth`), SCIM role assignment from the IdP, and Dive and Flight grantee functions.
-- `motherduck-cli`: Dive sharing through `motherduck query`, `dive list --all`, and `guide push --access` as the only way to change a Guide's sharing.
+- `motherduck-cli`: Dive sharing through `motherduck query`, `dive list --all`, and `guide push --access` as the only CLI way to change a Guide's sharing.
 
 ### Changed
 

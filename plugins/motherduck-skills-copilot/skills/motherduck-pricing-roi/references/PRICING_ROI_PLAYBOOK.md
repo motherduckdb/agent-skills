@@ -165,11 +165,12 @@ SELECT
   sum(queries) AS queries
 FROM MD_INFORMATION_SCHEMA.COMPUTE_USAGE
 WHERE start_time >= now() - INTERVAL 30 DAY
+  AND duckling_size <> 'Pulse'
 GROUP BY ALL
 ORDER BY approx_billed_hours DESC;
 ```
 
-- The hours formula holds for Standard, Jumbo, Mega, and Giga, which bill on wall-clock uptime including cooldown. Pulse bills per query, so leave Pulse rows out of the hours estimate.
+- The hours formula holds for Standard, Jumbo, Mega, and Giga, which bill on wall-clock uptime including cooldown. Pulse bills per query, so the query leaves Pulse rows out.
 - Expect small differences from the invoice; uptime is capped at 3,600 seconds per row.
 - Usage is per user or service account, not per database. Per-customer chargeback still needs a service account per customer.
 - `MD_INFORMATION_SCHEMA.AGENT_USAGE` (preview) has one row per Agent Chat turn with `ai_units`, `user_name`, and `session_id`; filter `surface = 'chat'`.

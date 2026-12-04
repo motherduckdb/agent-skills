@@ -13,7 +13,7 @@ Advanced reference for data ingestion into MotherDuck. Covers format-specific op
 | JSON Advanced Options | Format types, nested JSON extraction |
 | Cloud Storage Authentication | S3, GCS, Azure secrets and credential options |
 | Delta Lake Ingestion | `delta_scan` patterns |
-| Iceberg Ingestion | `iceberg_scan` patterns |
+| Iceberg Ingestion | `iceberg_scan` patterns, attached Iceberg REST catalogs (OneLake) |
 | Large Dataset Strategies | Filter during load, partitioned loads, column pruning, `COPY` / `COPY TO` |
 | Database Replication Patterns | PostgreSQL, MySQL, MongoDB, API sources via dlt |
 | Troubleshooting | Common load failures and fixes |
@@ -477,7 +477,7 @@ SELECT * FROM onelake_lakehouse.dbo.orders;
 ```
 
 - Microsoft Fabric OneLake: the catalog secret is `TYPE ICEBERG` with an Entra ID service principal; add a `TYPE AZURE` secret only to read OneLake paths with `delta_scan`/`iceberg_scan` or to CTAS into a new OneLake table. Without `read_only`, OneLake tables accept `CREATE`, `INSERT`, `UPDATE`, `DELETE`, and `MERGE`.
-- Listing views (`information_schema.columns`, `duckdb_columns()`, `SHOW ALL TABLES`) show a placeholder column `__` of type `UNKNOWN` until a table is described or queried. To list real columns for every table, set `ALTER DATABASE my_datalake SET table_resolution = 'eager'` (one catalog request per table). `DESCRIBE` and queries always use the real schema.
+- Listing views (`information_schema.columns`, `duckdb_columns()`, `SHOW ALL TABLES`) show a placeholder column `__` of type `UNKNOWN` until a table is described or queried. To list real columns for every table, set `ALTER DATABASE onelake_lakehouse SET table_resolution = 'eager'` (one catalog request per table). `DESCRIBE` and queries always use the real schema.
 - `DROP DATABASE` on an Iceberg database removes only the attachment; the catalog and data stay.
 
 ---
