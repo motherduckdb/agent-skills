@@ -2,6 +2,28 @@
 
 Customer-facing release notes for MotherDuck Skills. Each section becomes the GitHub release notes for its tag, and editing a published section updates that release when the change merges to `main`.
 
+## 3.5.0
+
+### Highlights
+
+- **DuckDB 2.0.1 everywhere.** The `dlt + dbt + MotherDuck` reference pipeline, the MotherDuck artifact test harness, and snippet validation now pin DuckDB 2.0.1, matching the Flight and client guidance from 3.4.0.
+
+### Changed
+
+- `motherduck-build-data-pipeline`: the `dlt-dbt-motherduck-project` reference pins `duckdb==2.0.1` (was 1.5.1) and its `uv.lock` is regenerated. `dlt` 1.24.0 and `dbt-duckdb` 1.10.1 are unchanged; a local dlt load plus `dbt build` passes 13 of 13 on 2.0.1.
+- The MotherDuck artifact tests default `MOTHERDUCK_DUCKDB_VERSION` to 2.0.1 (was 1.5.4). Set the variable to test another supported version.
+- Snippet validation in CI, release, and the contributor docs runs on `duckdb==2.0.1` instead of the latest upstream DuckDB, so it tracks the version MotherDuck supports.
+
+### Upgrade notes
+
+- **Reference pipeline:** run `uv sync` in `dlt-dbt-motherduck-project` to pick up DuckDB 2.0.1. Projects copied from it can keep 1.5.x, which MotherDuck still supports, but can't use 2.0.0.
+- **Claude Code:** `/plugin update motherduck-skills@motherduck-skills`
+- **GitHub Copilot CLI:** `/plugin update motherduck@motherduck-skills`
+- **Codex:** update **MotherDuck Skills** from `/plugins`.
+- **Gemini CLI:** `gemini extensions update motherduck-skills`
+- **Google Antigravity:** update the `motherduck` plugin.
+- **Skills CLI:** `npx -y skills update -g` (or `-p` for project installs).
+
 ## 3.4.0
 
 ### Highlights
