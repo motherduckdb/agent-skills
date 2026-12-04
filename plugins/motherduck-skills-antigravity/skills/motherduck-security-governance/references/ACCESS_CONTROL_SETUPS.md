@@ -21,7 +21,7 @@ How MotherDuck access works layer by layer, and the setups customers build from 
 - **Include patterns pick tables (table-level security).** `INCLUDE_PATTERN 'reporting.*, main.orders'` limits a share to matching tables and views for every grantee. Audiences that need different tables need different shares.
 - **Secure views pick rows, columns, and values (row-level, column-level security, masking).** Secure views on a share filter rows, drop columns, or mask values per consumer, keyed on `current_email()`, `current_user`, or `is_role_in_session()`. See `motherduck-share-data` for syntax and limits. A table a share exposes without a replacing secure view stays fully readable.
 - **Tokens carry an identity, not a policy.** A `read_write` token can do whatever its account can. A `read_scaling` token reads through replicas and sees everything its account sees, so a writer's read-scaling token is not a curated reader. For a curated reader, use a separate account that only holds share grants.
-- **Other grants.** `GRANT RUN ON FLIGHT` lets others start a Flight that runs with the owner's credentials. Dives are visible to the org but read data only through shares the viewer can read. Guides are `user` or `organization` access. These are separate from data grants; review them in the same access review.
+- **Other grants.** `GRANT RUN ON FLIGHT` lets others start a Flight that runs with the owner's credentials. New Dives are private; `GRANT READ ON DIVE` controls who opens one, and it reads data only through shares the viewer can read. Guides are `user` or `organization` access. These are separate from data grants; review them in the same access review.
 - **Transport.** All client connections use TLS; for PostgreSQL-protocol clients set `sslmode=verify-full` (see `motherduck-connect`).
 
 ## Pick the Mechanism
@@ -110,5 +110,5 @@ resource "motherduck_share_grant" "finance" {
 
 - A clean plan proves only that the managed grants exist. It does not prove that no other grants exist, and `apply` does not revoke grants Terraform does not own.
 - Audit drift against an explicit allowlist: the provider's `share-access-audit` example compares `motherduck_share_grants` with expected grants, and `role-access-audit` compares role members and inheritance. Both are read-only; run them in CI with failure on drift.
-- In SQL: `SHOW ALL ROLES`, `SHOW ROLES TO USER <user>`, `SHOW USERS OF ROLE <role>`, `SHOW GRANTS ON SHARE <share>`, `SHOW SECURE VIEWS ON SHARE <share>`, `SHOW GRANTS ON FLIGHT '<id>'`.
+- In SQL: `SHOW ALL ROLES`, `SHOW ROLES TO USER <user>`, `SHOW USERS OF ROLE <role>`, `SHOW GRANTS ON SHARE <share>`, `SHOW SECURE VIEWS ON SHARE <share>`, `md_list_flight_grantees('<id>'::UUID)`, `md_list_dive_grantees('<id>'::UUID)`.
 - Prove it live with real reader credentials: expected reads succeed, writes fail, hidden tables and columns are absent, other tenants' shares cannot be attached, and each role sees only its rows.

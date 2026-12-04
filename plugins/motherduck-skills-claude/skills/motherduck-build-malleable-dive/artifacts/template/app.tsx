@@ -607,7 +607,7 @@ function MemoryPage({ db, nav }: any) {
 		{ ...table('mem-prefs', 'What viewers did', 'event', prefs, [['target', 'On', 'text'], ['value', 'Value', 'text'], ['n', 'Times', 'count']]) },
 		table('mem-versions', 'Prompt versions', 'prompt version', versions, [['model', 'Model', 'text'], ['runs', 'Runs', 'count'], ['seconds', 'Seconds', 'number'], ['grounded', 'Numbers grounded', 'pct'], ['eval_plan', 'Eval: plan', 'pct'], ['eval_grounded', 'Eval: grounded', 'pct'], ['thumbs_up', 'Useful', 'count'], ['thumbs_down', 'Not useful', 'count']]),
 	];
-	const loading = runs.isLoading || ins.isLoading;
+	const loading = runs.isPending || ins.isPending;
 	return (
 		<div className="space-y-10">
 			<header className="space-y-2">
@@ -1128,7 +1128,7 @@ export default function GenerativeBriefing() {
 						<Callout tone="critical" title="This generation failed">
 							{current.error || 'No error message was recorded.'} Ask again, or rephrase the question.
 						</Callout>
-					) : list.isLoading || specQ.isLoading ? (
+					) : list.isPending || (currentId != null && specQ.isPending) ? (
 						<div className="space-y-6">
 							<Skeleton h={14} w="20%" />
 							<Skeleton h={40} w="55%" />

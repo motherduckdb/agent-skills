@@ -25,6 +25,7 @@ license: MIT
 - Choose the operating mode deliberately: fully managed for easiest evaluation, BYOB for customer bucket ownership, own compute only when the compute boundary matters too.
 - Document the fallback to native MotherDuck storage if the DuckLake requirement is weak, unverified, or only about future portability.
 - For data inlining, sorted tables, bucket partitioning, deletion vectors, or extension behavior, verify the current MotherDuck DuckLake docs and DuckDB/DuckLake version matrix before giving syntax guarantees.
+- MotherDuck does not support DuckLake 1.1 catalogs yet (DuckDB 2.0 ships it upstream); keep DuckLake databases on the version MotherDuck manages and check the release notes before promising 1.1 features.
 - Do not infer MotherDuck client/runtime support from upstream DuckDB release notes alone; check the MotherDuck lifecycle docs when the exact DuckDB version matters.
 - Keep the MotherDuck product surface separate from raw DuckLake-extension assumptions.
 - Fine-grained sharing (`INCLUDE_PATTERN` and secure views for rows, columns, and masking) works on fully managed DuckLake only, not on BYOB databases with their own `DATA_PATH`. Such shares must be `UPDATE AUTOMATIC`, and consumers lose time travel and DuckLake metadata functions. If per-audience access control matters, that is a reason to choose fully managed over BYOB. Persisted Iceberg catalogs cannot be shared.

@@ -27,23 +27,23 @@ const N = (v: unknown): number => (v != null ? Number(v) : 0);
 const COLORS = ["#0777b3", "#bd4e35", "#2d7a00", "#e18727", "#638CAD", "#adadad"];
 
 export default function SalesDashboard() {
-  const { data: kpiData, isLoading: kpiLoading, isError: kpiError, error: kpiMsg } = useSQLQuery(`
+  const { data: kpiData, isPending: kpiLoading, isError: kpiError, error: kpiMsg } = useSQLQuery(`
     SELECT SUM(revenue) AS total_revenue, COUNT(DISTINCT order_id) AS order_count,
            ROUND(AVG(revenue), 2) AS avg_order_value, COUNT(DISTINCT customer_id) AS customer_count
     FROM "my_db"."main"."orders"
   `);
   const kpiRows = Array.isArray(kpiData) ? kpiData : [];
-  const { data: trendData, isLoading: trendLoading } = useSQLQuery(`
+  const { data: trendData, isPending: trendLoading } = useSQLQuery(`
     SELECT strftime(date_trunc('month', order_date), '%Y-%m') AS month, SUM(revenue) AS revenue
     FROM "my_db"."main"."orders" GROUP BY 1 ORDER BY 1
   `);
   const trendRows = Array.isArray(trendData) ? trendData : [];
-  const { data: catData, isLoading: catLoading } = useSQLQuery(`
+  const { data: catData, isPending: catLoading } = useSQLQuery(`
     SELECT category, SUM(revenue) AS revenue
     FROM "my_db"."main"."order_items" GROUP BY 1 ORDER BY 2 DESC LIMIT 8
   `);
   const catRows = Array.isArray(catData) ? catData : [];
-  const { data: detailData, isLoading: detailLoading } = useSQLQuery(`
+  const { data: detailData, isPending: detailLoading } = useSQLQuery(`
     SELECT product_name, category, SUM(revenue) AS revenue, COUNT(*) AS orders
     FROM "my_db"."main"."order_items" GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 10
   `);
@@ -175,7 +175,7 @@ const N = (v: unknown): number => (v != null ? Number(v) : 0);
 const COLORS = ["#0777b3", "#bd4e35", "#2d7a00", "#e18727", "#638CAD", "#adadad"];
 
 export default function ProductAnalyticsDashboard() {
-  const { data: kpiData, isLoading: kpiLoading, isError: kpiError, error: kpiMsg } = useSQLQuery(`
+  const { data: kpiData, isPending: kpiLoading, isError: kpiError, error: kpiMsg } = useSQLQuery(`
     SELECT COUNT(DISTINCT user_id) AS active_users, COUNT(DISTINCT session_id) AS total_sessions,
            ROUND(AVG(session_duration_sec) / 60.0, 1) AS avg_session_min,
            ROUND(100.0 * SUM(CASE WHEN converted = true THEN 1 ELSE 0 END) / COUNT(*), 1) AS conversion_rate
@@ -183,7 +183,7 @@ export default function ProductAnalyticsDashboard() {
     WHERE session_start >= CURRENT_DATE - INTERVAL 30 DAY
   `);
   const kpiRows = Array.isArray(kpiData) ? kpiData : [];
-  const { data: dauData, isLoading: dauLoading } = useSQLQuery(`
+  const { data: dauData, isPending: dauLoading } = useSQLQuery(`
     SELECT strftime(date_trunc('day', session_start), '%Y-%m-%d') AS day,
            COUNT(DISTINCT user_id) AS active_users
     FROM "product_db"."main"."sessions"
@@ -191,14 +191,14 @@ export default function ProductAnalyticsDashboard() {
     GROUP BY 1 ORDER BY 1
   `);
   const dauRows = Array.isArray(dauData) ? dauData : [];
-  const { data: featureData, isLoading: featureLoading } = useSQLQuery(`
+  const { data: featureData, isPending: featureLoading } = useSQLQuery(`
     SELECT feature_name, COUNT(*) AS usage_count
     FROM "product_db"."main"."feature_events"
     WHERE event_time >= CURRENT_DATE - INTERVAL 30 DAY
     GROUP BY 1 ORDER BY 2 DESC LIMIT 8
   `);
   const featureRows = Array.isArray(featureData) ? featureData : [];
-  const { data: pageData, isLoading: pageLoading } = useSQLQuery(`
+  const { data: pageData, isPending: pageLoading } = useSQLQuery(`
     SELECT page_path, COUNT(*) AS views, COUNT(DISTINCT user_id) AS unique_visitors
     FROM "product_db"."main"."page_views"
     WHERE view_time >= CURRENT_DATE - INTERVAL 30 DAY
@@ -335,7 +335,7 @@ const N = (v: unknown): number => (v != null ? Number(v) : 0);
 const COLORS = ["#0777b3", "#bd4e35", "#2d7a00", "#e18727", "#638CAD", "#adadad"];
 
 export default function OperationalMetricsDashboard() {
-  const { data: kpiData, isLoading: kpiLoading, isError: kpiError, error: kpiMsg } = useSQLQuery(`
+  const { data: kpiData, isPending: kpiLoading, isError: kpiError, error: kpiMsg } = useSQLQuery(`
     SELECT COUNT(*) AS total_requests,
            ROUND(100.0 * SUM(CASE WHEN status_code >= 500 THEN 1 ELSE 0 END) / COUNT(*), 2) AS error_rate,
            ROUND(quantile_cont(latency_ms, 0.95), 0) AS p95_latency_ms,
@@ -343,14 +343,14 @@ export default function OperationalMetricsDashboard() {
     FROM "ops_db"."main"."requests" WHERE request_time >= CURRENT_DATE - INTERVAL 24 HOUR
   `);
   const kpiRows = Array.isArray(kpiData) ? kpiData : [];
-  const { data: volumeData, isLoading: volumeLoading } = useSQLQuery(`
+  const { data: volumeData, isPending: volumeLoading } = useSQLQuery(`
     SELECT strftime(date_trunc('hour', request_time), '%Y-%m-%d %H:00') AS hour, COUNT(*) AS requests
     FROM "ops_db"."main"."requests"
     WHERE request_time >= CURRENT_DATE - INTERVAL 24 HOUR
     GROUP BY 1 ORDER BY 1
   `);
   const volumeRows = Array.isArray(volumeData) ? volumeData : [];
-  const { data: errorData, isLoading: errorLoading } = useSQLQuery(`
+  const { data: errorData, isPending: errorLoading } = useSQLQuery(`
     SELECT endpoint,
            ROUND(100.0 * SUM(CASE WHEN status_code >= 500 THEN 1 ELSE 0 END) / COUNT(*), 2) AS error_rate
     FROM "ops_db"."main"."requests"
@@ -358,7 +358,7 @@ export default function OperationalMetricsDashboard() {
     GROUP BY 1 HAVING COUNT(*) >= 10 ORDER BY 2 DESC LIMIT 8
   `);
   const errorRows = Array.isArray(errorData) ? errorData : [];
-  const { data: slowData, isLoading: slowLoading } = useSQLQuery(`
+  const { data: slowData, isPending: slowLoading } = useSQLQuery(`
     SELECT endpoint, COUNT(*) AS requests, ROUND(AVG(latency_ms), 0) AS avg_latency_ms,
            ROUND(quantile_cont(latency_ms, 0.95), 0) AS p95_latency_ms,
            ROUND(quantile_cont(latency_ms, 0.99), 0) AS p99_latency_ms

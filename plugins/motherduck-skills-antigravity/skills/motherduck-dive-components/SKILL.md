@@ -56,7 +56,7 @@ export default function DailyVisits() {
 	return (
 		<ThemeCtx.Provider value={makeTheme('motherduck')}>
 			<Card title={block.title} icon={componentIcon(block.type)}>
-				{q.isLoading ? <Skeleton h={140} /> : <BlockView block={block} />}
+				{q.isPending ? <Skeleton h={140} /> : <BlockView block={block} />}
 			</Card>
 		</ThemeCtx.Provider>
 	);

@@ -45,10 +45,10 @@ function Skeleton({ theme, height }: { theme: Theme; height: number }) {
 }
 
 function SectionState({ query, theme, height, empty, children }: {
-  query: { isLoading?: boolean; isError?: boolean; error?: unknown; data?: unknown };
+  query: { isPending?: boolean; isError?: boolean; error?: unknown; data?: unknown };
   theme: Theme; height: number; empty: string; children: React.ReactNode;
 }) {
-  if (query.isLoading) return <Skeleton theme={theme} height={height} />;
+  if (query.isPending) return <Skeleton theme={theme} height={height} />;
   if (query.isError) return <p role="alert" className="text-sm" style={{ color: theme.danger }}>Could not load: {String(query.error)}</p>;
   if (rowsOf(query).length === 0) return <p className="text-sm" style={{ color: theme.muted }}>{empty}</p>;
   return <>{children}</>;
@@ -140,7 +140,7 @@ export default function RevenueDive() {
       <section aria-label="Key metrics" className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-4">
         {kpiItems.map((item) => (
           <div key={item.label}>
-            {kpis.isLoading ? <Skeleton theme={theme} height={48} /> : <p className="text-3xl font-bold md:text-4xl">{kpis.isError ? "–" : item.value}</p>}
+            {kpis.isPending ? <Skeleton theme={theme} height={48} /> : <p className="text-3xl font-bold md:text-4xl">{kpis.isError ? "–" : item.value}</p>}
             <p className="text-sm" style={{ color: theme.muted }}>{item.label}</p>
           </div>
         ))}
@@ -165,7 +165,7 @@ export default function RevenueDive() {
         <section aria-label="Top products">
           <div className="mb-2 flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold">Top products</h2>
-            <Control theme={theme} onClick={exportTop} disabled={top.isLoading}>
+            <Control theme={theme} onClick={exportTop} disabled={top.isPending}>
               <Download size={16} /> CSV
             </Control>
           </div>

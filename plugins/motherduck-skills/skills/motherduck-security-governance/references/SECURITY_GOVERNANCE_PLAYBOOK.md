@@ -98,7 +98,8 @@ If the design claims governed distribution, also ask:
 ## Region and Residency Guidance
 
 - Treat region and residency as first-class architectural constraints.
-- Verify current public region availability before answering; do not preserve a region list in durable guidance.
+- Verify current public region availability before answering; do not preserve a region list in durable guidance. As of December 2026: six AWS regions plus Azure East US (`eastus`) and UK South (`uksouth`), chosen at organization creation and never changeable. `uksouth` keeps data storage and processing in the UK. Bring Your Own Compute (a private region in the customer's AWS account) isn't available on Azure.
+- Shares are region-scoped and don't cross between AWS and Azure organizations; plan cross-cloud data movement explicitly.
 - Distinguish clearly between:
   - region availability
   - data residency expectations
@@ -111,7 +112,9 @@ AI features move data differently from queries. Check each one the design uses:
 |---|---|---|
 | `prompt_jev()` | TypeSafe servers in the US for every MotherDuck region; input text or images, instructions, and labels are sent; only the token count is kept | Off by default in EU regions; Admins toggle it on the AI Features settings page or disable all AI functions |
 | `prompt()` | US processing for US regions, European processing for Dublin (`eu-west-1`); Asia Pacific regions use a US endpoint | AI Features settings; contact support before use under residency rules; verify other regions and `embedding()` in current docs |
-| Agent Chat (in-app agent, AI Chat in Dives) | Amazon Bedrock in the organization's geography (US or Europe), zero data retention | Admins toggle it on the AI Features settings page |
+| Agent Chat (in-app agent, AI Chat in Dives) | Amazon Bedrock in the organization's geography (US or Europe; Azure `eastus` uses US regions, `uksouth` uses AWS London only), zero data retention | Admins toggle it on the AI Features settings page |
+| `prompt()` on Azure | `eastus` processed in the US, `uksouth` processed in Europe | AI Features settings |
+| Agent Chat web search | Requests processed in the US | Off by default; Admins enable **Web Search for Agent Chat** |
 
 Verify this table against current docs before giving a residency answer; AI feature routing changes often.
 
@@ -132,6 +135,7 @@ If the user is really asking for a residency guarantee or legal assurance, direc
 - A user's effective permissions are the union of all assigned roles. Revoking one role does not remove access supplied by another.
 - Grant restricted Shares to the lowest role that should receive them. Inheriting roles receive the same grant.
 - A roleless user can sign in but has no data access until a role is assigned.
+- With SCIM role assignment (Enterprise), the IdP is the source of truth for user roles: roles map by name (preset or custom, case-insensitive), each sync replaces a user's roles, a user without any IdP role loses access, and MotherDuck refuses a switch that would leave no active Admin. Service account roles stay managed in MotherDuck. Audit role drift in the IdP, not with `GRANT ROLE`.
 - Public share links sit outside role grants; treat them as a separate exposure path.
 
 Audit the live state before making a governance claim:
@@ -150,9 +154,11 @@ Custom roles are available on Business and Enterprise.
 Flight run grants are a separate privilege:
 
 ```sql
-SHOW GRANTS ON FLIGHT '<flight_id>';
-SELECT * FROM MD_LIST_FLIGHT_GRANTEES('<flight_id>'::UUID);
+SELECT * FROM md_list_flight_grantees('<flight_id>'::UUID);
+SELECT * FROM md_list_dive_grantees('<dive_id>'::UUID);
 ```
+
+Dive `READ` grants (`GRANT READ ON DIVE '<dive_id>' TO ROLE analysts`) decide who can open a Dive; new Dives are private. They don't grant the Dive's data or Flights, and revoking one leaves the person's share and `run` grants in place, so audit all three.
 
 A run always uses the Flight owner's token, secrets, and database permissions, so a `RUN` grant to `ORGANIZATION` lets every member and service account trigger writes the owner can make. Only the owner can add grants; Admins can list and revoke them and can cancel any run. Agents should recommend grants and apply them only after explicit confirmation; sharing a Dive does not imply one. Removing someone's access to a Dive leaves their `run` grant in place, so include Flight grants in access reviews and offboarding.
 

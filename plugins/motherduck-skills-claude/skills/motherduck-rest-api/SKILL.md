@@ -29,7 +29,8 @@ license: MIT
 - Never expose generated access tokens in logs, browser code, client bundles, or committed files.
 - Confirm destructive deletes with the user. Deleting a user permanently deletes that user and all of their data.
 - Treat agent/account signup (`motherduck new` or the public signup flow) as separate from the organization Admin REST API. Never create an account because an admin token is unavailable.
-- For Dive embed sessions, keep `initial_state` JSON-serializable and within the documented size limits; validate iframe state, navigation, and export messages in the host application.
+- To give an end user or tenant a token that only sees its own rows, mint a read-scaling token with `POST /v1/tokens/short-lived` and a `context` map, called with the service account's own token (not the admin token); secure views filter on `session_context()`. Embed sessions take the same `context`.
+- For Dive embed sessions, share the Dive with the target service account first (new Dives are private), use `session_name` rather than the legacy `session_hint`, and keep `initial_state` JSON-serializable and within the documented size limits; validate iframe state, navigation, and export messages in the host application.
 
 ## Workflow
 

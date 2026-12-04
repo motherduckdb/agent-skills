@@ -24,19 +24,22 @@ Every template follows the same contract; preserve these when adapting:
 - `CREATE DATABASE IF NOT EXISTS` / `CREATE SCHEMA IF NOT EXISTS` bootstrap so the first run works on a fresh account.
 - Idempotent writes (merge, atomic `CREATE OR REPLACE`, or partition `DELETE` + `INSERT`) plus an append-only run ledger with `run_at TIMESTAMPTZ` first.
 - `print()`/`logging` to stdout (captured as run logs); exit non-zero on failure.
-- Flight Explainer instrumentation on by default: a `# @flight` Mermaid step chart at the top of the file and a `mark(step, status, ...)` helper that prints `@flight-run` lines with `flush=True` at each step boundary. It costs a few lines and only applies to runs that start after it is added.
-- Pinned `requirements_txt` with the examples' tested `duckdb==1.5.2`. Before adapting a template for deployment, resolve the highest supported version from `https://motherduck.com/docs/duckdb-versions.json` and retest.
+- Flight Explainer instrumentation on by default: a Mermaid step chart stored in `metadata.chart` (never in the source) and a `mark(step, status, ...)` helper that prints `@flight-run` lines with `flush=True` at each step boundary. Node ids in the chart must match the step names `mark()` prints. It costs a few lines and only applies to runs that start after it is added.
+- Pinned `requirements_txt` with `duckdb==2.0.1`, the version the Flight runtime pins as of December 2026. Before deploying, check `https://api.motherduck.com/latest_supported_duckdb_version.txt` and pin that version.
 
 ## Example: dlt Ingestion Flight
 
 Runs a dlt pipeline into MotherDuck on a schedule: Parquet loader files, schema evolution, merge semantics keyed on `PRIMARY_KEY`, and a run ledger. The demo source is public GitHub repo metadata (no credentials) so a fresh deploy produces a successful run; replace `repo_rows` with any dlt source — an API, a database, a filesystem, or a dlt verified source.
 
+Chart, passed as `metadata.chart` (raw Mermaid, no fences) when you create the Flight:
+
+```mermaid
+flowchart TD
+  bootstrap[Create destination database]:::query --> load[Load source with dlt]:::load
+  load --> ledger[Record run ledger]:::load
+```
+
 ```python
-# @flight
-#   flowchart TD
-#     bootstrap[Create destination database]:::query --> load[Load source with dlt]:::load
-#     load --> ledger[Record run ledger]:::load
-# @end-flight
 import os
 import re
 from collections.abc import Iterator
@@ -178,7 +181,7 @@ if __name__ == "__main__":
 `requirements_txt`:
 
 ```text
-duckdb==1.5.2
+duckdb==2.0.1
 dlt[motherduck]==1.27.0
 httpx==0.28.1
 ```
@@ -205,13 +208,16 @@ CREATE SECRET pg IN motherduck (
 );
 ```
 
+Chart, passed as `metadata.chart` (raw Mermaid, no fences) when you create the Flight:
+
+```mermaid
+flowchart TD
+  attach[Attach Postgres]:::extract --> discover[Discover tables]:::query
+  discover --> copy[Copy each table]:::load
+  copy --> verify{All tables copied?}:::check
+```
+
 ```python
-# @flight
-#   flowchart TD
-#     attach[Attach Postgres]:::extract --> discover[Discover tables]:::query
-#     discover --> copy[Copy each table]:::load
-#     copy --> verify{All tables copied?}:::check
-# @end-flight
 """
 Postgres -> MotherDuck batch ELT flight
 
@@ -513,7 +519,7 @@ if __name__ == "__main__":
 `requirements_txt` — the `postgres` extension is a DuckDB core extension loaded at runtime (`INSTALL postgres; LOAD postgres`), not a pip package, so there is no pip Postgres client dependency:
 
 ```text
-duckdb==1.5.2
+duckdb==2.0.1
 tenacity==9.0.0
 ```
 
@@ -521,13 +527,16 @@ tenacity==9.0.0
 
 Refreshes exactly one Hive partition of a MotherDuck table from partitioned Parquet in S3 on each run: schema inferred once via a zero-row CTAS, then `DELETE` + `INSERT` scoped to the partition so DuckDB prunes every other partition folder. Defaults read the public DuckDB PyPI download stats, partitioned by `year`. Override `LOAD_PARTITION` per run (via `run_flight` config overrides) to backfill specific partitions.
 
+Chart, passed as `metadata.chart` (raw Mermaid, no fences) when you create the Flight:
+
+```mermaid
+flowchart TD
+  bootstrap[Create destination]:::query --> replace[Replace one partition]:::load
+  replace --> verify[Count partition rows]:::check
+  verify --> ledger[Record run ledger]:::load
+```
+
 ```python
-# @flight
-#   flowchart TD
-#     bootstrap[Create destination]:::query --> replace[Replace one partition]:::load
-#     replace --> verify[Count partition rows]:::check
-#     verify --> ledger[Record run ledger]:::load
-# @end-flight
 import os
 import re
 from datetime import datetime, timezone
@@ -670,7 +679,7 @@ if __name__ == "__main__":
 `requirements_txt`:
 
 ```text
-duckdb==1.5.2
+duckdb==2.0.1
 ```
 
 Private buckets need an account-level `TYPE S3` secret (read by the engine, not env-injected); the default public bucket needs none.
@@ -684,13 +693,14 @@ Private buckets need an account-level `TYPE S3` secret (read by the engine, not 
 create_flight(
   name = "postgres-nightly-mirror",
   source_code = <flight source above>,
-  requirements_txt = "duckdb==1.5.2\ntenacity==9.0.0\n",
+  requirements_txt = "duckdb==2.0.1\ntenacity==9.0.0\n",
   flight_secret_names = ["pg"],
   config = { "TARGET_DATABASE": "postgres_ingest", "EXCLUDED_SCHEMAS": "audit,scratch" },
+  metadata = { "chart": <the template's Mermaid chart> },
 )
 ```
 
-   With SQL, the same call is `FROM MD_CREATE_FLIGHT(name := ..., source_code := ..., requirements_txt := ..., flight_secret_names := ['pg'], config := MAP {...})`.
+   With SQL, the same call is `FROM MD_CREATE_FLIGHT(name := ..., source_code := ..., requirements_txt := ..., flight_secret_names := ['pg'], config := MAP {...}, metadata := MAP {'chart': '<mermaid>'})`. Leave `instance_type` out: the plan default always works, and a size the plan doesn't allow is rejected.
 3. Trigger one on-demand run (`run_flight`), poll `get_flight_run` until terminal when available (otherwise use `list_flight_runs`), and read `get_flight_logs`. Fix issues with `edit_flight_source`.
 4. Attach the schedule only after a clean run: `update_flight(id, schedule_cron = "0 6 * * *")` — cron is UTC, and schedule changes do not create a new version.
 

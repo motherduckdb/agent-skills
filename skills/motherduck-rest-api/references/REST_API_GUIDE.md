@@ -22,6 +22,7 @@ Store newly minted token secrets immediately — they are shown once.
 - [Token Lifecycle](#token-lifecycle)
 - [Duckling Configuration](#duckling-configuration)
 - [Active Accounts](#active-accounts)
+- [Short-Lived Tokens with Context](#short-lived-tokens-with-context)
 - [Dive Embed Sessions](#dive-embed-sessions)
 - [Error Responses](#error-responses)
 
@@ -60,7 +61,8 @@ Operational rules:
 | Get Duckling config | `get_duckling_config` | `GET /v1/users/{username}/instances` | Requires admin role. |
 | Set Duckling config | `set_duckling_config` | `PUT /v1/users/{username}/instances` | Requires both `read_write` and `read_scaling`. |
 | Get active accounts | — | `GET /v1/active_accounts` | Verify lifecycle status and response shape in the current OpenAPI spec. |
-| Create Dive embed session | `create_dive_embed_session` | `POST /v1/dives/{dive_id}/embed-session` | Requires service-account `username`; optional `session_hint`. |
+| Mint short-lived token | — | `POST /v1/tokens/short-lived` | Caller's own token, not an admin token. `token_type: "read_scaling"` required; optional `context` map for `session_context()`. |
+| Create Dive embed session | `create_dive_embed_session` | `POST /v1/dives/{dive_id}/embed-session` | Requires service-account `username`; optional `session_name`, `context`, `initial_state`, `required_resources`, `version`. |
 
 ## Service Account Provisioning
 
@@ -254,6 +256,22 @@ Duckling fields:
 
 Check the current OpenAPI spec for this endpoint's lifecycle status and response shape before building operational automation around it.
 
+## Short-Lived Tokens with Context
+
+`POST /v1/tokens/short-lived` mints a read-scaling token for the caller, optionally carrying a session context that secure views read with `session_context()`. Call it with the token of the account the end user should connect as, typically a service account; it takes no `username`.
+
+```bash
+curl -fsS -X POST \
+  -H "Authorization: Bearer ${MOTHERDUCK_SERVICE_ACCOUNT_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -d '{"token_type":"read_scaling","context":{"tenant":"acme","name":"acme"}}' \
+  "${MD_API}/v1/tokens/short-lived"
+```
+
+- Response: `{"token": "...", "expire_at": "..."}`. The token works as `motherduck_token` or as the Postgres endpoint password.
+- `token_type` is required and only `read_scaling` is accepted. The token lasts 24 hours, expires no later than the access token that minted it, and is revoked with it. A read-scaling token can't call this endpoint, so minted tokens can't mint more.
+- `context`: string values, keys of lowercase letters, digits, `_`, and `.`, at most 64 keys and 4 KiB. The token's keys win over the connection's and can't be changed by the holder; set every key the secure views read, using `''` to lock one. `name` sets the session name for read-scaling routing.
+
 ## Dive Embed Sessions
 
 Create an embed session for a Dive:
@@ -262,14 +280,18 @@ Create an embed session for a Dive:
 curl -fsS -X POST \
   -H "Authorization: Bearer ${MOTHERDUCK_ADMIN_TOKEN}" \
   -H "Content-Type: application/json" \
-  -d '{"username":"analytics_app","session_hint":"customer-123"}' \
+  -d '{"username":"analytics_app","session_name":"customer-123","context":{"tenant":"customer-123"}}' \
   "${MD_API}/v1/dives/00000000-0000-0000-0000-000000000000/embed-session"
 ```
 
 Request fields:
 
 - `username`: required service account username within the organization
-- `session_hint`: optional non-empty hint used to reuse the same read-scaling session across embed requests
+- `session_name`: optional name used to reuse the same read-scaling session across embed requests (`session_hint` is the legacy name); ignored when `context` has a `name`
+- `context`: optional string map stored on the session's token for `session_context()` in secure views; same rules as short-lived tokens, and the viewer can't change it
+- `initial_state`, `required_resources`, `version`: seed `useDiveState`, override the Dive's declared resources, or pin a Dive version
+
+The Dive must be shared with the target service account first (`GRANT READ ON DIVE '<dive_id>' TO USER analytics_app`); new Dives are private.
 
 Verify embedded-Dive entitlements against current docs. An organization without embed access may receive `403`; preserve the actual status and response body rather than assuming the cause.
 

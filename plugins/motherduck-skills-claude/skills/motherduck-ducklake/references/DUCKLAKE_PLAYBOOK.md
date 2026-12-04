@@ -87,12 +87,22 @@ CREATE DATABASE my_ducklake (
 );
 ```
 
-MotherDuck docs require the S3 bucket to be in the same AWS region as the MotherDuck org:
+BYOB storage can be Amazon S3, Cloudflare R2, Azure Blob Storage, Google Cloud Storage, or another S3-compatible store, in any region or cloud. Keep it in the organization's cloud and region for performance: S3 for AWS organizations, Azure Blob Storage or ADLS for Azure organizations. Cross-region or cross-cloud storage adds latency and provider transfer charges.
 
-- US orgs: `us-east-1`
-- EU orgs: `eu-central-1`
+For Azure, use a connection-string secret stored in MotherDuck (a local Azure CLI sign-in isn't available on MotherDuck compute):
 
-Other clouds are not supported today for BYOB DuckLake storage.
+```sql
+CREATE SECRET ducklake_azure IN MOTHERDUCK (
+    TYPE AZURE,
+    CONNECTION_STRING '<azure_storage_connection_string>',
+    SCOPE 'azure://<container_name>/<ducklake_prefix>/'
+);
+
+CREATE DATABASE my_ducklake (
+    TYPE DUCKLAKE,
+    DATA_PATH 'azure://<container_name>/<ducklake_prefix>/'
+);
+```
 
 Additional options to verify against current docs before using:
 

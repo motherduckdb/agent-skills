@@ -12,7 +12,7 @@ Reference for creating, operating, and consuming MotherDuck shares safely.
 | SQL Workflow Template | Copyable end-to-end owner and consumer SQL |
 | Create a Share | `CREATE SHARE` options |
 | Table-Level Security | `INCLUDE_PATTERN`, preview, alter, and limitations |
-| Secure Views | Row filters, hidden columns, masking, identity functions, limits |
+| Secure Views | Row filters, hidden columns, masking, identity functions, session context, limits |
 | Access Levels | ORGANIZATION vs RESTRICTED vs UNRESTRICTED |
 | Role Grants | Governed user and role access |
 | Visibility Options | DISCOVERABLE vs HIDDEN |
@@ -168,6 +168,8 @@ SHOW SECURE VIEWS ON SHARE partner_share;
 - **Rows:** a `WHERE` clause. **Columns:** leave the column out; consumers get a missing-column error. **Masking:** an aliased expression, or `NULL::<type>` to keep the column but empty it.
 - `REPLACES <table>` stands in for an existing table or view (one per table per share). Without `REPLACES`, the view appears as a new table whose name must not collide.
 - Identity: `current_user` (username, or the service account name), `current_email()` (use this for people; `NULL` for service accounts), `session_roles()`, and `is_role_in_session(role_or_list)` (case-insensitive). `current_role` is not available. Prefer the positive `WHERE is_role_in_session(...)` form over `NOT`.
+- Tenant or end-user values: `session_context('<key>')` returns a `VARCHAR` from the consumer's session context (cast it for other types), or `NULL` when the key isn't set, so `WHERE tenant_id = session_context('tenant')` returns no rows without a context. See Session Context below.
+- Fixed settings: a secure view runs with settings MotherDuck fixes, ignoring both the owner's and the consumer's `TimeZone`, `default_collation`, and similar, so `SET` can't change which rows a consumer gets. Policies that call `current_setting()`, `getvariable()`, `current_database()`, `current_schema()`, or `pg_has_role()` are refused.
 - Body rules: one parenthesized `SELECT` over the shared database only. Joins, aggregates, window functions, CTEs, and scalar macros work; other databases, table functions, `LIMIT`, `SAMPLE`, and non-deterministic functions such as `random()` do not. Use explicit column lists; a source schema change can break a stored view until the owner updates it.
 - Reuse policy by calling scalar macros or joining mapping tables from a schema the share does not expose. Macro edits reach consumers within a minute or two (after the next `UPDATE SHARE` on manual shares). A mapping table created after the share is not visible to its view until the share publishes it.
 - Combining with `INCLUDE_PATTERN`: the pattern picks tables, secure views filter them. A secure view stays visible even when the pattern excludes its source. A table the pattern includes without a replacing view is fully readable.
@@ -176,9 +178,39 @@ SHOW SECURE VIEWS ON SHARE partner_share;
 - Consumer clients: DuckDB 1.5.5+ supports every query shape; 1.4.0 to 1.5.4 fail on `ORDER BY ... LIMIT`, `LIMIT ... OFFSET`, and `USING SAMPLE`.
 - DuckDB's `CREATE SECURE VIEW` is a different feature (an optimizer barrier) and enforces nothing.
 
+### Session Context
+
+Session context lets one share serve many tenants or end users who all connect as the same service account. It is a string map that travels with the connection, from two sources merged into one:
+
+| Source | Set by | How |
+|---|---|---|
+| Connection context | The client, before it connects | `md:?session_context.tenant=acme`, `SET motherduck_session_context = '{"tenant": "acme"}'` after `LOAD motherduck` and before `ATTACH 'md:'`, `PRAGMA MD_CONNECT('session_context.tenant=acme')`, or Postgres `PGOPTIONS="-c session_context.tenant=acme"` |
+| Token context | Whoever mints a short-lived read-scaling token | `POST /v1/tokens/short-lived` with `{"token_type": "read_scaling", "context": {...}}`, or `context` on a Dive embed session |
+
+```sql
+CREATE SHARE orders_share FROM acme_saas (ACCESS RESTRICTED)
+WITH SECURE VIEW REPLACES orders AS (
+    SELECT id, tenant_id, region, amount, order_date
+    FROM orders
+    WHERE tenant_id = session_context('tenant')
+);
+GRANT READ ON SHARE orders_share TO app_service_account;
+```
+
+- The token wins on a shared key, and its holder can't change it. A key the token doesn't set falls back to the connection context, which anyone holding the token can set, so set every key your policies read on every token; `''` locks a key, except `name`, which a token can't lock (`tenant_id = ''` matches nothing; read it with `nullif(session_context('tenant'), '')` to treat it as missing).
+- Trust model: connection context is safe only when a trusted backend holds the token and end users never see it. Hand end users or embedded Dive viewers a token-context token instead.
+- The context is fixed once connected (re-`SET` errors; open a new DuckDB instance per end user). `ATTACH 'md:?...'` ignores connection-string parameters, so pass them when opening DuckDB or through `PRAGMA MD_CONNECT`.
+- Keys are lowercase letters, digits, `_`, and `.`; values are strings. At most 64 keys and 4 KiB per source. Pass lists as strings and cast: `list_contains(session_context('regions')::VARCHAR[], region)`.
+- `name` is the session name: it pins read-scaling routing and appears as `SESSION_NAME` in query history. A token's `name` beats the connection's, which beats `session_name`.
+- Verify on the same connection with `SELECT session_context('tenant')`; SaaS-mode clients can't call it directly, so test through the secure view. The UI editor's preview has no context and shows no rows.
+- Clients that set a connection context need DuckDB 1.5.6+ with a current MotherDuck extension; older clients send none, so the view returns nothing. Setting and reading context works on every plan; secure views need Business or Enterprise.
+- Context tokens are read-scaling tokens (read-only, 24 hours, revoked with the minting access token). Query plans share table statistics across tenants, so results are correct per tenant but a plan may fit some tenants better than others.
+
 ## Access Levels
 
 Choose the access level that matches your distribution model. Default to the most restrictive level that meets your needs.
+
+Shares are region-scoped: only organizations in the same cloud region can attach one, so a share from an AWS organization can't reach an Azure organization (contact support for cross-cloud sharing). A share's access level can't be changed in SQL, and changing it in the UI deletes its grants.
 
 | Level | Who Can Access | Use Case |
 |---|---|---|
@@ -202,6 +234,7 @@ GRANT ROLE explorer TO ROLE finance;
 GRANT READ ON SHARE finance_share TO ROLE finance;
 
 SHOW GRANTS ON SHARE finance_share;
+SELECT grantee_name, grantee_type FROM md_list_share_grantees('finance_share');
 SHOW USERS OF ROLE finance;
 ```
 

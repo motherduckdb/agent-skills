@@ -50,7 +50,9 @@ MotherDuck supports a curated set of DuckDB versions; the latest upstream DuckDB
 curl -s https://motherduck.com/docs/duckdb-versions.json
 ```
 
-Keep an existing compatible pin. For a new installation, select a supported version from the live response and use it in the matching client package. Reuse the response during the task; refresh it if compatibility fails or the version choice is stale.
+Keep an existing compatible pin. For a new installation, select a supported version from the live response and use it in the matching client package. Read `duckdb.motherduck_regions.<region>` for the org's region (`all-regions` when unknown; Azure keys carry an `azure-` prefix, such as `azure-eastus`), `duckdb.motherduck_cli_min` for the MotherDuck CLI, and `language_clients` for JDBC and ODBC driver versions. `https://api.motherduck.com/latest_supported_duckdb_version.txt` returns just the newest supported version as plain text, which suits scripts and Flight `requirements.txt` pins.
+
+A version can be inside the range and still be refused: DuckDB 2.0.0 cannot connect even though 2.0.1 can. If `md:` fails with a version error, move to the range's `max`. Reuse the response during the task; refresh it if compatibility fails or the version choice is stale.
 
 ## Install Snippets
 

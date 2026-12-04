@@ -82,6 +82,7 @@ Resource commands support structured output:
 
 ```bash
 motherduck dive list --output json
+motherduck dive list --all --output json   # also Dives shared with you
 motherduck flight list --output json
 ```
 
@@ -140,6 +141,13 @@ motherduck dive push taxi_trips --output json
 
 Read back the returned ID, URL, version, and status. A new Dive is Draft; promote it to Ready only after content, query, and viewport validation. Do not self-endorse it.
 
+New Dives are private, and pushing never changes who can open one. Share it with SQL once the user has named or confirmed who gets access, then grant the data and any Flights it runs to the same audience (`motherduck dive guide`, "Sharing a Dive"):
+
+```bash
+motherduck query "GRANT READ ON DIVE '<dive_id>' TO ROLE analysts"
+motherduck query "SELECT * FROM md_list_dive_grantees('<dive_id>'::UUID)" --output json
+```
+
 ## Flight Workflow
 
 Read the current guide first:
@@ -177,7 +185,7 @@ Attach a schedule only after a successful on-demand run and only when scheduling
 
 ## Guide Workflow
 
-Guides live as a folder with `guide.md` and `guide.metadata.json` (title, topic, description, access, references, and, after the first push, id and version):
+Guides live as a folder with `guide.md` and `guide.metadata.json` (title, topic, description, references, and, after the first push, id and version):
 
 ```bash
 motherduck guide list --topic core/metrics --output json
@@ -188,7 +196,7 @@ motherduck guide list-versions <guide-id-or-url> --limit 5
 ```
 
 - Nothing exists remotely until `push`. `push` without an id in metadata creates the Guide; with one it updates it. Metadata- or access-only changes do not add a version; `--force` adds one anyway.
-- Access defaults to `user`. `organization` needs permission and an explicit request.
+- Sharing changes only through `guide push --access user|organization`. A new Guide is private unless `--access organization` is passed; an existing Guide keeps its sharing when `--access` is left out. `organization` needs the sharing permission and an explicit request. An older metadata file's `access` field is ignored and dropped, and `guide init --access` only warns.
 - Topics are lowercase and slash-separated. The reserved `dives` and `flights` topics feed `motherduck dive guide` and `motherduck flight guide`.
 - References are a JSON array linking the Guide to databases, tables, columns, views, macros, Guides, Dives, or Flights; use the full `md:_share/...` URL for shares.
 - `delete` is a soft delete that keeps version history; confirm before running it.

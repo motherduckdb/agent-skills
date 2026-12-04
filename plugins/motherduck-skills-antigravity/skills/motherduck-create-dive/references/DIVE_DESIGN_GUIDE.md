@@ -10,10 +10,10 @@ Reference for creating, editing, managing, sharing, embedding, and polishing Mot
 | 2. Workflow Selection | Choosing workspace, edit, code, or embed paths |
 | 3. Authoring Workflow | End-to-end build steps, `get_dive_guide` ordering |
 | 4. Component Contract | Required component shape and runtime libraries |
-| 5. Required Resources and Shared Data | `REQUIRED_DATABASES`, metadata, share aliases |
+| 5. Required Resources and Shared Data | `REQUIRED_DATABASES`, metadata, share aliases, sharing a Dive (`GRANT READ ON DIVE`, `follow_ups`) |
 | 6. Editing Existing Dives | MCP and SQL-function edit/version paths |
 | 7. Dives as Code | Git repo layout, preview, CI/CD deploy |
-| 8. Embedding Dives | Embed sessions, iframe, CSP, server vs dual mode |
+| 8. Embedding Dives | Embed sessions, session `context`, iframe, CSP, server vs dual mode |
 | Dive Status Lifecycle | Draft, Ready, Endorsed, Archived trust signals |
 | Write-Back with Flights | `useRunFlight`, `useFlightRun`, grants, freshness after a run |
 | Exporting Query Results | `exportAs`, `useExport`, formats |
@@ -102,7 +102,21 @@ Example metadata:
 }
 ```
 
-A `database` dependency on a personal database works only for its owner; sharing the Dive does not grant access to that database. Before declaring one, check `MD_INFORMATION_SCHEMA.OWNED_SHARES` and prefer an existing, unambiguous share (ask if several exist). Create a share only when the user asks to share the Dive's data, then swap the `database` entry for a `share` entry and keep the alias so SQL does not change. Over MCP, `share_dive_data(diveId)` does this for org-wide access in one call: it creates org-scoped shares for the owned databases the Dive uses and updates the Dive. Use `motherduck-share-data` when the audience should be narrower than the organization.
+A `database` dependency on a personal database works only for its owner; sharing the Dive does not grant access to that database, and sharing the database does not change who can open the Dive. Before declaring one, check `MD_INFORMATION_SCHEMA.OWNED_SHARES` (`name`, `url`, `access`, `"update"`) and prefer an existing, unambiguous share whose access matches who can open the Dive (ask if several fit). Create a share only when the user asks to share the Dive's data, then swap the `database` entry for a `share` entry and keep the alias so SQL does not change. Over MCP, `share_dive_data(diveId)` does this in one call, sized to the Dive's audience: a restricted share granted to the Dive's users and roles, or a discoverable organization share when the Dive is shared with the organization. It takes optional `grantees`, and asks whom to share with when the Dive is still private.
+
+### Sharing a Dive
+
+Opening a Dive, reading its data, and running its Flights are three separate grants.
+
+- **Who can open it.** A new Dive starts private (only its owner can open it); older Dives usually stay open to the organization. Check rather than assume: `SELECT * FROM md_list_dive_grantees('<dive_id>'::UUID)` (the cast is required; no rows means owner only). The owner or an Admin shares it with `GRANT READ ON DIVE '<dive_id>' TO ROLE analysts` (grantees are `USER <name>`, `ROLE <name>`, or `ORGANIZATION`, comma-separated) and removes access with `REVOKE READ ON DIVE '<dive_id>' FROM ...`. Over MCP, use `grant_access`/`revoke_access` with `resource_type: "dive"`, or `read_dive`, whose `access.grantees` lists who can open it. A link to a Dive the viewer can't open reports "not found", and Dives can't be shared outside the organization (embed them instead).
+- **Its data.** Share it as widely as the Dive and no wider: grant the Dive's restricted shares to the same users and roles, or use an `ACCESS ORGANIZATION` share for a Dive shared with the organization (a restricted share can't be granted to the organization). Don't narrow data that is already shared more widely. A share's `access` can't be changed in SQL, and changing it in the UI deletes its grants, so report a too-narrow share instead of changing it. `md_list_share_grantees('<share_name>')` lists a share's grants.
+- **Its Flights.** Each Flight the Dive runs needs a `run` grant; see `motherduck-create-flight`.
+
+Grant or revoke only what the user asked for. "Share it with the analysts role" is the confirmation for that Dive grant; otherwise recommend the grantees and wait. Recommend the matching data and Flight grants along with the Dive's, and make them only after the user confirms. Revoking a Dive grant leaves the person's share and Flight grants in place; offer to revoke those too, and warn that other Dives may read through the same share.
+
+The MCP tools check coverage for you. `grant_access` and `revoke_access` on a Dive, `save_dive`, `update_dive`, and `read_dive` (latest version, for a Dive whose grants you manage) return `follow_ups`: each names a database, share, or Flight (`kind`, `name`, `owner`), who it doesn't reach (`not_covered`), whom the tool can't check (`unknown`), or after a revoke who it still reaches (`still_reaches`), plus a `next_step` (usually `share_dive_data`, `grant_access` with `permission: "run"`, or `GRANT READ ON SHARE` via `query_rw`). Propose each step and take it only after the user confirms. Empty `follow_ups` means everything checkable is covered. When a result for a shared Dive has no `follow_ups` at all, the check couldn't run (`save_dive`/`update_dive` fall back to `unshared_databases`), so check the data and Flights yourself.
+
+In the UI, the Dive's **Share** dialog shows the same check under **Data used**, and **Grant on Save** grants the owner's restricted shares or creates a share of the owner's database and repoints the Dive in one step.
 
 ## 6. Editing Existing Dives
 
@@ -189,12 +203,14 @@ Verify ordinary-Dive and embedded-Dive entitlements against current public docs 
 Embedding flow:
 
 1. Build and save the Dive.
-2. Ensure the service account used for embedding can read the required data.
+2. Share the Dive with the target service account (`GRANT READ ON DIVE '<dive_id>' TO USER <service_account>`; a new Dive is private) and make sure that account can read the Dive's data.
 3. Backend creates an embed session for the Dive.
 4. Frontend renders the session in a sandboxed iframe.
 5. Refresh the session when it expires.
 
 Use `useDiveState(key, initialValue)` for interactive state that a host may preconfigure. Pass matching JSON-serializable keys through the embed session's `initial_state`; absent keys fall back to the source-declared initial value. State changes are not persisted automatically, so the host must listen for `dive-state-update` messages if it wants to save and restore them.
+
+`context` is a string map stored on the session's token. Secure views on the Dive's data read it with `session_context('tenant')`, so one target service account and one share can serve every tenant, each seeing only its rows; the viewer can't change it. Set every key your secure views read (at most 64 keys and 4 KiB), and use `session_name`, or a `name` key in `context`, to keep a tenant on one read-scaling Duckling (`session_hint` is the legacy name). See `motherduck-share-data` for the secure view side.
 
 Keep all admin tokens and service-account tokens on the backend. The browser should receive only the short-lived embed session string.
 
@@ -211,7 +227,8 @@ const response = await fetch(`https://api.motherduck.com/v1/dives/${diveId}/embe
   },
   body: JSON.stringify({
     username: process.env.MOTHERDUCK_SERVICE_ACCOUNT_USERNAME,
-    session_hint: customerId,
+    // From your own authentication, never from the browser.
+    context: { tenant: customerId },
     initial_state: { customerId, period: "last_30_days" },
   }),
 });
@@ -332,7 +349,7 @@ Formats are `csv`, `json`, `parquet`, and `xlsx`, with format-specific options s
 
 ## Agent Chat on Dives
 
-The **AI Chat** button in a Dive opens MotherDuck's in-app agent. It sees the Dive's queries, their data, and the viewer's current filters and selections, and it acts with the viewer's own permissions. It can create Dives, add charts, change filters or queries, edit the title and description, share the underlying data with the organization (Dive owner only), and delete Dives. Each edit is saved as a new version; deletions are permanent. It cannot change tables or databases.
+The **AI Chat** button in a Dive opens MotherDuck's in-app agent. It sees the Dive's queries, their data, and the viewer's current filters and selections, and it acts with the viewer's own permissions. It can create Dives, add charts, change filters or queries, edit the title and description, share the underlying data (Dive owner only), and delete Dives. **Remix this Dive…** in a Dive's menu asks the agent to build a new Dive the viewer owns from the original, which stays unchanged. Each edit is saved as a new version; deletions are permanent. It cannot change tables or databases.
 
 Design implications for authored Dives:
 
@@ -374,6 +391,9 @@ Start from `artifacts/feature_complete_dive.tsx`, which implements every row abo
 - Returning raw rows when the UI needs pre-aggregated values.
 - Missing loading, empty, or error states.
 - Using an unshared private database when teammates need to view the Dive.
+- Assuming a new Dive is visible to the organization. New Dives are private; check `md_list_dive_grantees` and grant `read` when the user asks to share it.
+- Sharing a Dive's data or Flights more widely than the Dive, or granting anything the user didn't confirm.
+- Embedding a Dive that isn't shared with the target service account.
 - Letting `REQUIRED_DATABASES` diverge from `dive_metadata.json.requiredResources`.
 - Breaking blessed-dives deployment by formatting `REQUIRED_DATABASES` across multiple lines.
 - Exposing MotherDuck tokens in browser code.

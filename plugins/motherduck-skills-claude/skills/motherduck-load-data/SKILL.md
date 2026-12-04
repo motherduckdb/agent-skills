@@ -27,7 +27,8 @@ license: MIT
 - Treat the Postgres endpoint as a thin-client path for server-side remote reads, not for local-file or extension-driven ingestion.
 - Bootstrap the target MotherDuck database first when the ingestion tool does not create it automatically.
 - Keep raw landing minimally transformed; do typing, deduplication, and business logic in staging or modeling steps.
-- Keep source storage close to the MotherDuck region when you control placement.
+- Keep source storage close to the MotherDuck region when you control placement: S3 for AWS organizations, Azure Blob Storage or ADLS for Azure organizations (`eastus`, `uksouth`).
+- For an Iceberg REST catalog (including Microsoft Fabric OneLake), attach it as a database with `CREATE DATABASE ... (TYPE ICEBERG, ...)` and copy tables in with CTAS; read loose Iceberg or Delta folders with `iceberg_scan` or `delta_scan`. See the reference's Iceberg section.
 
 ## Workflow
 
