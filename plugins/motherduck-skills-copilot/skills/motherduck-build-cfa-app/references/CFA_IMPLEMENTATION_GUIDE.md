@@ -169,7 +169,7 @@ curl -X POST https://api.motherduck.com/v1/tokens/short-lived \
   -d '{"token_type": "read_scaling", "context": {"tenant": "acme", "name": "acme"}}'
 ```
 
-- Token context wins over connection context, and the holder can't change it. A key the token doesn't set falls back to the connection context, which anyone holding the token controls, so set every key the views read (`''` locks a key and matches nothing).
+- Token context wins over connection context, and the holder can't change it. A key the token doesn't set falls back to the connection context, which anyone holding the token controls, so set every key the views read (`''` locks a key and matches nothing; `name` can't be locked this way, so set a real `name` on every token if a view reads it).
 - A missing key is `NULL`, so a connection without context sees no rows rather than all rows.
 - `name` in the context is the session name, which pins the tenant to one read-scaling Duckling and shows as `SESSION_NAME` in query history.
 - Context tokens are read-scaling tokens: read-only, 24-hour lifetime, capped by and revoked with the access token that minted them. They can't mint further tokens.

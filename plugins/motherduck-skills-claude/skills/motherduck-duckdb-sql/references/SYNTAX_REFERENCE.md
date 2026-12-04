@@ -39,7 +39,7 @@ Examples to verify before relying on them:
 
 ### DuckDB 2.0 on MotherDuck
 
-MotherDuck supports DuckDB 2.0.1 clients alongside 1.4.x and 1.5.x; 2.0.0 clients cannot connect. Some 2.0 features are not available on MotherDuck yet:
+MotherDuck supports DuckDB 2.0.1 clients alongside 1.4.1+ and 1.5.x (1.4.0 only in us-east-1); 2.0.0 clients cannot connect. Some 2.0 features are not available on MotherDuck yet:
 
 - `CREATE TRIGGER`
 - nested schemas

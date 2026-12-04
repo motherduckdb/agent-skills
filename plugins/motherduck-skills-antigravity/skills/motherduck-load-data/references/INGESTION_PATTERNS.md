@@ -476,8 +476,8 @@ CREATE TABLE "my_db"."main"."orders" AS
 SELECT * FROM onelake_lakehouse.dbo.orders;
 ```
 
-- Microsoft Fabric OneLake: the catalog secret is `TYPE ICEBERG` with an Entra ID service principal; add a `TYPE AZURE` secret only to read OneLake paths with `delta_scan`/`iceberg_scan` or to CTAS into a new OneLake table. Without `read_only`, OneLake tables accept `CREATE`, `INSERT`, `UPDATE`, `DELETE`, and `MERGE`.
-- Listing views (`information_schema.columns`, `duckdb_columns()`, `SHOW ALL TABLES`) show a placeholder column `__` of type `UNKNOWN` until a table is described or queried. To list real columns for every table, set `ALTER DATABASE onelake_lakehouse SET table_resolution = 'eager'` (one catalog request per table). `DESCRIBE` and queries always use the real schema.
+- Microsoft Fabric OneLake: the catalog secret is `TYPE ICEBERG` with an Entra ID service principal; add a `TYPE AZURE` secret only to read OneLake paths with `delta_scan`/`iceberg_scan` or to CTAS into a new OneLake table. To write, attach the Lakehouse a second time with `stage_create_tables false, read_only false`; OneLake rejects staged `CREATE TABLE` with `400 Malformed request`. That database accepts `CREATE`, `INSERT`, `UPDATE`, `DELETE`, and `MERGE`.
+- Listing views (`information_schema.columns`, `duckdb_columns()`, `SHOW ALL TABLES`) show a placeholder column `__` of type `UNKNOWN`, and keep showing it for the rest of the session even after the table is described or queried. To list real columns for every table, set `ALTER DATABASE onelake_lakehouse SET table_resolution = 'eager'` (one catalog request per table). `DESCRIBE` and queries always use the real schema.
 - `DROP DATABASE` on an Iceberg database removes only the attachment; the catalog and data stay.
 
 ---

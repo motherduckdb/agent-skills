@@ -197,7 +197,7 @@ WITH SECURE VIEW REPLACES orders AS (
 GRANT READ ON SHARE orders_share TO app_service_account;
 ```
 
-- The token wins on a shared key, and its holder can't change it. A key the token doesn't set falls back to the connection context, which anyone holding the token can set, so set every key your policies read on every token; `''` locks a key (`tenant_id = ''` matches nothing; read it with `nullif(session_context('tenant'), '')` to treat it as missing).
+- The token wins on a shared key, and its holder can't change it. A key the token doesn't set falls back to the connection context, which anyone holding the token can set, so set every key your policies read on every token; `''` locks a key, except `name`, which a token can't lock (`tenant_id = ''` matches nothing; read it with `nullif(session_context('tenant'), '')` to treat it as missing).
 - Trust model: connection context is safe only when a trusted backend holds the token and end users never see it. Hand end users or embedded Dive viewers a token-context token instead.
 - The context is fixed once connected (re-`SET` errors; open a new DuckDB instance per end user). `ATTACH 'md:?...'` ignores connection-string parameters, so pass them when opening DuckDB or through `PRAGMA MD_CONNECT`.
 - Keys are lowercase letters, digits, `_`, and `.`; values are strings. At most 64 keys and 4 KiB per source. Pass lists as strings and cast: `list_contains(session_context('regions')::VARCHAR[], region)`.
