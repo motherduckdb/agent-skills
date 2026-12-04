@@ -24,10 +24,10 @@ Resolve the target from the request or active context. Ask only if ambiguity mat
   - a backend can create embed sessions and keep admin tokens server-side
 - **DuckDB-Wasm** is acceptable only for small, browser-side, read-only workloads.
 - Default per-tenant build (read hypertenancy): a writer service account owns one database per tenant; each tenant gets a reader service account, a restricted hidden share of its database granted to that reader, a one-hour read-write token used once to attach the share, and a read-scaling token the backend uses. See archetype 6 in `motherduck-security-governance` (`references/ACCESS_CONTROL_SETUPS.md`) and manage it with Terraform.
-- **Single shared tenant_id filtering** is the fallback, not the recommendation.
+- **Single shared tenant_id filtering** is the fallback, not the recommendation. When tenants do share one database, enforce the filter in MotherDuck, not in app SQL: a secure view with `WHERE tenant_id = session_context('tenant')` on a share granted to one service account, and a per-tenant token context set server-side (the embed session's `context`, or `POST /v1/tokens/short-lived` with `{"token_type": "read_scaling", "context": {...}}`). The token's keys win over anything the client sets; set every key the views read (use `''` to lock a key) because unset keys fall back to the connection context, which whoever holds the token controls.
 - A filtered Share exposes a curated table/view subset. Secure views on a Share add row filters, hidden columns, and masking keyed on the consumer's identity (`current_user` for a per-customer service account), which can serve a modest number of customers from one database. Keep a database per customer as the default when tenants need independent compute, data lifecycle, or contractual isolation.
 - Bound backend connects with `connection_timeout` so a cold Duckling fails over instead of hanging a request.
-- Embedded Dives are read-only and cannot run Flights; in-app actions go through the backend API.
+- Embedded Dives are read-only and cannot run Flights; in-app actions go through the backend API. Share the Dive with the embed's target service account first (`GRANT READ ON DIVE`); new Dives are private.
 - For embedded Dives, validate `postMessage` origin/type/payload, use `initial_state` only for JSON-serializable UI state, and keep navigation, export, and persistence policy in the host application.
 
 ## Workflow
@@ -47,7 +47,7 @@ Resolve the target from the request or active context. Ask only if ambiguity mat
 
 Match execution to the request: answer, review, or planning work returns the requested architecture artifacts; build or change work creates the requested in-scope files or services and validates them. Ask before destructive actions, external writes not already requested, or a material expansion of scope.
 
-When this skill produces a native DuckDB (`md:`) connection, watermark it with `custom_user_agent=agent-skills/3.3.0(harness-<harness>;llm-<llm>)`. If metadata is missing, fall back to `harness-unknown` and `llm-unknown`.
+When this skill produces a native DuckDB (`md:`) connection, watermark it with `custom_user_agent=agent-skills/3.4.0(harness-<harness>;llm-<llm>)`. If metadata is missing, fall back to `harness-unknown` and `llm-unknown`.
 
 ## Output
 

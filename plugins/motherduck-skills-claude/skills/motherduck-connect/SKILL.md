@@ -16,7 +16,7 @@ license: MIT
 ## Default Posture
 
 - Start with the PG endpoint (MotherDuck's Postgres-compatible endpoint) for backend applications, BI tools, and serverless runtimes that want PostgreSQL wire compatibility.
-- For BI tools, treat the PG endpoint as the compatibility path for Power BI and Tableau Cloud when current docs list them as supported.
+- For BI tools, treat the PG endpoint as the compatibility path for Power BI, Tableau Cloud, and Sigma (public beta, read-only, with a read-scaling token) when current docs list them as supported. For spreadsheet users, the MotherDuck for Excel add-in (preview) loads tables and PivotTables and can write ranges back without a driver.
 - Use the native DuckDB API when you need local files, hybrid local/cloud execution, or direct DuckDB control.
 - Use `md:` workspace connections for multi-database exploration, bootstrap flows, and temporary validation environments.
 - Reuse an existing connection, connector, or environment-managed token when the user's context already provides one; do not ask for secrets that can be discovered from the active workspace. When only the MotherDuck MCP server is connected and a one-off local session needs credentials, `get_short_lived_token` returns a temporary token and endpoint details; pass it through the process environment and never write it to files, code, or logs. Deployed services still need a service-account token.
@@ -34,6 +34,8 @@ For answer, review, or planning requests, inspect the available runtimes and rec
 Reuse the project’s language, dependencies, and working connection. Prefer MCP for chat-only exploration and the MotherDuck CLI for file-shaped Dive/Flight work or large output. For application code, use its existing runtime; choose a new runtime only when none is established.
 
 Before installing a DuckDB client, check `https://motherduck.com/docs/duckdb-versions.json` and pin a MotherDuck-supported version. Keep an existing compatible pin unless the task requires an upgrade. See the runtime reference for installation examples.
+
+As of December 2026 MotherDuck accepts DuckDB 1.4.x through 2.0.1 (the exact minimum varies by region), and new installs should take 2.0.1 for the current optimizations. DuckDB 2.0.0 cannot connect, and 1.3.x is no longer supported. The MotherDuck CLI needs 1.5.5 or later. The ranges move with each release, so read the live JSON rather than trusting these numbers.
 
 ## Workflow
 

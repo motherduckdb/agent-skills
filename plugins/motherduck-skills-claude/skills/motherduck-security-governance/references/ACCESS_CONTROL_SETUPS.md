@@ -110,5 +110,5 @@ resource "motherduck_share_grant" "finance" {
 
 - A clean plan proves only that the managed grants exist. It does not prove that no other grants exist, and `apply` does not revoke grants Terraform does not own.
 - Audit drift against an explicit allowlist: the provider's `share-access-audit` example compares `motherduck_share_grants` with expected grants, and `role-access-audit` compares role members and inheritance. Both are read-only; run them in CI with failure on drift.
-- In SQL: `SHOW ALL ROLES`, `SHOW ROLES TO USER <user>`, `SHOW USERS OF ROLE <role>`, `SHOW GRANTS ON SHARE <share>`, `SHOW SECURE VIEWS ON SHARE <share>`, `SHOW GRANTS ON FLIGHT '<id>'`.
+- In SQL: `SHOW ALL ROLES`, `SHOW ROLES TO USER <user>`, `SHOW USERS OF ROLE <role>`, `SHOW GRANTS ON SHARE <share>`, `SHOW SECURE VIEWS ON SHARE <share>`, `md_list_flight_grantees('<id>'::UUID)`, `md_list_dive_grantees('<id>'::UUID)`.
 - Prove it live with real reader credentials: expected reads succeed, writes fail, hidden tables and columns are absent, other tenants' shares cannot be attached, and each role sees only its rows.

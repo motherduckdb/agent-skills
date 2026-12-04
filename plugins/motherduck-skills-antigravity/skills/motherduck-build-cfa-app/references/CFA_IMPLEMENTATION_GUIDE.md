@@ -132,6 +132,8 @@ Embedded Dives sit between a standalone Dive and a full CFA app:
 - not a substitute for a full app backend when you need customer-specific routing, richer write paths, or tighter policy enforcement
 - server mode runs through the Postgres endpoint and is the default embed query mode
 - dual mode adds browser-side DuckDB-Wasm behavior; current MotherDuck Wasm clients no longer require cross-origin isolation headers, but verify the current SDK and embed docs
+- the Dive must be shared with the target service account (`GRANT READ ON DIVE '<dive_id>' TO USER <service_account>`); new Dives are private
+- `context` on the embed session carries per-tenant keys that secure views read with `session_context()`, so one target service account can serve many tenants (see below)
 - `initial_state` can seed JSON-serializable `useDiveState` values; the host owns persistence of `dive-state-update` events
 - validate the origin, type, and payload of navigation, state, and export messages before the host acts on them
 
@@ -142,6 +144,40 @@ If the requirement is "show a live MotherDuck dashboard inside our product," thi
 One service account, one database, data filtered by `tenant_id` in every query. Less secure because a bug in query construction can leak data across tenants. Use only for internal tools or low-sensitivity analytics where simplicity outweighs isolation.
 
 **For anything customer-facing, use the 3-tier architecture.** The rest of this skill assumes the 3-tier pattern.
+
+### Shared Database with Session Context (Enforced Row Filtering)
+
+When per-customer databases are not worth it (many small tenants, one shared fact table), move the tenant filter out of application SQL and into MotherDuck. A secure view on a share filters by `session_context()`, and a per-tenant token carries the value:
+
+```sql
+CREATE SHARE orders_share FROM acme_saas (ACCESS RESTRICTED)
+WITH SECURE VIEW REPLACES orders AS (
+    SELECT id, tenant_id, amount, order_date
+    FROM orders
+    WHERE tenant_id = session_context('tenant')
+);
+
+GRANT READ ON SHARE orders_share TO app_service_account;
+```
+
+Mint the tenant's token on the backend with the service account's token, then use it as `motherduck_token` or as the Postgres endpoint password:
+
+```bash
+curl -X POST https://api.motherduck.com/v1/tokens/short-lived \
+  -H "Authorization: Bearer $MOTHERDUCK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"token_type": "read_scaling", "context": {"tenant": "acme", "name": "acme"}}'
+```
+
+- Token context wins over connection context, and the holder can't change it. A key the token doesn't set falls back to the connection context, which anyone holding the token controls, so set every key the views read (`''` locks a key and matches nothing).
+- A missing key is `NULL`, so a connection without context sees no rows rather than all rows.
+- `name` in the context is the session name, which pins the tenant to one read-scaling Duckling and shows as `SESSION_NAME` in query history.
+- Context tokens are read-scaling tokens: read-only, 24-hour lifetime, capped by and revoked with the access token that minted them. They can't mint further tokens.
+- For embedded Dives, pass the same map as the embed session's `context`.
+- Secure views need the Business or Enterprise plan (including trials). Clients that set a connection context need DuckDB 1.5.6+.
+- Usage is attributed to the one service account, so per-customer cost attribution needs the session name or `custom_user_agent` tags, or separate service accounts.
+
+Keep database-per-customer when tenants need independent compute, lifecycle, or contractual isolation.
 
 ---
 
@@ -205,7 +241,7 @@ Native DuckDB gives full SQL support, cross-database queries, and no driver tran
 # Python backend example (FastAPI + duckdb)
 import duckdb
 
-CFA_USER_AGENT = "agent-skills/3.3.0(harness-<harness>;llm-<llm>)"
+CFA_USER_AGENT = "agent-skills/3.4.0(harness-<harness>;llm-<llm>)"
 
 def get_customer_connection(customer_db: str, customer_token: str):
     """Create a native DuckDB connection to a customer's MotherDuck database."""
@@ -406,7 +442,7 @@ Per-customer databases are the foundation of CFA security. Follow these rules wi
 
 Wrong approach: one shared database where every query includes `WHERE tenant_id = :customer_id`. A single missing filter clause leaks data across tenants. This is a security vulnerability, not a design tradeoff.
 
-Right approach: one database per customer. Data isolation is structural and cannot be bypassed by a query bug.
+Right approach: one database per customer. Data isolation is structural and cannot be bypassed by a query bug. When a shared database is the right trade-off, enforce the filter with a secure view on `session_context()` and a per-tenant token context instead of app-side `WHERE` clauses.
 
 ### Exposing MotherDuck tokens to the frontend
 

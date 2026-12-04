@@ -41,7 +41,8 @@ Use a flight when a job should run unattended on MotherDuck, retry on a schedule
 | `flight_secret_names` | Names of `TYPE flights` secrets whose params are injected as env vars (encrypted at rest). Full-replace on update. |
 | `schedule_cron` | Optional standard 5-field cron expression, **UTC**. Omit for on-demand only. |
 | `max_runtime_sec` | Optional run cap; `0` means no timeout, omission uses the plan default, and values above the plan cap are rejected. |
-| `instance_type` | Optional runner size: `F4`, `F16`, or `F32`. Omission uses the plan default. |
+| `instance_type` | Optional runner size: `F4`, `F16`, or `F32`. Omit it: the plan default always works, and a size the plan doesn't allow is rejected. |
+| `metadata` | Optional `{ "chart": "<raw Mermaid>" }` for the Flight Explainer, up to 64 KiB. `chart` is the only supported key, and an update replaces the whole chart. |
 
 ## Runtime Environment
 
@@ -54,12 +55,12 @@ Flight sizes (the name is the memory in GB):
 | Size | vCPU | Memory | Scratch | Use for |
 | --- | --- | --- | --- | --- |
 | `F4` | 0.5 | 4 GB | 20 GB | API calls, alerts, jobs that mostly send SQL |
-| `F16` | 2 | 16 GB | 150 GB | dbt with `dbt-duckdb`, dlt ingest, multi-step Python (default on paid plans) |
-| `F32` | 4 | 32 GB | 300 GB | In-process ML, large dbt projects, after reducing peak memory did not help (Business and Enterprise) |
+| `F16` | 2 | 16 GB | 150 GB | dbt with `dbt-duckdb`, dlt ingest, multi-step Python |
+| `F32` | 4 | 32 GB | 300 GB | In-process ML, large dbt projects, after reducing peak memory did not help |
 
-Set the size with `instance_type` on `MD_CREATE_FLIGHT` or `MD_UPDATE_FLIGHT` (for example `CALL MD_UPDATE_FLIGHT(flight_id := '<id>', instance_type := 'F4')`). Omitting it on create uses the plan default; omitting it on update keeps the current size. A size change creates a new version and applies from the next run. Lite orgs without a payment method run F4 only. Billing is per run-hour at a per-size, per-region rate; read current rates from the pricing page instead of storing them. SQL sent over `md:` executes on a Duckling and is billed as Duckling compute, so a Flight that only orchestrates SQL rarely needs more than F4.
+Set the size with `instance_type` on `MD_CREATE_FLIGHT` or `MD_UPDATE_FLIGHT` (for example `CALL MD_UPDATE_FLIGHT(flight_id := '<id>', instance_type := 'F4')`). Each plan has its own default size and allows only some sizes. Omitting it on create uses the plan default, which always works; omitting it on update keeps the current size. A size the plan doesn't allow fails with `instance_type <size> is not available on your plan. Choose one of: <sizes>.`, so drop the argument or pick a listed size. `get_flight_guide` ends with this organization's default and allowed sizes, and the MCP `instance_type` argument lists them too. A size change creates a new version and applies from the next run. Billing is per run-hour at a per-size, per-region rate; read current rates from the pricing page instead of storing them. SQL sent over `md:` executes on a Duckling and is billed as Duckling compute, so a Flight that only orchestrates SQL rarely needs more than F4.
 
-Flights run in every MotherDuck region, including the AWS Asia Pacific regions; scheduling, concurrency, and per-run maximums still vary by plan, so confirm them in `get_flight_guide`. Organization Admins can view every Flight in the org and cancel any pending or running run; editing and deleting stay with the owner.
+Flights run in every MotherDuck region, including the AWS Asia Pacific regions and Azure (`eastus`, `uksouth`); scheduling, concurrency, and per-run maximums still vary by plan (free trials have no per-Flight concurrent-run cap), so confirm them in `get_flight_guide`. Organization Admins can view every Flight in the org and cancel any pending or running run; editing and deleting stay with the owner.
 
 - It is a Linux process: `subprocess` works, `apt-get install` of Debian packages works (git, ffmpeg, Playwright). dlt and similar tools that write under `HOME` should set `os.environ.setdefault("HOME", "/tmp")`.
 - DuckDB extensions can be installed inside the flight's *local* DuckDB process (`INSTALL postgres`, `INSTALL bigquery FROM community`) — the no-runtime-extension rule applies to MotherDuck's server-side engine, not to the flight container.
@@ -126,7 +127,7 @@ The owner can let others start a Flight without sharing its source, logs, or cre
 ```sql
 SELECT flight_id, flight_name FROM MD_LIST_FLIGHTS();
 GRANT RUN ON FLIGHT '<flight_id>' TO ROLE order_approvers, USER "ops-bot";
-SHOW GRANTS ON FLIGHT '<flight_id>';
+SELECT * FROM md_list_flight_grantees('<flight_id>'::UUID);
 REVOKE RUN ON FLIGHT '<flight_id>' FROM USER "ops-bot";
 ```
 
@@ -137,20 +138,24 @@ REVOKE RUN ON FLIGHT '<flight_id>' FROM USER "ops-bot";
 - Every run uses the owner's token, secrets, and database permissions, whoever starts it. Treat per-run config from grantees as untrusted: validate it in `main()` and bind values as parameters. Config values appear in run history, so keep sensitive values in secrets.
 - Grantees can start runs (including from a Dive) and read the status of runs they started with `MD_GET_FLIGHT_RUN` / `get_flight_run`. They cannot list all runs, read source or logs, use `view_flight_run`, cancel, edit, or delete. Restricted members cannot run Flights even with a grant.
 - Only the owner can add `RUN` grants. Admins can list and revoke them. Users with no roles, and read-scaling tokens, cannot run Flights even with a grant.
-- `MD_LIST_FLIGHT_RUNS` records who started each run (`started_by_name`), visible to the owner and Admins. `MD_LIST_FLIGHT_GRANTEES` returns grants as a joinable table.
+- `MD_LIST_FLIGHT_RUNS` records who started each run (`started_by_name`), visible to the owner and Admins. `md_list_flight_grantees('<flight_id>'::UUID)` returns grants as a joinable table; cast the id to `UUID` or the function doesn't match. `SHOW GRANTS ON FLIGHT '<flight_id>'` shows the same grants.
+- The UI manages the same grants: **Access** on the Flight's page, or **Manage access** in the Flights list (which has a **Can run** column).
 
 ## Flight Explainer
 
 Over MCP, load `get_flight_viz_guide` before authoring instrumentation (it covers fan-out, branches, child Flights, and JSON logging) and open runs with `view_flight_run`.
 
-The Explainer tab on a run shows a live step graph with status, row counts, timing, touched tables, and the failing step. It needs two pieces in `main.py`, matched by step ID:
+The Explainer tab on a run shows a live step graph with status, row counts, timing, touched tables, and the failing step. It needs two pieces, matched by step ID: a Mermaid chart in the Flight's `metadata.chart`, and progress lines printed by `main.py`.
+
+```mermaid
+flowchart TD
+  pull[Fetch orders]:::extract --> load[Write orders]:::load
+  load --> verify{Counts match?}:::check
+```
+
+Pass the chart as raw Mermaid without fences: `create_flight(..., metadata = { "chart": "flowchart TD\n  pull[Fetch orders]:::extract --> ..." })`. Never put the chart in the source; an old `# @flight ... # @end-flight` comment block still renders only so legacy Flights keep working, so remove it in the same update that adds `metadata.chart`.
 
 ```python
-# @flight
-#   flowchart TD
-#     pull[Fetch orders]:::extract --> load[Write orders]:::load
-#     load --> verify{Counts match?}:::check
-# @end-flight
 from datetime import datetime, timezone
 
 def ts():
@@ -166,6 +171,8 @@ def mark(step, status, **fields):
 - Line format: `@flight-run <step_id> <running|ok|failed|skipped> [rows=N] [error="..."] [effect=table:db.schema.table] [key=<fan-out instance>] [branch=<edge label>] [ts=<ISO-8601>]`. Print with `flush=True`.
 - Every chart node needs an explicit ID. Kind classes include `:::extract`, `:::transform`, `:::load`, `:::check`, `:::query`, `:::wait`, `:::switch`, and `:::flight`. Styling is ignored.
 - Report `branch=` on decision steps and `key=` per fan-out instance. Only the first 5,000 log lines are read, so keep free-text logging small.
+- When to add a chart: every new Flight or near-total rewrite gets one unless the user asks for none. When changing the steps of a charted Flight, read its current version, keep the chart, and save the updated chart with the source as one version (`metadata.chart` replaces the field). For a small fix to an uncharted Flight, ask whether to add one. A copy keeps the original's chart.
+- The renderer accepts most Mermaid flowchart syntax (chains, `&` lists, every link style, `-- text -->` labels, `%%` comments); other node shapes draw as boxes, and `classDef`, `style`, `linkStyle`, and `click` are ignored with a warning.
 - Instrumentation applies to runs that start after the version that adds it. In the UI, **Add Flight Explainer support with AI** produces a prompt for an MCP-connected agent to add it.
 
 ## MCP Tool Reference
@@ -256,7 +263,8 @@ Avoid: `executemany()` (row-by-row under the hood), many small `INSERT` round-tr
 | `MOTHERDUCK_TOKEN` missing | Wrong `access_token_name` label. |
 | Schedule didn't fire | Schedule `disabled`, or the cron is UTC and you expected local time. |
 | New version not picked up | The run started before the update; runs lock to the version current at start. |
-| Run killed without a traceback | Reduce peak memory (push work into SQL, bounded batches, lower dbt `--threads`); if it still fails, raise `instance_type` within the plan cap. |
+| Run killed without a traceback | Reduce peak memory (push work into SQL, bounded batches, lower dbt `--threads`); if it still fails, raise `instance_type` to a size the plan allows, or upgrade the plan. |
+| `instance_type … is not available on your plan` | Omit `instance_type` to use the plan default, or choose a size the error lists. |
 | `ModuleNotFoundError: No module named 'motherduck'` | There is no `motherduck` package; use `import duckdb` and `duckdb.connect("md:")`. |
 | Slow startup on every run | Connect with `md:<db>?attach_mode=single` instead of attaching the whole workspace. |
 | `You can only run or modify Flights that you own` | Ask the owner (`owner_name`) to act or grant `run`, or copy the source into a new Flight you own. |

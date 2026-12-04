@@ -37,6 +37,17 @@ Examples to verify before relying on them:
 - changed date/time behavior in recent DuckDB releases, such as `date_trunc` returning `TIMESTAMP` when applied to `DATE`
 - lakehouse-format changes that depend on current DuckDB, DuckLake, Iceberg, Delta, or httpfs extension behavior
 
+### DuckDB 2.0 on MotherDuck
+
+MotherDuck supports DuckDB 2.0.1 clients alongside 1.4.x and 1.5.x; 2.0.0 clients cannot connect. Some 2.0 features are not available on MotherDuck yet:
+
+- `CREATE TRIGGER`
+- nested schemas
+- DuckLake 1.1 catalogs
+- views and macros that use `NEAREST BY` joins, inside MotherDuck databases (run the join as an ad hoc query instead)
+
+Clients on 1.x keep working but read some 2.0-only types differently: a `TIMESTAMPTZ_NS` column reaches a 1.x client as an unknown type, so cast it to `TIMESTAMPTZ` in the query or upgrade the client. Views created or replaced from a 2.0.1 client that reference objects in their own database keep working when that database is attached under another name.
+
 MotherDuck-only lifecycle commands are operational SQL, not analytical query syntax:
 
 ```sql

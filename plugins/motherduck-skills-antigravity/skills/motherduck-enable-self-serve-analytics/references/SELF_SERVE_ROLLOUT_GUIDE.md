@@ -94,7 +94,7 @@ export default function TeamKpiView() {
           { label: "Total ARR", value: kpiRows[0]?.total_arr, fmt: (v: number) => `$${(v / 1000).toFixed(0)}K` },
         ].map(({ label, value, fmt }) => (
           <div key={label}>
-            {kpis.isLoading ? (
+            {kpis.isPending ? (
               <div className="h-12 w-24 bg-gray-200 animate-pulse rounded" />
             ) : (
               <p className="text-5xl font-bold" style={{ color: "#231f20" }}>{fmt(N(value))}</p>
@@ -105,7 +105,7 @@ export default function TeamKpiView() {
       </div>
 
       <h2 className="text-lg font-semibold mb-2" style={{ color: "#231f20" }}>ARR by Team</h2>
-      {byTeam.isLoading ? (
+      {byTeam.isPending ? (
         <div className="bg-gray-100 animate-pulse rounded" style={{ height: 220 }} />
       ) : (
         <ResponsiveContainer width="100%" height={220}>
@@ -128,7 +128,7 @@ export default function TeamKpiView() {
 ```python
 import duckdb
 
-USE_CASE_USER_AGENT = "agent-skills/3.3.0(harness-<harness>;llm-<llm>)"
+USE_CASE_USER_AGENT = "agent-skills/3.4.0(harness-<harness>;llm-<llm>)"
 
 conn = duckdb.connect(f"md:analytics?custom_user_agent={USE_CASE_USER_AGENT}")
 conn.sql("""

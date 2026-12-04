@@ -31,7 +31,7 @@ const dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark
 export function useDiveState(key, initial) {
 \treturn React.useState(key === 'base' && dark && initial === 'swiss' ? 'night' : initial);
 }
-export function useSQLQuery() { return { data: [], isLoading: false, isError: false, refetch() {} }; }
+export function useSQLQuery() { return { data: [], isPending: false, isFetching: false, isLoading: false, isError: false, refetch() {} }; }
 export const useRunFlight = () => ({ run() {}, isPending: false });
 export const useFlightRun = () => ({});
 export const useExport = () => ({ exportQuery: async () => {} });

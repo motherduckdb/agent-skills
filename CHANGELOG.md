@@ -2,6 +2,41 @@
 
 Customer-facing release notes for MotherDuck Skills. Each section becomes the GitHub release notes for its tag, and editing a published section updates that release when the change merges to `main`.
 
+## 3.4.0
+
+### Highlights
+
+- **DuckDB 2.0.1 on MotherDuck.** Skills now pin `duckdb==2.0.1` for new Flights and clients, explain that 2.0.0 clients can't connect and 1.3.x is unsupported, and list the DuckDB 2.0 features MotherDuck doesn't support yet (triggers, nested schemas, DuckLake 1.1, `NEAREST BY` in stored views or macros).
+- **Dives are private until shared.** Dive skills now grant `READ ON DIVE` to the audience, share the Dive's data and Flights to match, check access with `md_list_dive_grantees`, and act on the `follow_ups` that `grant_access` returns.
+- **Row filtering with session context.** Share and customer-facing analytics skills cover secure views keyed on `session_context('<key>')`, with context set by a short-lived token from `POST /v1/tokens/short-lived` or by an embed session.
+
+### Added
+
+- `motherduck-share-data`: a Session Context section (sources, precedence, limits, locked keys) and `md_list_share_grantees`.
+- `motherduck-build-cfa-app`: a shared-database pattern with session-context row filtering and server-minted tokens.
+- `motherduck-rest-api`: the short-lived token endpoint with `context`, and the embed session's `session_name` and `context` fields.
+- `motherduck-pricing-roi`: `MD_INFORMATION_SCHEMA.COMPUTE_USAGE` and `AGENT_USAGE` views, the Usage page, and Azure pricing tiers.
+- `motherduck-load-data`: attached Iceberg catalogs, including Microsoft Fabric OneLake, `table_resolution = 'eager'`, and the `__` placeholder column.
+- `motherduck-connect` and `motherduck-enable-self-serve-analytics`: Sigma (public beta) and the MotherDuck for Excel add-in (preview).
+- `motherduck-security-governance`: Azure regions (`eastus`, `uksouth`), SCIM role assignment from the IdP, and Dive and Flight grantee functions.
+- `motherduck-cli`: Dive sharing through `motherduck query`, `dive list --all`, and `guide push --access` as the only way to change a Guide's sharing.
+
+### Changed
+
+- `motherduck-create-flight`: the chart goes in `metadata.chart` instead of `# @flight` source blocks, every new Flight gets one, `instance_type` defaults by plan and should be left out, and run access is checked with `md_list_flight_grantees`.
+- `useSQLQuery` examples and artifacts use `isPending` for first load and `isFetching` for background refreshes (TanStack Query v5), replacing `isLoading`.
+- `motherduck-ducklake`: bring-your-own-bucket now works across clouds and regions, including Azure.
+- Embedding guidance grants the service account `READ` on the Dive and passes tenant context instead of `session_hint`.
+
+### Upgrade notes
+
+- **Claude Code:** `/plugin update motherduck-skills@motherduck-skills`
+- **GitHub Copilot CLI:** `/plugin update motherduck@motherduck-skills`
+- **Codex:** update **MotherDuck Skills** from `/plugins`.
+- **Gemini CLI:** `gemini extensions update motherduck-skills`
+- **Google Antigravity:** update the `motherduck` plugin.
+- **Skills CLI:** `npx -y skills update -g` (or `-p` for project installs).
+
 ## 3.3.0
 
 ### Highlights

@@ -103,7 +103,7 @@ export default function MonthlyRevenueDashboard() {
           { label: "Avg Order", value: kpiRows[0]?.avg_order_value, fmt: (v: number) => `$${v.toFixed(2)}` },
         ].map(({ label, value, fmt }) => (
           <div key={label}>
-            {kpis.isLoading ? (
+            {kpis.isPending ? (
               <div className="h-12 w-24 bg-gray-200 animate-pulse rounded" />
             ) : (
               <p className="text-3xl font-bold tabular-nums sm:text-4xl" style={{ color: "#231f20" }}>{fmt(N(value))}</p>
@@ -113,7 +113,7 @@ export default function MonthlyRevenueDashboard() {
         ))}
       </div>
 
-      {trend.isLoading ? (
+      {trend.isPending ? (
         <div className="bg-gray-100 animate-pulse rounded" style={{ height: 250 }} />
       ) : (
         <ResponsiveContainer width="100%" height={250}>
@@ -136,7 +136,7 @@ export default function MonthlyRevenueDashboard() {
 ```python
 import duckdb
 
-USE_CASE_USER_AGENT = "agent-skills/3.3.0(harness-<harness>;llm-<llm>)"
+USE_CASE_USER_AGENT = "agent-skills/3.4.0(harness-<harness>;llm-<llm>)"
 
 conn = duckdb.connect(f"md:analytics?custom_user_agent={USE_CASE_USER_AGENT}")
 rows = conn.sql("""
@@ -329,16 +329,16 @@ const COLORS = ["#0777b3", "#bd4e35", "#2d7a00", "#e18727", "#638CAD", "#adadad"
 
 export default function MyDashboard() {
   // Separate queries for each dashboard section
-  const { data: kpiData, isLoading: kpiLoading } = useSQLQuery(`SELECT ... -- KPIs`);
+  const { data: kpiData, isPending: kpiLoading } = useSQLQuery(`SELECT ... -- KPIs`);
   const kpiRows = Array.isArray(kpiData) ? kpiData : [];
 
-  const { data: trendData, isLoading: trendLoading } = useSQLQuery(`SELECT ... -- Time series`);
+  const { data: trendData, isPending: trendLoading } = useSQLQuery(`SELECT ... -- Time series`);
   const trendRows = Array.isArray(trendData) ? trendData : [];
 
-  const { data: breakdownData, isLoading: breakdownLoading } = useSQLQuery(`SELECT ... -- Breakdown`);
+  const { data: breakdownData, isPending: breakdownLoading } = useSQLQuery(`SELECT ... -- Breakdown`);
   const breakdownRows = Array.isArray(breakdownData) ? breakdownData : [];
 
-  const { data: detailData, isLoading: detailLoading } = useSQLQuery(`SELECT ... -- Detail table`);
+  const { data: detailData, isPending: detailLoading } = useSQLQuery(`SELECT ... -- Detail table`);
   const detailRows = Array.isArray(detailData) ? detailData : [];
 
   return (
@@ -401,7 +401,7 @@ Common iteration fixes:
 
 - **One dashboard = one story.** Do not mix unrelated metrics.
 - **Max 5 KPIs, 2 charts, 1 table.** More than this and the dashboard becomes noisy.
-- **Every section has independent loading.** Each `useSQLQuery` manages its own `isLoading` state.
+- **Every section has independent loading.** Each `useSQLQuery` manages its own `isPending` state; use `isFetching` for a subtle "updating" cue while previous rows stay on screen.
 - **Pre-aggregate in SQL, not JavaScript.** The component renders values; it does not compute them.
 - **Format dates in SQL with `strftime()`.** Never use `new Date()` or date parsing in JavaScript.
 - **Use fully qualified table names.** Always `"database"."schema"."table"`.

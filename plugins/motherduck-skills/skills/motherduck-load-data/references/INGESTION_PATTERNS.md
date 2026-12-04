@@ -457,6 +457,29 @@ SELECT user_id, event_type, event_time
 FROM iceberg_scan('s3://bucket/iceberg-table/');
 ```
 
+### Attached Iceberg catalogs
+
+An Iceberg REST catalog attaches as a MotherDuck database, after which its tables are queried and copied by name:
+
+```sql
+CREATE DATABASE onelake_lakehouse (
+    TYPE ICEBERG,
+    "secret" onelake_iceberg_catalog,
+    endpoint 'https://onelake.table.fabric.microsoft.com/iceberg',
+    warehouse '<workspace_id>/<lakehouse_id>',
+    default_schema 'dbo',
+    access_delegation_mode 'vended_credentials',
+    read_only true
+);
+
+CREATE TABLE "my_db"."main"."orders" AS
+SELECT * FROM onelake_lakehouse.dbo.orders;
+```
+
+- Microsoft Fabric OneLake: the catalog secret is `TYPE ICEBERG` with an Entra ID service principal; add a `TYPE AZURE` secret only to read OneLake paths with `delta_scan`/`iceberg_scan` or to CTAS into a new OneLake table. Without `read_only`, OneLake tables accept `CREATE`, `INSERT`, `UPDATE`, `DELETE`, and `MERGE`.
+- Listing views (`information_schema.columns`, `duckdb_columns()`, `SHOW ALL TABLES`) show a placeholder column `__` of type `UNKNOWN` until a table is described or queried. To list real columns for every table, set `ALTER DATABASE my_datalake SET table_resolution = 'eager'` (one catalog request per table). `DESCRIBE` and queries always use the real schema.
+- `DROP DATABASE` on an Iceberg database removes only the attachment; the catalog and data stay.
+
 ---
 
 ## Large Dataset Strategies

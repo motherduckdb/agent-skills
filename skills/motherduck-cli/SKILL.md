@@ -20,6 +20,8 @@ license: MIT
 - Redirect large query results to a file rather than pulling every row into model context.
 - Never run `motherduck new` merely because authentication is missing. Account creation requires an explicit signup request.
 - Keep Guides as files with `motherduck guide init|pull|push`; `push` creates or updates and only adds a version when content changes. Record a Git SHA with `--external-id` and the reason with `--version-description`. `pull` overwrites local files, so push or save local edits first.
+- Change a Guide's sharing only with `motherduck guide push --access user|organization`; a new Guide is private unless `--access organization` is passed, and `guide.metadata.json` no longer records `access`.
+- Share a Dive with SQL through `motherduck query` (`GRANT READ ON DIVE '<id>' TO ROLE <role>`, checked with `md_list_dive_grantees('<id>'::UUID)`); `dive push` never changes who can open it, and the data and Flights it uses need their own grants.
 - Treat `dive push`, `flight push`, `guide push`, scheduling, secret changes, and account creation as external mutations. Perform them only when the user's build/change request includes that outcome.
 
 ## Workflow

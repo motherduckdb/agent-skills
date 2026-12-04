@@ -65,7 +65,7 @@ def build_flight(recipe: pathlib.Path, app: dict):
     fdir.mkdir(exist_ok=True)
     (fdir / "main.py").write_text(out)
     if not (fdir / "requirements.txt").exists():
-        (fdir / "requirements.txt").write_text("duckdb==1.5.6\n")
+        (fdir / "requirements.txt").write_text("duckdb==2.0.1\n")
     meta = fdir / "flight.metadata.json"
     if not meta.exists() and app.get("flight", {}).get("name"):  # push adds the Flight id here
         meta.write_text(json.dumps({"name": app["flight"]["name"]}, indent=2) + "\n")

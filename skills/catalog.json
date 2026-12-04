@@ -28,7 +28,8 @@
       "https://motherduck.com/docs/key-tasks/service-accounts-guide/",
       "https://motherduck.com/docs/key-tasks/authenticating-and-connecting-to-motherduck/read-scaling/",
       "https://motherduck.com/docs/key-tasks/dives/embedding-dives/",
-      "https://motherduck.com/docs/key-tasks/guides/"
+      "https://motherduck.com/docs/key-tasks/guides/",
+      "https://motherduck.com/docs/key-tasks/sharing-data/session-context/"
     ],
     "needs_live_discovery": true
   },
@@ -172,7 +173,9 @@
       "https://motherduck.com/docs/key-tasks/authenticating-and-connecting-to-motherduck/read-scaling/",
       "https://motherduck.com/docs/key-tasks/authenticating-and-connecting-to-motherduck/multithreading-and-parallelism/",
       "https://motherduck.com/docs/sql-reference/connection-string-parameters/",
-      "https://motherduck.com/docs/key-tasks/ai-and-motherduck/mcp-workflows/mcp-setup/"
+      "https://motherduck.com/docs/key-tasks/ai-and-motherduck/mcp-workflows/mcp-setup/",
+      "https://motherduck.com/docs/integrations/bi-tools/sigma/",
+      "https://motherduck.com/docs/integrations/bi-tools/excel/"
     ],
     "needs_live_discovery": false
   },
@@ -210,7 +213,8 @@
       "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/dives/use-run-flight/",
       "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/dives/use-flight-run/",
       "https://motherduck.com/docs/key-tasks/ai-and-motherduck/ai-in-the-ui/agent-chat/",
-      "https://motherduck.com/product/dives/"
+      "https://motherduck.com/product/dives/",
+      "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/dives/grant-read-on-dive/"
     ],
     "needs_live_discovery": false
   },
@@ -391,7 +395,8 @@
       "https://motherduck.com/docs/key-tasks/loading-data-into-motherduck/loading-duckdb-database/",
       "https://motherduck.com/docs/key-tasks/loading-data-into-motherduck/loading-data-from-cloud-or-https/",
       "https://motherduck.com/docs/key-tasks/loading-data-into-motherduck/loading-data-via-postgres-endpoint/",
-      "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/create-secret/"
+      "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/create-secret/",
+      "https://motherduck.com/docs/integrations/cloud-storage/microsoft-fabric-onelake/"
     ],
     "needs_live_discovery": false
   },
@@ -523,7 +528,9 @@
       "https://motherduck.com/blog/april-2026-product-roundup/",
       "https://motherduck.com/trust-and-security/",
       "https://motherduck.com/docs/about-motherduck/billing/flight-sizes/",
-      "https://motherduck.com/docs/about-motherduck/billing/managing-billing/"
+      "https://motherduck.com/docs/about-motherduck/billing/managing-billing/",
+      "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/md_information_schema/compute_usage/",
+      "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/md_information_schema/agent_usage/"
     ],
     "needs_live_discovery": false
   },
@@ -573,7 +580,8 @@
       "https://motherduck.com/docs/key-tasks/dives/embedding-dives/",
       "https://motherduck.com/blog/introducing-embedded-dives/",
       "https://motherduck.com/docs/key-tasks/service-accounts-guide/manage-service-accounts-and-tokens/",
-      "https://motherduck.com/docs/integrations/dev-tools/terraform/"
+      "https://motherduck.com/docs/integrations/dev-tools/terraform/",
+      "https://motherduck.com/docs/sql-reference/rest-api/tokens-create-short-lived/"
     ],
     "needs_live_discovery": false
   },
@@ -631,7 +639,8 @@
       "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/alter-share/",
       "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/update-share/",
       "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/refresh-database/",
-      "https://motherduck.com/docs/key-tasks/sharing-data/secure-views/"
+      "https://motherduck.com/docs/key-tasks/sharing-data/secure-views/",
+      "https://motherduck.com/docs/key-tasks/sharing-data/session-context/"
     ],
     "needs_live_discovery": false
   }
