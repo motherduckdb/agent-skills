@@ -45,7 +45,7 @@ jobs:
 
       - name: Validate markdown code snippets
         id: validate
-        run: uv run --with duckdb --with pyyaml python tests/validate_snippets.py
+        run: uv run --with duckdb==2.0.1 --with pyyaml python tests/validate_snippets.py
         continue-on-error: true
 
       - name: Post validation summary on PR

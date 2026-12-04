@@ -39,7 +39,7 @@ jobs:
           uv run scripts/check_codex_plugin_sync.py
           uv run scripts/check_copilot_plugin_sync.py
           uv run scripts/check_antigravity_plugin_sync.py
-          uv run --with duckdb --with pyyaml python tests/validate_snippets.py
+          uv run --with duckdb==2.0.1 --with pyyaml python tests/validate_snippets.py
           python3 scripts/package_gemini_extension.py
 
       - name: Open release PR

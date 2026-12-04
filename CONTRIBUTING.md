@@ -147,7 +147,7 @@ claude plugin validate ./plugins/motherduck-skills-claude
 uv run scripts/sync_all_plugins.py
 uv run scripts/sync_all_plugins.py --check
 agy plugin validate ./plugins/motherduck-skills-antigravity --strict
-uv run --with duckdb --with pyyaml python tests/validate_snippets.py
+uv run --with duckdb==2.0.1 --with pyyaml python tests/validate_snippets.py
 ```
 
 Run these when changing TypeScript companion artifacts or guidance that claims the TS artifacts are runnable:

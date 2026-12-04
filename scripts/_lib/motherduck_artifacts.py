@@ -43,7 +43,7 @@ ARTIFACT_TARGETS = [
     ArtifactTarget("motherduck-partner-delivery", ROOT / "skills" / "motherduck-partner-delivery" / "artifacts" / "client_delivery_example.py"),
 ]
 REFERENCE_PROJECT = ROOT / "skills" / "motherduck-build-data-pipeline" / "references" / "dlt-dbt-motherduck-project"
-DEFAULT_MOTHERDUCK_DUCKDB_VERSION = "1.5.4"
+DEFAULT_MOTHERDUCK_DUCKDB_VERSION = "2.0.1"
 
 
 def selected_artifacts(selected_slugs: list[str] | None = None) -> list[ArtifactTarget]:
