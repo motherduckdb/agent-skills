@@ -21,7 +21,7 @@ This file picks the **connection method** (PG endpoint, native DuckDB API, pg_du
 
 ## Choose a Connection Method
 
-Pick one. Do not mix methods in the same application.
+Pick a method per workload. For example, a backend can serve over the PG endpoint and load local Parquet through a separate native process.
 
 ```text
 Is this a backend app or script?
@@ -40,7 +40,7 @@ Use the PG endpoint for backend applications and BI tools that already want Post
 
 - Start with one connection.
 - Add connection pooling only for long-lived read-only concurrency or queue-style backends.
-- Add read scaling only when many concurrent read-only users on the same account are actually the bottleneck.
+- Choose a read-scaling token for enforced read-only SQL. Increase the replica limit only for measured concurrent demand.
 - Use single attach mode for narrow app or BI connections that should not persist attachment changes.
 - Use workspace mode only when the client intentionally wants shared, persistent attachment state across sessions.
 - Use a native `md:` workspace connection for database bootstrap, multi-database exploration, and temporary validation environments.
@@ -265,14 +265,30 @@ Requires the DuckDB JDBC driver, not the PostgreSQL driver.
 
 ## Read Scaling and Session Affinity
 
-Use read scaling for high-concurrency read-only workloads on the same account.
+### One writer per database
 
-- Read scaling replicas are eventually consistent.
-- Default read-scaling pool size is 4 replicas and can be increased up to 16 as a soft limit.
+Only the owner's read-write Duckling writes a database. Multiple owner connections can commit independent writes concurrently and readers see committed data. They share CPU and memory. A second token, schema or database on that account adds no compute.
+
+- Parallelize fetches within a budget, stage immutable files, then queue one bulk merge or partition replacement per overlapping target. Coordinate scheduled jobs, backfills and manual retries at the orchestrator.
+- One transaction writes one database. Roll back conflicts and retry the whole idempotent transaction with bounded backoff. On an ambiguous commit, check the batch ID or watermark first. Never split a transaction across independent MCP calls.
+- Tune the bulk SQL and size the writer up if saturated. For independent write capacity, split along ownership boundaries into databases with different service accounts, connected by read-only shares.
+
+### Bound read concurrency and cost
+
+- Give BI or agents a reader identity with just the curated shares they need. Grant and attach each share once as that reader with a read-write setup credential. Then serve with its read-scaling token. A writer's read-scaling token can still read raw data available to that writer.
+- Start with a small reused pool. Cap connections **and** outstanding queries across workers, tenants and retries. For example, 4 workers with 3 connections each can issue 12 simultaneous queries for one account. A two-Duckling pool shares those queries between replicas. More connections can increase contention.
+- Test the same query mix at representative concurrency. Compare p95 latency, queue time, spills, freshness and cost per successful request. Reduce repeated scans or cache by permission context first. Increase the replica cap one step only if contention falls enough to meet the latency and spend targets. One slow query alone calls for profiling or sizing up.
+- The configured pool is a ceiling. Active replicas can each incur uptime through cooldown. Compare `MD_INFORMATION_SCHEMA.COMPUTE_USAGE` over equivalent windows, accounting separately for per-query Pulse billing. Check the account's plan limits before sizing.
+
+See [reads and writes](https://motherduck.com/docs/concepts/compute/reads-and-writes/) and [scaling patterns](https://motherduck.com/docs/concepts/compute/scaling-patterns/).
+
+### Routing and freshness
+
 - Use a stable `session_name` per end user, session, or tenant-facing request path. Connections with the same `session_name` on a read-scaling token go to the same replica. `session_hint` is the deprecated older name; replace it when editing existing code. The Dive embed-session REST API also takes `session_name` now, plus a `context` map; a `name` key in a session context overrides `session_name`.
 - Prefer `access_mode=read_only` on read-only serving connections.
 - Use `dbinstance_inactivity_ttl` where supported to help preserve session affinity across short connection gaps.
-- If the workflow needs stricter freshness after a write, use `CREATE SNAPSHOT` on the writer and `REFRESH DATABASE` on readers.
+- Use the owner's read-write connection to check an immediate commit. Verify publication separately with a batch ID or watermark on the actual reader. Shares and read scaling can lag. For manual shares the owner must run `UPDATE SHARE`.
+- For urgent native refresh, coordinate `CREATE SNAPSHOT` on the writer after commit (can interrupt queries), then `REFRESH DATABASE <alias>` on the relevant reader. Avoid this on every request. Session affinity does not guarantee freshness or isolate tenants.
 
 ### Python
 
@@ -395,7 +411,7 @@ Use the native DuckDB API for hybrid queries that reference local files.
 
 Add pooling only when a single connection is no longer enough.
 
-### Skipping `session_name` on Read Scaling
+### Missing affinity for personalized reads
 
 Without a stable `session_name`, requests from the same user can bounce between replicas and lose cache affinity.
 

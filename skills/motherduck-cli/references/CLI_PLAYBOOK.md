@@ -196,7 +196,7 @@ motherduck guide list-versions <guide-id-or-url> --limit 5
 ```
 
 - Nothing exists remotely until `push`. `push` without an id in metadata creates the Guide; with one it updates it. Metadata- or access-only changes do not add a version; `--force` adds one anyway.
-- Sharing changes only through `guide push --access user|organization`. A new Guide is private unless `--access organization` is passed; an existing Guide keeps its sharing when `--access` is left out. `organization` needs the sharing permission and an explicit request. An older metadata file's `access` field is ignored and dropped, and `guide init --access` only warns.
+- `guide push --access user|organization` manages the organization grant. Named grants can still give users and roles access when the flag is `user`. A new Guide is private unless `--access organization` is passed; an existing Guide keeps its sharing when `--access` is left out. `organization` needs the sharing permission and an explicit request. An older metadata file's `access` field is ignored and dropped, and `guide init --access` only warns.
 - Topics are lowercase and slash-separated. The reserved `dives` and `flights` topics feed `motherduck dive guide` and `motherduck flight guide`.
 - References are a JSON array linking the Guide to databases, tables, columns, views, macros, Guides, Dives, or Flights; use the full `md:_share/...` URL for shares.
 - `delete` is a soft delete that keeps version history; confirm before running it.

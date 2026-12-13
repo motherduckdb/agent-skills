@@ -24,17 +24,17 @@ Use this exact top-level shape when JSON is requested:
 - `artifacts/customer_routing_example.py` -- MotherDuck-backed Python example showing per-customer routing with separate database namespaces
 - `artifacts/customer_routing_example.ts` -- TypeScript companion artifact with the same routing contract and output shape
 
-From the repository root, run it with (for an installed skill, substitute its absolute artifact path):
+Keep `_md_example.py` beside the example. From a checkout run the command below. For an installed skill use the absolute path to the Python file.
 
 ```bash
-uv run --with duckdb python skills/motherduck-build-cfa-app/artifacts/customer_routing_example.py
+uv run --with duckdb==2.0.1 python skills/motherduck-build-cfa-app/artifacts/customer_routing_example.py
 ```
 
 Run the same artifact against temporary MotherDuck databases:
 
 ```bash
 MOTHERDUCK_ARTIFACT_USE_MOTHERDUCK=1 \
-uv run --with duckdb python skills/motherduck-build-cfa-app/artifacts/customer_routing_example.py
+uv run --with duckdb==2.0.1 python skills/motherduck-build-cfa-app/artifacts/customer_routing_example.py
 ```
 
 From a checkout of this repository, validate the TypeScript companion artifacts:

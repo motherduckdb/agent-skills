@@ -20,7 +20,8 @@
     ],
     "artifacts": [
       "artifacts/customer_routing_example.py",
-      "artifacts/customer_routing_example.ts"
+      "artifacts/customer_routing_example.ts",
+      "artifacts/_md_example.py"
     ],
     "source_docs": [
       "https://motherduck.com/docs/getting-started/customer-facing-analytics/",
@@ -29,7 +30,9 @@
       "https://motherduck.com/docs/key-tasks/authenticating-and-connecting-to-motherduck/read-scaling/",
       "https://motherduck.com/docs/key-tasks/dives/embedding-dives/",
       "https://motherduck.com/docs/key-tasks/guides/",
-      "https://motherduck.com/docs/key-tasks/sharing-data/session-context/"
+      "https://motherduck.com/docs/key-tasks/sharing-data/session-context/",
+      "https://motherduck.com/docs/concepts/compute/reads-and-writes/",
+      "https://motherduck.com/docs/concepts/compute/scaling-patterns/"
     ],
     "needs_live_discovery": true
   },
@@ -50,7 +53,8 @@
     ],
     "artifacts": [
       "artifacts/dashboard_story_example.py",
-      "artifacts/dashboard_story_example.ts"
+      "artifacts/dashboard_story_example.ts",
+      "artifacts/_md_example.py"
     ],
     "source_docs": [
       "https://motherduck.com/docs/key-tasks/dives/",
@@ -64,7 +68,7 @@
   },
   "motherduck-build-data-pipeline": {
     "name": "motherduck-build-data-pipeline",
-    "description": "Build ingestion-to-serving pipelines on MotherDuck, including stage boundaries, transformations, and publication. Use for any recurring ingestion from an API, SaaS app, or database into MotherDuck.",
+    "description": "Build recurring MotherDuck ingestion and transformation pipelines from APIs, SaaS or databases, coordinating writers, retries and publication.",
     "layer": "use-case",
     "depends_on": [
       "motherduck-connect",
@@ -74,7 +78,8 @@
       "motherduck-share-data",
       "motherduck-ducklake",
       "motherduck-manage-guides",
-      "motherduck-create-flight"
+      "motherduck-create-flight",
+      "motherduck-security-governance"
     ],
     "references": [
       "references/PIPELINE_IMPLEMENTATION_GUIDE.md",
@@ -83,7 +88,8 @@
     ],
     "artifacts": [
       "artifacts/pipeline_stage_example.py",
-      "artifacts/pipeline_stage_example.ts"
+      "artifacts/pipeline_stage_example.ts",
+      "artifacts/_md_example.py"
     ],
     "source_docs": [
       "https://motherduck.com/docs/key-tasks/loading-data-into-motherduck/",
@@ -91,7 +97,8 @@
       "https://motherduck.com/docs/concepts/database-and-storage/ducklake/",
       "https://motherduck.com/docs/key-tasks/flights/",
       "https://motherduck.com/docs/key-tasks/guides/",
-      "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/create-secret/"
+      "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/create-secret/",
+      "https://motherduck.com/docs/concepts/compute/reads-and-writes/"
     ],
     "needs_live_discovery": true
   },
@@ -154,7 +161,7 @@
   },
   "motherduck-connect": {
     "name": "motherduck-connect",
-    "description": "Set up or troubleshoot MotherDuck connections, the MotherDuck MCP server in AI clients, authentication, client runtimes, and read scaling.",
+    "description": "Set up or troubleshoot MotherDuck clients, MCP connections, authentication, writer concurrency, read scaling and connection pools.",
     "layer": "utility",
     "depends_on": [],
     "references": [
@@ -175,7 +182,9 @@
       "https://motherduck.com/docs/sql-reference/connection-string-parameters/",
       "https://motherduck.com/docs/key-tasks/ai-and-motherduck/mcp-workflows/mcp-setup/",
       "https://motherduck.com/docs/integrations/bi-tools/sigma/",
-      "https://motherduck.com/docs/integrations/bi-tools/excel/"
+      "https://motherduck.com/docs/integrations/bi-tools/excel/",
+      "https://motherduck.com/docs/concepts/compute/reads-and-writes/",
+      "https://motherduck.com/docs/concepts/compute/scaling-patterns/"
     ],
     "needs_live_discovery": false
   },
@@ -302,7 +311,8 @@
       "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/",
       "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/shutdown-terminate/",
       "https://motherduck.com/docs/concepts/database-and-storage/data-recovery/",
-      "https://motherduck.com/docs/troubleshooting/version-lifecycle-schedules/"
+      "https://motherduck.com/docs/troubleshooting/version-lifecycle-schedules/",
+      "https://motherduck.com/docs/concepts/compute/reads-and-writes/"
     ],
     "needs_live_discovery": false
   },
@@ -326,7 +336,8 @@
       "https://motherduck.com/blog/announcing-ducklake-1-0-on-motherduck/",
       "https://duckdb.org/2026/04/13/announcing-duckdb-152",
       "https://ducklake.select/2026/04/13/ducklake-10/",
-      "https://ducklake.select/"
+      "https://ducklake.select/",
+      "https://motherduck.com/docs/concepts/compute/reads-and-writes/"
     ],
     "needs_live_discovery": false
   },
@@ -350,7 +361,8 @@
     ],
     "artifacts": [
       "artifacts/self_serve_rollout_example.py",
-      "artifacts/self_serve_rollout_example.ts"
+      "artifacts/self_serve_rollout_example.ts",
+      "artifacts/_md_example.py"
     ],
     "source_docs": [
       "https://motherduck.com/docs/key-tasks/dives/",
@@ -362,7 +374,7 @@
   },
   "motherduck-explore": {
     "name": "motherduck-explore",
-    "description": "Find and understand MotherDuck databases, tables, columns, shares, and sample data, including which tables hold a given kind of data. Use first when a MotherDuck workspace or schema is unfamiliar.",
+    "description": "Discover MotherDuck databases, shares, tables, columns, grain and join keys when a dataset or workspace is unfamiliar.",
     "layer": "utility",
     "depends_on": [],
     "references": [
@@ -378,7 +390,7 @@
   },
   "motherduck-load-data": {
     "name": "motherduck-load-data",
-    "description": "Load files, object storage, dataframes, or external databases into MotherDuck with bulk ingestion. Use for any import of data into MotherDuck.",
+    "description": "Bulk load files, cloud storage, dataframes or external tables into MotherDuck, including repeatable partition imports.",
     "layer": "workflow",
     "depends_on": [
       "motherduck-connect",
@@ -396,7 +408,8 @@
       "https://motherduck.com/docs/key-tasks/loading-data-into-motherduck/loading-data-from-cloud-or-https/",
       "https://motherduck.com/docs/key-tasks/loading-data-into-motherduck/loading-data-via-postgres-endpoint/",
       "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/create-secret/",
-      "https://motherduck.com/docs/integrations/cloud-storage/microsoft-fabric-onelake/"
+      "https://motherduck.com/docs/integrations/cloud-storage/microsoft-fabric-onelake/",
+      "https://motherduck.com/docs/concepts/compute/reads-and-writes/"
     ],
     "needs_live_discovery": false
   },
@@ -443,7 +456,8 @@
     ],
     "artifacts": [
       "artifacts/migration_validation_example.py",
-      "artifacts/migration_validation_example.ts"
+      "artifacts/migration_validation_example.ts",
+      "artifacts/_md_example.py"
     ],
     "source_docs": [
       "https://motherduck.com/product/postgres-integration/",
@@ -471,7 +485,8 @@
     "artifacts": [],
     "source_docs": [
       "https://motherduck.com/docs/getting-started/customer-facing-analytics/",
-      "https://motherduck.com/docs/sql-reference/duckdb-sql-reference/"
+      "https://motherduck.com/docs/sql-reference/duckdb-sql-reference/",
+      "https://motherduck.com/docs/concepts/compute/reads-and-writes/"
     ],
     "needs_live_discovery": false
   },
@@ -496,7 +511,8 @@
     ],
     "artifacts": [
       "artifacts/client_delivery_example.py",
-      "artifacts/client_delivery_example.ts"
+      "artifacts/client_delivery_example.ts",
+      "artifacts/_md_example.py"
     ],
     "source_docs": [
       "https://motherduck.com/docs/concepts/compute/hypertenancy/",
@@ -512,7 +528,7 @@
   },
   "motherduck-pricing-roi": {
     "name": "motherduck-pricing-roi",
-    "description": "Assess MotherDuck costs, plan fit, cost attribution, and ROI from the workload's compute and storage needs.",
+    "description": "Estimate MotherDuck costs and ROI, attribute usage and size read-scaling pools against a workload budget.",
     "layer": "workflow",
     "depends_on": [],
     "references": [
@@ -530,13 +546,14 @@
       "https://motherduck.com/docs/about-motherduck/billing/flight-sizes/",
       "https://motherduck.com/docs/about-motherduck/billing/managing-billing/",
       "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/md_information_schema/compute_usage/",
-      "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/md_information_schema/agent_usage/"
+      "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/md_information_schema/agent_usage/",
+      "https://motherduck.com/docs/concepts/compute/scaling-patterns/"
     ],
     "needs_live_discovery": false
   },
   "motherduck-query": {
     "name": "motherduck-query",
-    "description": "Write, run, optimize, or troubleshoot DuckDB SQL against MotherDuck, including AI functions such as prompt_jev for in-SQL classification. Use for any SQL that targets MotherDuck, even simple queries, because MotherDuck has its own dialect and naming rules.",
+    "description": "Write, run, optimize or troubleshoot analytical DuckDB SQL on MotherDuck, including prompt_jev classification and query performance.",
     "layer": "utility",
     "depends_on": [],
     "references": [
@@ -557,7 +574,8 @@
       "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/ai-functions/prompt/",
       "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/ai-functions/embedding/",
       "https://motherduck.com/docs/key-tasks/query-performance/",
-      "https://motherduck.com/docs/about-motherduck/billing/duckling-sizes/"
+      "https://motherduck.com/docs/about-motherduck/billing/duckling-sizes/",
+      "https://motherduck.com/docs/concepts/compute/reads-and-writes/"
     ],
     "needs_live_discovery": false
   },
@@ -587,7 +605,7 @@
   },
   "motherduck-security-governance": {
     "name": "motherduck-security-governance",
-    "description": "Assess or configure MotherDuck access control, including roles (RBAC), share grants, table-, row-, and column-level security, masking, tenant isolation, residency, and Terraform governance.",
+    "description": "Design or audit MotherDuck permissions, roles, share policies, tenant isolation, residency and deployment ownership with Terraform and Blueprints.",
     "layer": "workflow",
     "depends_on": [
       "motherduck-connect",
@@ -595,7 +613,8 @@
     ],
     "references": [
       "references/SECURITY_GOVERNANCE_PLAYBOOK.md",
-      "references/ACCESS_CONTROL_SETUPS.md"
+      "references/ACCESS_CONTROL_SETUPS.md",
+      "references/DEPLOYMENT_OWNERSHIP.md"
     ],
     "artifacts": [],
     "source_docs": [
@@ -615,7 +634,10 @@
       "https://motherduck.com/docs/key-tasks/ai-and-motherduck/ai-in-the-ui/agent-chat/",
       "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/flights/grant-run-on-flight/",
       "https://motherduck.com/docs/integrations/dev-tools/terraform/",
-      "https://github.com/motherduckdb/terraform-provider-motherduck/tree/main/examples"
+      "https://github.com/motherduckdb/terraform-provider-motherduck/tree/main/examples",
+      "https://github.com/motherduckdb/motherduck-blueprints/blob/main/docs/use-with-terraform.md",
+      "https://github.com/motherduckdb/terraform-provider-motherduck/blob/main/docs/guides/deployment-model.md",
+      "https://github.com/motherduckdb/terraform-provider-motherduck/blob/main/docs/guides/automation.md"
     ],
     "needs_live_discovery": false
   },

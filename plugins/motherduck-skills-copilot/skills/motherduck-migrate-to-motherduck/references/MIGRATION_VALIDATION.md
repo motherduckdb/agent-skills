@@ -1,6 +1,6 @@
 # Migration Validation Reference
 
-Concrete SQL patterns and a Python orchestrator for validating that a migration to MotherDuck produced correct results. Every query outputs a `pct_variance` column so the user can decide what is acceptable.
+Concrete SQL patterns and a Python orchestrator for validating that a migration to MotherDuck produced correct results. Compare counts and metrics at the same watermark. Check changed keys separately, including when aggregate values match.
 
 ## Contents
 
@@ -191,20 +191,20 @@ WHERE s.amount IS DISTINCT FROM t.amount
 
 ### Hash-Based Comparison for Wide Tables
 
-When a table has many columns, compare row hashes instead of listing every column.
+Align column names, order and types first. Hash the entire row, including nulls. `COLUMNS(*)` expands an expression per column and does not produce a single row hash.
 
 ```sql
 WITH source_hashed AS (
     SELECT
         order_id,
-        md5(COLUMNS(* EXCLUDE (order_id))::VARCHAR) AS row_hash
-    FROM "source_db"."main"."orders"
+        md5(to_json(s)::VARCHAR) AS row_hash
+    FROM "source_db"."main"."orders" AS s
 ),
 target_hashed AS (
     SELECT
         order_id,
-        md5(COLUMNS(* EXCLUDE (order_id))::VARCHAR) AS row_hash
-    FROM "target_db"."main"."orders"
+        md5(to_json(t)::VARCHAR) AS row_hash
+    FROM "target_db"."main"."orders" AS t
 )
 SELECT
     COALESCE(s.order_id, t.order_id) AS order_id,
@@ -231,7 +231,7 @@ WHERE order_date >= '2024-01-01' AND order_date < '2024-02-01'
 
 ## Python Validation Orchestrator
 
-Runs all checks and returns a structured report. Uses the DuckDB Python API.
+Use a DuckDB workspace with both tables attached and matching columns in the same order. Pass the same connection for both arguments. Use only trusted catalog identifiers. Compare exact rows independently of any tolerance for aggregate rounding.
 
 ```python
 """
@@ -268,13 +268,15 @@ def validate_migration(
     Returns:
         Dict with results for each check and an overall pass/fail.
     """
+    if source_conn is not target_conn:
+        raise ValueError("Attach both tables to one workspace for cross-database checks")
     results = {}
 
     # --- Row counts ---
-    source_count = source_conn.sql(f"SELECT count(*) FROM {source_table}").fetchone()[0]
-    target_count = target_conn.sql(f"SELECT count(*) FROM {target_table}").fetchone()[0]
+    source_count = source_conn.sql(f"SELECT count(*) FROM {source_table}").fetchall()[0][0]
+    target_count = target_conn.sql(f"SELECT count(*) FROM {target_table}").fetchall()[0][0]
     count_variance = (
-        round(100.0 * (target_count - source_count) / source_count, 2)
+        100.0 * (target_count - source_count) / source_count
         if source_count > 0
         else None
     )
@@ -283,7 +285,9 @@ def validate_migration(
         "target": target_count,
         "diff": target_count - source_count,
         "pct_variance": count_variance,
-        "pass": abs(count_variance or 0) <= variance_threshold_pct,
+        "pass": source_count == target_count or (
+            count_variance is not None and abs(count_variance) <= variance_threshold_pct
+        ),
     }
 
     # --- Metric comparison ---
@@ -292,13 +296,13 @@ def validate_migration(
         for agg in ["SUM", "AVG", "MIN", "MAX"]:
             source_val = source_conn.sql(
                 f"SELECT {agg}({col})::DOUBLE FROM {source_table}"
-            ).fetchone()[0]
+            ).fetchall()[0][0]
             target_val = target_conn.sql(
                 f"SELECT {agg}({col})::DOUBLE FROM {target_table}"
-            ).fetchone()[0]
+            ).fetchall()[0][0]
             pct = (
-                round(100.0 * (target_val - source_val) / source_val, 4)
-                if source_val
+                100.0 * (target_val - source_val) / source_val
+                if source_val and target_val is not None
                 else None
             )
             metric_key = f"{agg.lower()}_{col}"
@@ -306,65 +310,48 @@ def validate_migration(
                 "source": source_val,
                 "target": target_val,
                 "pct_variance": pct,
-                "pass": abs(pct or 0) <= variance_threshold_pct,
+                "pass": source_val == target_val or (
+                    pct is not None and abs(pct) <= variance_threshold_pct
+                ),
             }
     results["metrics"] = metrics
 
-    # --- Uniqueness ---
-    dupes = target_conn.sql(
-        f"SELECT {key_column}, count(*) AS cnt FROM {target_table} "
-        f"GROUP BY {key_column} HAVING cnt > 1"
-    ).fetchall()
-    results["uniqueness"] = {
-        "duplicate_count": len(dupes),
-        "duplicate_keys": [row[0] for row in dupes[:20]],
-        "pass": len(dupes) == 0,
-    }
+    # Count every issue in DuckDB but transfer at most 20 example keys.
+    def key_report(sql):
+        rows = target_conn.sql(
+            f"SELECT {key_column}, count(*) OVER () FROM ({sql}) issues "
+            f"ORDER BY {key_column} LIMIT 20"
+        ).fetchall()
+        return {
+            "count": rows[0][1] if rows else 0,
+            "sample_keys": [row[0] for row in rows],
+            "pass": not rows,
+        }
 
-    # --- New records (in target, not in source) ---
-    new_ids = target_conn.sql(
+    for side, table in [("source", source_table), ("target", target_table)]:
+        invalid = key_report(
+            f"SELECT {key_column} FROM {table} GROUP BY {key_column} "
+            f"HAVING count(*) > 1 OR {key_column} IS NULL"
+        )
+        results["uniqueness" if side == "target" else "source_uniqueness"] = {
+            "duplicate_count": invalid["count"],
+            "duplicate_keys": invalid["sample_keys"],
+            "pass": invalid["pass"],
+        }
+
+    results["new_records"] = key_report(
         f"SELECT {key_column} FROM {target_table} "
         f"EXCEPT SELECT {key_column} FROM {source_table}"
-    ).fetchall()
-    results["new_records"] = {
-        "count": len(new_ids),
-        "sample_keys": [row[0] for row in new_ids[:20]],
-        "pass": len(new_ids) == 0,
-    }
-
-    # --- Deleted records (in source, not in target) ---
-    deleted_ids = source_conn.sql(
+    )
+    results["deleted_records"] = key_report(
         f"SELECT {key_column} FROM {source_table} "
         f"EXCEPT SELECT {key_column} FROM {target_table}"
-    ).fetchall()
-    results["deleted_records"] = {
-        "count": len(deleted_ids),
-        "sample_keys": [row[0] for row in deleted_ids[:20]],
-        "pass": len(deleted_ids) == 0,
-    }
-
-    # --- Changed records (hash comparison) ---
-    changed = target_conn.sql(f"""
-        WITH source_h AS (
-            SELECT {key_column},
-                   md5(COLUMNS(* EXCLUDE ({key_column}))::VARCHAR) AS rh
-            FROM {source_table}
-        ),
-        target_h AS (
-            SELECT {key_column},
-                   md5(COLUMNS(* EXCLUDE ({key_column}))::VARCHAR) AS rh
-            FROM {target_table}
-        )
-        SELECT s.{key_column}
-        FROM source_h s
-        JOIN target_h t ON s.{key_column} = t.{key_column}
-        WHERE s.rh IS DISTINCT FROM t.rh
-    """).fetchall()
-    results["changed_records"] = {
-        "count": len(changed),
-        "sample_keys": [row[0] for row in changed[:20]],
-        "pass": len(changed) == 0,
-    }
+    )
+    results["changed_records"] = key_report(
+        f"SELECT s.{key_column} FROM {source_table} AS s "
+        f"JOIN {target_table} AS t ON s.{key_column} = t.{key_column} "
+        "WHERE s IS DISTINCT FROM t"
+    )
 
     # --- Overall ---
     results["overall_pass"] = all(
@@ -393,9 +380,10 @@ def print_report(results: dict) -> None:
         print(f"  {name} [{status}]: source={m['source']}  target={m['target']}  "
               f"variance={m['pct_variance']}%")
 
-    u = results["uniqueness"]
-    status = "PASS" if u["pass"] else "FAIL"
-    print(f"\nUniqueness [{status}]: {u['duplicate_count']} duplicate keys found")
+    for check in ("source_uniqueness", "uniqueness"):
+        u = results[check]
+        status = "PASS" if u["pass"] else "FAIL"
+        print(f"{check} [{status}]: {u['duplicate_count']} duplicate or null keys")
 
     nr = results["new_records"]
     status = "PASS" if nr["pass"] else "FAIL"

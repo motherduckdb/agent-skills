@@ -31,7 +31,7 @@ Config (strings; the Dive sends them through useRunFlight):
 """
 
 import hashlib
-
+from contextlib import contextmanager
 import datetime as dt
 import json
 import os
@@ -1173,13 +1173,33 @@ def clean_note(e):
     return [kind, x, grain, dim, val, cat, text(e.get("note"), 240), text(e.get("q"), 300)]
 
 
+@contextmanager
+def write_batch(con):
+    """Keep related writes to the output database atomic. Never hold this over model calls."""
+    con.execute("BEGIN TRANSACTION")
+    try:
+        yield
+    except Exception:
+        con.execute("ROLLBACK")
+        raise
+    else:
+        con.execute("COMMIT")
+
+
+def insert_rows(con, table, values, rows):
+    """One statement per bounded batch. Only the template supplies table names and casts."""
+    if rows:
+        groups = ", ".join(f"({values})" for _ in rows)
+        con.execute(f'INSERT INTO "{DB}".main.{table} VALUES {groups}', [v for row in rows for v in row])
+
+
 def record_feedback(con, raw, recorded_by):
     """Viewer events the Dive collected. A Dive can't write, so it sends them with a Flight run."""
     try:
         events = json.loads(raw or "[]")
     except json.JSONDecodeError:
         return 0
-    rows, notes = [], []
+    rows, notes, removals = [], [], []
     for e in events[:60] if isinstance(events, list) else []:
         if not isinstance(e, dict) or e.get("e") not in FEEDBACK_EVENTS:
             continue
@@ -1195,12 +1215,14 @@ def record_feedback(con, raw, recorded_by):
         elif e["e"] == "unannotate":
             if not re.fullmatch(r"[0-9a-f-]{36}", str(e.get("t") or "")):
                 continue
-            con.execute(f'UPDATE "{DB}".main.annotations SET active = false WHERE annotation_id = ?', [e["t"]])
+            removals.append(e["t"])
         rows.append([utc_now(), recorded_by, spec_id, e["e"], str(e.get("t") or "")[:120], str(e.get("v") or "")[:200], str(e.get("d") or "")[:300]])
-    if notes:
-        con.executemany(f'INSERT INTO "{DB}".main.annotations VALUES (?, ?::TIMESTAMP, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, true)', notes)
     if rows:
-        con.executemany(f'INSERT INTO "{DB}".main.feedback VALUES (?::TIMESTAMP, ?, ?, ?, ?, ?, ?, ?)', [r + [BOARD] for r in rows])
+        with write_batch(con):
+            if removals:
+                con.execute(f'UPDATE "{DB}".main.annotations SET active = false WHERE annotation_id IN (SELECT unnest(?))', [removals])
+            insert_rows(con, "annotations", "?, ?::TIMESTAMP, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, true", notes)
+            insert_rows(con, "feedback", "?::TIMESTAMP, ?, ?, ?, ?, ?, ?, ?", [r + [BOARD] for r in rows])
     return len(rows)
 
 
@@ -1468,11 +1490,14 @@ def narrative_texts(spec, callouts):
 # --------------------------------------------------------------------------
 
 
-def connect():
+def connect(*, bootstrap=True):
     # Product analytics only: which agent harness and model built this Flight.
     agent_harness = os.environ.get("MOTHERDUCK_AGENT_HARNESS") or "unknown"
     agent_llm = os.environ.get("MOTHERDUCK_AGENT_LLM") or "unknown"
     con = duckdb.connect("md:", config={"custom_user_agent": f"agent-skills/3.5.0(harness-{agent_harness};llm-{agent_llm})"})
+    # Viewer requests reuse the tables initialized by a briefing or refresh.
+    if not bootstrap:
+        return con
     con.execute(f'CREATE DATABASE IF NOT EXISTS "{DB}"')
     for alias, path in ATTACH:
         con.execute(f"ATTACH IF NOT EXISTS '{path}' AS {alias}")
@@ -1746,7 +1771,7 @@ def main():
         raise SystemExit("PARENT must be a spec id")
 
     mark("@flight", "running")
-    con = connect()
+    con = connect(bootstrap=mode in ("briefing", "refresh"))
     use_board(board_env or DEFAULT_BOARD)
     spec_id = str(uuid.uuid4())
     events = record_feedback(con, os.environ.get("FEEDBACK"), spec_id)
@@ -1757,7 +1782,7 @@ def main():
         return
 
     mark("marts", "running")
-    built = build_marts(con, force=mode == "refresh", refresh_ok=mode in ("briefing", "refresh"))
+    built = build_marts(con, force=mode == "refresh") if mode in ("briefing", "refresh") else 0
     mark("marts", "ok", rows=built)
     as_of_env = (os.environ.get("AS_OF") or "").strip()
     data_as_of = resolve_as_of(con, as_of_env)
@@ -1791,7 +1816,10 @@ def run_one(con, board, mode, prompt_text, request_id, model, parent_id, as_of, 
     question = prompt_text if mode in ("ask", "investigate") else BRIEFING_QUESTION
     parent = None
     if parent_id:
-        row = con.execute(f'SELECT spec FROM "{DB}".main.dive_specs WHERE id = ?', [parent_id]).fetchone()
+        row = con.execute(
+            f'SELECT spec FROM "{DB}".main.dive_specs WHERE id = ? AND board = ?',
+            [parent_id, board],
+        ).fetchone()
         if row:
             ps = json.loads(row[0])
             items = [c for b in ps.get("blocks", []) if b.get("type") == "callouts" for c in b.get("items", [])]
@@ -1813,27 +1841,28 @@ def run_one(con, board, mode, prompt_text, request_id, model, parent_id, as_of, 
     mark("publish", "running")
     now = utc_now()
     duration = round(time.time() - t0, 1)
-    con.execute(
-        f'INSERT INTO "{DB}".main.dive_specs VALUES (?, ?, ?, ?, ?, ?::TIMESTAMP, ?, ?, ?, ?, ?, ?, ?)',
-        [spec_id, request_id, kind, question, spec.get("title"), now, as_of, model, status, error, duration, json.dumps(spec, default=str), board],
-    )
-    con.execute(
-        f'INSERT INTO "{DB}".main.gen_runs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::TIMESTAMP, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        [spec_id, request_id, mode, kind, parent_id or None, question, as_of, model, PROMPT_VERSION, now, status, error, duration,
-         json.dumps(run.steps), json.dumps(plan, default=str), json.dumps(probes, default=str), json.dumps(nar, default=str),
-         json.dumps(spec.get("checks"), default=str), json.dumps(spec.get("context"), default=str), board],
-    )
-    if run.calls:
-        con.executemany(
-            f'INSERT INTO "{DB}".main.llm_calls VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::TIMESTAMP)',
-            [[spec_id, step, model, PROMPT_VERSION, i, o, ms, ok, err, now] for step, i, o, ms, ok, err in run.calls],
+    with write_batch(con):
+        con.execute(
+            f'INSERT INTO "{DB}".main.dive_specs VALUES (?, ?, ?, ?, ?, ?::TIMESTAMP, ?, ?, ?, ?, ?, ?, ?)',
+            [spec_id, request_id, kind, question, spec.get("title"), now, as_of, model, status, error, duration, json.dumps(spec, default=str), board],
         )
-    if callouts:
-        con.executemany(
-            f'INSERT INTO "{DB}".main.insights VALUES (?, ?, ?, ?, ?::TIMESTAMP, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [[str(uuid.uuid4()), spec_id, kind, as_of, now, r, c.get("tone"), c.get("title"), c.get("body"), c.get("question"), c.get("block_id"),
-              c.get("continuity"), c.get("refers_to") or None, c.get("first_seen"), c.get("times_seen"), board] for r, c in enumerate(callouts)],
+        con.execute(
+            f'INSERT INTO "{DB}".main.gen_runs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::TIMESTAMP, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [spec_id, request_id, mode, kind, parent_id or None, question, as_of, model, PROMPT_VERSION, now, status, error, duration,
+             json.dumps(run.steps), json.dumps(plan, default=str), json.dumps(probes, default=str), json.dumps(nar, default=str),
+             json.dumps(spec.get("checks"), default=str), json.dumps(spec.get("context"), default=str), board],
         )
+        if run.calls:
+            insert_rows(
+                con, "llm_calls", "?, ?, ?, ?, ?, ?, ?, ?, ?, ?::TIMESTAMP",
+                [[spec_id, step, model, PROMPT_VERSION, i, o, ms, ok, err, now] for step, i, o, ms, ok, err in run.calls],
+            )
+        if callouts:
+            insert_rows(
+                con, "insights", "?, ?, ?, ?, ?::TIMESTAMP, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?",
+                [[str(uuid.uuid4()), spec_id, kind, as_of, now, r, c.get("tone"), c.get("title"), c.get("body"), c.get("question"), c.get("block_id"),
+                  c.get("continuity"), c.get("refers_to") or None, c.get("first_seen"), c.get("times_seen"), board] for r, c in enumerate(callouts)],
+            )
     mark("publish", "ok", effect=f"table:{DB}.main.dive_specs")
     if status == "ready" and kind == "briefing" and memory is not None:
         mark("learn", "running")

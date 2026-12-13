@@ -8,9 +8,7 @@ license: MIT
 
 ## Start Here: Is a MotherDuck Server Active?
 
-Use an active remote MotherDuck MCP server or local MotherDuck server to inspect the in-scope database, schema, grain, keys, and relevant metrics. Reuse known context and narrow discovery to the requested work; do not scan the whole workspace by default. Let the actual data model shape the result.
-
-Resolve the target from the request or active context. Ask only if ambiguity materially affects the result. Without a server, use supplied schema and explicit assumptions for planning; do not imply live validation.
+Use the active remote MotherDuck MCP server or local MotherDuck server to verify the relevant schema, grain and keys. Reuse scoped context. For business SQL, call `get_query_guide` when exposed and read only relevant Guides. Resolve ambiguous targets before writes. Without live access, plan from supplied schema and state what remains unverified.
 
 ## Rollout Defaults
 
@@ -23,7 +21,7 @@ Resolve the target from the request or active context. Ask only if ambiguity mat
 - team access as custom roles that inherit `explorer` or `builder`, with share grants to the role (archetypes 4 and 5 in `motherduck-security-governance`)
 - restricted Shares granted to roles; use include patterns for table/view subsets and secure views (keyed on `current_email()` or `is_role_in_session()`) for per-team rows, hidden columns, or masked values, instead of one Share per audience
 - Dives as the consumption surface, with the Dive's AI Chat (Agent Chat) for follow-up questions on a governed Dive; Admins can turn it off on the AI Features settings page
-- new Dives start private: grant `READ ON DIVE` to the team's role and share the Dive's data with the same role, or the audience sees an empty or broken Dive
+- check `read_dive` as the owner and test as a viewer. Verify Dive read, curated data access, Guide read and any Flight run grants separately. A broken chart alone never authorizes a whole-database share
 - for teams that live in a BI tool or spreadsheet, point Sigma (public beta, read-only) at the PG endpoint with a read-scaling token, or use the MotherDuck for Excel add-in (preview), against the same curated shares
 - roles, grants, and Shares managed as code with the Terraform provider once the rollout pattern is stable
 
@@ -35,7 +33,7 @@ Resolve the target from the request or active context. Ask only if ambiguity mat
 4. Publish one trusted dataset.
 5. When Guide maintenance is in scope, create or update the relevant Guide with the metric owner, validated definition, join rules, and referenced objects.
 6. Publish one Ready Dive or one restricted, role-granted Share.
-7. Audit the live roles, grants, and exposed catalog.
+7. Verify an allowed metric and a denied field or row as the target reader. Compare direct, inherited and organization grants. Bound simultaneous BI and agent queries and check reader freshness and uptime before expansion.
 8. Expand only after the first workflow is stable.
 
 Match execution to the request: answer, review, or planning work returns the requested rollout artifacts; build or change work creates the requested in-scope dataset, Dive, or share and validates it. Ask before broader access grants, destructive changes, or external writes not already authorized.

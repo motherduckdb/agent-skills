@@ -602,16 +602,22 @@ def main() -> None:
     # SELECT * with your own projection or aggregation (keep the partition column).
     mark("bootstrap", "ok")
     mark("replace", "running", key=load_partition)
-    con.execute(f"DELETE FROM {destination} WHERE {partition_column} = ?", [load_partition])
-    con.execute(
-        f"""
-        INSERT INTO {destination}
-        SELECT *
-        FROM read_parquet(?, hive_partitioning = {hive_partitioning})
-        WHERE {partition_column} = ?
-        """,
-        [source_glob, load_partition],
-    )
+    con.execute("BEGIN TRANSACTION")
+    try:
+        con.execute(f"DELETE FROM {destination} WHERE {partition_column} = ?", [load_partition])
+        con.execute(
+            f"""
+            INSERT INTO {destination}
+            SELECT *
+            FROM read_parquet(?, hive_partitioning = {hive_partitioning})
+            WHERE {partition_column} = ?
+            """,
+            [source_glob, load_partition],
+        )
+        con.execute("COMMIT")
+    except Exception:
+        con.execute("ROLLBACK")
+        raise
 
     mark("replace", "ok", key=load_partition, effect=f"table:{destination}")
     row_count = con.execute(

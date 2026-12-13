@@ -18,7 +18,7 @@ license: MIT
 
 - Treat the REST API as the control plane; SQL and data-plane queries go through a database connection, not the REST API.
 - Use `https://api.motherduck.com` as the base URL unless the user provides another environment.
-- Authenticate with `Authorization: Bearer ${MOTHERDUCK_ADMIN_TOKEN}` and keep admin read-write tokens in backend-managed secrets.
+- For admin operations use `Authorization: Bearer ${MOTHERDUCK_ADMIN_TOKEN}` from backend-managed secrets. Use the caller’s own credential for self-service endpoints.
 - Never use read-scaling tokens for REST API administration.
 - Prefer read-before-write flows for configuration changes so the current account, service account, Duckling config, or Dive metadata is known before mutation.
 - Treat `POST /v1/users` as service-account creation unless current docs explicitly broaden the API. `GET /v1/users` lists every user and service account in the org; filter with `is_service_account` and `is_deprovisioned` and page with `limit`/`offset`. Use it for access reviews and to find a service account before creating a duplicate.
@@ -35,11 +35,11 @@ license: MIT
 ## Workflow
 
 1. Identify whether the task is service-account provisioning, token management, Duckling sizing, active-account inspection, or Dive embedding.
-2. Resolve the admin token from the existing environment and identify the target `username` or `dive_id`; ask only when a required value cannot be discovered, and never invent production identifiers.
+2. Verify the intended organization, account and resource. Use the endpoint's required identity. An admin credential for provisioning does not make the new service account the SQL owner.
 3. Check token scope before calling token endpoints: users can create tokens for themselves, and admins can create tokens for service accounts, but admins cannot create tokens for other non-service-account members through the API.
-4. For Duckling config changes, read the current config first, then update both `read_write` and `read_scaling` because the `PUT` payload requires both.
-5. Preserve response fields that are only returned once, especially newly created token strings and embed session strings.
-6. Surface API errors by status and response body; do not hide `400`, `401`, `403`, `404`, or `500` responses behind success-shaped fallbacks.
+4. Read the Duckling config on the account that runs the workload. Preserve both `read_write` and `read_scaling` on PUT, including applicable cooldowns. Treat `flock_size` as a replica cap. Avoid overriding Terraform-managed settings.
+5. Deliver one-time token strings or embed sessions directly to the intended secure consumer. Redact secrets and headers from errors. Reconcile a timed-out create by listing metadata before retrying.
+6. Report the HTTP status and sanitized error details. Verify the affected resource by ID after a change.
 7. If the connected MotherDuck MCP server lists user-admin tools (such as `create_service_account`), prefer them over raw HTTP and call `get_user_admin_guide` first when it is listed. Many MCP setups do not expose them; then use the REST API directly. The MCP column in `references/REST_API_GUIDE.md` maps the names.
 
 For answer, review, or planning requests, inspect and report without mutating the control plane. For create or update requests, perform the requested in-scope operation and verify the response; retain confirmation for destructive deletes or broader administrative changes.

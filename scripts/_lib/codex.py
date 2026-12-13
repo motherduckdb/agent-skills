@@ -14,14 +14,6 @@ from _lib.repo import ROOT, read_json_file
 MARKETPLACE = ROOT / ".agents" / "plugins" / "marketplace.json"
 PLUGIN_MANIFEST = ROOT / ".codex-plugin" / "plugin.json"
 SKILLS_DIR = ROOT / "skills"
-USE_CASE_SKILLS = {
-    "motherduck-build-cfa-app",
-    "motherduck-build-dashboard",
-    "motherduck-build-data-pipeline",
-    "motherduck-migrate-to-motherduck",
-    "motherduck-enable-self-serve-analytics",
-    "motherduck-partner-delivery",
-}
 
 
 class CodexSupportError(Exception):
@@ -42,7 +34,8 @@ def source_skill_names() -> list[str]:
 
 
 def use_case_skill_names() -> list[str]:
-    return sorted(skill_name for skill_name in source_skill_names() if skill_name in USE_CASE_SKILLS)
+    catalog = read_json_file(SKILLS_DIR / "catalog.json")
+    return sorted(name for name, entry in catalog.items() if entry["layer"] == "use-case")
 
 
 class IsolatedCodexHome:
@@ -55,9 +48,10 @@ class IsolatedCodexHome:
         env = os.environ.copy()
         env["HOME"] = str(self.home)
 
-        source_codex_home = Path.home() / ".codex"
+        source_codex_home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
         target_codex_home = self.home / ".codex"
         target_codex_home.mkdir(parents=True, exist_ok=True)
+        env["CODEX_HOME"] = str(target_codex_home)
         for filename in ("auth.json", "config.toml"):
             source_path = source_codex_home / filename
             if source_path.exists():

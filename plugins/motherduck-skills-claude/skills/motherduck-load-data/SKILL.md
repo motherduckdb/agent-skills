@@ -1,6 +1,6 @@
 ---
 name: motherduck-load-data
-description: Load files, object storage, dataframes, or external databases into MotherDuck with bulk ingestion. Use for any import of data into MotherDuck.
+description: Bulk load files, cloud storage, dataframes or external tables into MotherDuck, including repeatable partition imports.
 argument-hint: [source-and-target]
 license: MIT
 ---
@@ -21,11 +21,12 @@ license: MIT
 ## Default Posture
 
 - Start by classifying the source: object storage or HTTPS, local file or local DuckDB, in-memory rows, or an external database.
-- Prefer `CREATE TABLE AS SELECT` for first loads and `INSERT INTO ... SELECT` for appends.
-- For whole DuckDB databases, use `CREATE OR REPLACE DATABASE remote_name FROM CURRENT_DATABASE()`, an attached local database, a local file path from a native client, or a remote `.duckdb` file URL such as S3. Remote and local file imports physically copy data into MotherDuck; database/share clone sources are zero-copy.
+- Use CTAS for first loads. For recurring loads, stage immutable files in parallel, then batch through the database owner’s single read-write Duckling. Reserve plain append for exactly-once inputs. Otherwise deduplicate by a stable key or replace a complete partition in one transaction.
+- For whole DuckDB databases, use a fresh target with `CREATE DATABASE remote_name FROM CURRENT_DATABASE()`, an attached local database, a local file path from a native client, or a remote `.duckdb` file URL such as S3. Remote and local file imports physically copy data into MotherDuck; database/share clone sources are zero-copy.
 - Use Parquet for durable bulk movement whenever you control the source format.
 - Treat the Postgres endpoint as a thin-client path for server-side remote reads, not for local-file or extension-driven ingestion.
 - Bootstrap the target MotherDuck database first when the ingestion tool does not create it automatically.
+- Verify the owner and destination before creating anything. An unexpected missing database can mean the wrong account. Hosted MCP cannot read local paths. For remote SQL writes follow the active `query_rw` approval rules.
 - Keep raw landing minimally transformed; do typing, deduplication, and business logic in staging or modeling steps.
 - Keep source storage close to the MotherDuck region when you control placement: S3 for AWS organizations, Azure Blob Storage or ADLS for Azure organizations (`eastus`, `uksouth`).
 - For an Iceberg REST catalog (including Microsoft Fabric OneLake), attach it as a database with `CREATE DATABASE ... (TYPE ICEBERG, ...)` and copy tables in with CTAS; read loose Iceberg or Delta folders with `iceberg_scan` or `delta_scan`. See the reference's Iceberg section.

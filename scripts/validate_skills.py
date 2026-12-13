@@ -27,6 +27,7 @@ from _lib.claude_plugin import (
 )
 from _lib import antigravity_plugin, copilot_plugin
 from _lib.evals import EvalError, load_tasks
+from _lib.motherduck_artifacts import sync_example_runtime
 from _lib.repo import ROOT, read_json_file
 
 SKILLS_DIR = ROOT / "skills"
@@ -167,7 +168,15 @@ def read_skill_catalog() -> dict[str, dict[str, object]]:
 def validate_skill_paths(skill_name: str, path_strings: list[str], field_name: str) -> None:
     skill_root = SKILLS_DIR / skill_name
     for relative_path in path_strings:
-        candidate = skill_root / relative_path
+        relative = Path(relative_path)
+        candidate = skill_root / relative
+        if (
+            relative.is_absolute()
+            or ".." in relative.parts
+            or relative.parts[:1] != (field_name,)
+            or not candidate.resolve().is_relative_to(skill_root / field_name)
+        ):
+            raise ValidationError(f"{skill_name}: invalid {field_name} path: {relative_path}")
         if not candidate.exists():
             raise ValidationError(
                 f"{SKILL_CATALOG}: {field_name} entry for {skill_name!r} does not exist: {relative_path}"
@@ -711,6 +720,8 @@ def main() -> int:
     if not skills:
         raise ValidationError("No skills found")
 
+    if sync_example_runtime(check=True):
+        raise ValidationError("Stale example helpers. Run scripts/sync_all_plugins.py.")
     catalog = read_skill_catalog()
     if sorted(catalog) != skills:
         raise ValidationError(

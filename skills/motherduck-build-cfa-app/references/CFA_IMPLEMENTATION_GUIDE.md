@@ -141,7 +141,7 @@ If the requirement is "show a live MotherDuck dashboard inside our product," thi
 
 ### Single Service Account (Weak Isolation)
 
-One service account, one database, data filtered by `tenant_id` in every query. Less secure because a bug in query construction can leak data across tenants. Use only for internal tools or low-sensitivity analytics where simplicity outweighs isolation.
+For a shared database enforce tenant policy on the share with a secure view. An app-side `tenant_id` filter alone can expose another tenant’s data when a query omits it.
 
 **For anything customer-facing, use the 3-tier architecture.** The rest of this skill assumes the 3-tier pattern.
 
@@ -150,23 +150,20 @@ One service account, one database, data filtered by `tenant_id` in every query. 
 When per-customer databases are not worth it (many small tenants, one shared fact table), move the tenant filter out of application SQL and into MotherDuck. A secure view on a share filters by `session_context()`, and a per-tenant token carries the value:
 
 ```sql
-CREATE SHARE orders_share FROM acme_saas (ACCESS RESTRICTED)
+CREATE SHARE orders_share FROM acme_saas (ACCESS RESTRICTED, INCLUDE_PATTERN '')
 WITH SECURE VIEW REPLACES orders AS (
     SELECT id, tenant_id, amount, order_date
     FROM orders
-    WHERE tenant_id = session_context('tenant')
+    WHERE tenant_id = nullif(session_context('tenant'), '')
 );
 
-GRANT READ ON SHARE orders_share TO app_service_account;
+GRANT READ ON SHARE orders_share TO USER app_service_account;
 ```
 
-Mint the tenant's token on the backend with the service account's token, then use it as `motherduck_token` or as the Postgres endpoint password:
+Attach the restricted share as the reader first. From the backend use that reader's read-write credential to call `POST /v1/tokens/short-lived`. Derive the tenant from the authenticated session, reject empty IDs and pass the result directly to the query client. This request body sets policy and routing context.
 
-```bash
-curl -X POST https://api.motherduck.com/v1/tokens/short-lived \
-  -H "Authorization: Bearer $MOTHERDUCK_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"token_type": "read_scaling", "context": {"tenant": "acme", "name": "acme"}}'
+```json
+{"token_type": "read_scaling", "context": {"tenant": "acme", "name": "acme"}}
 ```
 
 - Token context wins over connection context, and the holder can't change it. A key the token doesn't set falls back to the connection context, which anyone holding the token controls, so set every key the views read (`''` locks a key and matches nothing; `name` can't be locked this way, so set a real `name` on every token if a view reads it).
@@ -225,8 +222,8 @@ Create service accounts per customer or per workload boundary when isolation, si
 
 1. Go to **MotherDuck UI > Settings > Service Accounts**.
 2. Create a service account for each customer (e.g., `svc_acme`, `svc_globex`).
-3. Generate a **Read Scaling token** for each service account only when the CFA workload is read-heavy and concurrent.
-4. Generate a **Read/Write token** only for accounts that need write access (data ingestion).
+3. Grant the corresponding restricted share and attach it once as the reader with a temporary read-write setup credential.
+4. Use a read-scaling token for serving queries. Keep ingestion credentials with the owner’s pipeline.
 5. Store all tokens in a secrets manager (AWS Secrets Manager, HashiCorp Vault, Doppler). Never store tokens in application config files or environment variables on shared machines.
 
 ### Step 3: Connect the Backend to MotherDuck
@@ -246,8 +243,8 @@ CFA_USER_AGENT = "agent-skills/3.5.0(harness-<harness>;llm-<llm>)"
 def get_customer_connection(customer_db: str, customer_token: str):
     """Create a native DuckDB connection to a customer's MotherDuck database."""
     return duckdb.connect(
-        f"md:{customer_db}?motherduck_token={customer_token}"
-        f"&custom_user_agent={CFA_USER_AGENT}"
+        f"md:{customer_db}?attach_mode=single&connection_timeout=10s",
+        config={"motherduck_token": customer_token, "custom_user_agent": CFA_USER_AGENT},
     )
 ```
 
@@ -295,57 +292,13 @@ Install: `pip install psycopg2-binary certifi`
 
 ### Step 4: Implement Query Routing
 
-Map each authenticated customer to their database name and token. Execute queries against the correct customer database and return results to the frontend.
-
-```python
-# Customer registry -- in production, load from secrets manager
-CUSTOMER_REGISTRY = {
-    "acme": {
-        "database": "customer_acme",
-        "token": os.environ["ACME_MD_TOKEN"],
-    },
-    "globex": {
-        "database": "customer_globex",
-        "token": os.environ["GLOBEX_MD_TOKEN"],
-    },
-}
-
-def execute_customer_query(customer_id: str, query: str):
-    """Route a query to the correct customer database."""
-    customer = CUSTOMER_REGISTRY[customer_id]
-    conn = get_customer_connection(customer["database"], customer["token"])
-    try:
-        cur = conn.cursor()
-        cur.execute(query)
-        columns = [desc[0] for desc in cur.description]
-        rows = cur.fetchall()
-        return {"columns": columns, "rows": rows}
-    finally:
-        conn.close()
-```
-
-```ts
-const CUSTOMER_REGISTRY = {
-  acme: { database: "customer_acme", token: process.env.ACME_MD_TOKEN! },
-  globex: { database: "customer_globex", token: process.env.GLOBEX_MD_TOKEN! },
-};
-
-async function executeCustomerQuery(customerId: keyof typeof CUSTOMER_REGISTRY, sql: string, values: unknown[] = []) {
-  const customer = CUSTOMER_REGISTRY[customerId];
-  const pool = getCustomerPool(customer.database, customer.token);
-  const result = await pool.query(sql, values);
-  await pool.end();
-  return result.rows;
-}
-```
-
-Validate and sanitize all queries before execution. Never pass raw user input directly to `cur.execute()`. Use parameterized queries or an allowlist of permitted query templates.
+See the FastAPI and Express examples in `CFA_ARCHITECTURE.md`. Bind the reader credential and share alias to the verified tenant. Keep SQL templates in the backend, parameterize inputs and reject unknown report names. Do not accept customer SQL, database names or token selections. Test a valid tenant, a mismatched identity and an expired session.
 
 ### Step 5: Set Up Read Scaling
 
 Enable read scaling for each customer's service account when concurrent read workloads justify it.
 
-- **Default pool size:** read scaling starts with a default pool size of 4 replicas and can be increased up to 16 as a soft limit.
+- **Bound the pool.** Measure wait time, active queries, latency and billed usage before increasing the replica limit. Check current plan and account caps.
 - **Use Read Scaling tokens** to distribute load across replicas automatically.
 - **Read Scaling tokens are read-only.** Write operations require a Read/Write token.
 - **Use `session_name` on native DuckDB connections** (`session_hint` is its deprecated older name) so repeated requests from the same end user land on the same replica when possible.
@@ -361,7 +314,7 @@ Enable read scaling for each customer's service account when concurrent read wor
 
 Read replicas are eventually consistent. There is typically a lag between a write and its visibility on replicas. For most CFA workloads this is acceptable -- analytics data is inherently slightly behind real-time.
 
-When you need strict consistency after a write (e.g., after a data load completes and a customer should see the new data immediately):
+Check immediate commits on the owner. For an urgent native refresh, coordinate this step because a snapshot can interrupt running queries. A manual share still needs `UPDATE SHARE` by its owner.
 
 ```sql
 -- On the writer connection (Read/Write token):
@@ -380,7 +333,7 @@ Use this pattern sparingly. For most CFA use cases, eventual consistency with a 
 
 Hypertenancy is MotherDuck's multi-tenant architecture. It provides stronger isolation than traditional shared-database multi-tenancy.
 
-- **Each customer gets a dedicated DuckDB instance ("Duckling").** Customer workloads run on separate compute. One customer's expensive query cannot slow down another customer.
+- **Compute follows the account.** Separate reader accounts isolate read compute. A shared writer still handles all its databases.
 - **No resource contention.** CPU, memory, and I/O are isolated per customer. Performance is predictable regardless of how many tenants exist.
 - **Independent scaling.** High-traffic customers can get more compute or read replicas without affecting other customers' configurations.
 - **Database-level isolation.** Each customer's data lives in a separate database. There is no shared table with a `tenant_id` column -- the isolation is structural, not query-dependent.
@@ -404,7 +357,7 @@ Read scaling distributes read queries across multiple replicas of a customer's D
 | Scenario | Action |
 |---|---|
 | Routine analytics queries | Do nothing -- eventual consistency is fine |
-| After a batch data load | `CREATE SNAPSHOT` on writer, then `REFRESH DATABASE` on reader |
+| After a batch data load | Compare a batch watermark on the writer and reader. Allow for normal replication lag. |
 | User just uploaded data and expects to see it | `CREATE SNAPSHOT` + `REFRESH DATABASE` |
 | Dashboard refreshes every 5 minutes | Do nothing -- replicas will catch up within seconds |
 
@@ -414,7 +367,7 @@ Read scaling distributes read queries across multiple replicas of a customer's D
 
 Per-customer databases are the foundation of CFA security. Follow these rules without exception.
 
-- **Per-customer databases eliminate cross-tenant data leakage by design.** There is no query that can accidentally return another customer's data because the data is in a different database entirely.
+- **Use separate tenant readers.** A database per tenant only protects reads when the selected identity cannot reach other tenants.
 - **Use service accounts with minimum permissions.** CFA query endpoints need Read Scaling tokens only. Do not use Read/Write tokens for serving queries.
 - **Never expose MotherDuck tokens to the frontend.** Tokens stay in the backend. The browser communicates with your API, which holds the tokens server-side.
 - **Validate all queries before execution.** Even with per-customer isolation, validate that incoming queries are well-formed and within allowed patterns. Use parameterized queries or an allowlist of query templates.
@@ -432,7 +385,7 @@ Per-customer databases are the foundation of CFA security. Follow these rules wi
 - **Keep serving tables lean and pre-aggregated.** Do not push raw multi-billion-row scans through end-user request paths if a curated serving table can answer the question.
 - **Never expose service tokens to the frontend.** Tokens live in the backend. The browser never sees them.
 - **Write DuckDB SQL, not PostgreSQL SQL.** Even when connecting via the PG endpoint. See `motherduck-duckdb-sql` skill.
-- **Pre-aggregate data for dashboard queries.** Use materialized summary tables (see `motherduck-model-data` skill) to keep query latency under 1 second.
+- **Pre-aggregate repeated dashboard queries.** Check actual serving latency and cost.
 
 ---
 
@@ -442,7 +395,7 @@ Per-customer databases are the foundation of CFA security. Follow these rules wi
 
 Wrong approach: one shared database where every query includes `WHERE tenant_id = :customer_id`. A single missing filter clause leaks data across tenants. This is a security vulnerability, not a design tradeoff.
 
-Right approach: one database per customer. Data isolation is structural and cannot be bypassed by a query bug. When a shared database is the right trade-off, enforce the filter with a secure view on `session_context()` and a per-tenant token context instead of app-side `WHERE` clauses.
+Use tenant-specific databases with restricted shares and correctly routed reader identities. For shared storage enforce the filter with a secure view on `session_context()` and a per-tenant token context.
 
 ### Exposing MotherDuck tokens to the frontend
 

@@ -106,12 +106,11 @@ That suite:
 - runs the full `dlt + dbt + MotherDuck` reference pipeline
 - drops the temporary databases afterward
 
-For a fuller MotherDuck pipeline example, `motherduck-build-data-pipeline` also includes:
+For the full pipeline example, inject `MOTHERDUCK_TOKEN` through your environment. Use a disposable database for this run.
 
 ```bash
 cd skills/motherduck-build-data-pipeline/references/dlt-dbt-motherduck-project
-export MOTHERDUCK_TOKEN=...
-export MOTHERDUCK_PIPELINE_DB=md_skills_pipeline_demo
+export MOTHERDUCK_PIPELINE_DB="tmp_pipeline_$(python3 -c 'import uuid; print(uuid.uuid4().hex)')"
 uv sync --python 3.12
 uv run python pipeline/run_all.py
 uv run python pipeline/cleanup.py

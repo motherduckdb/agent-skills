@@ -1,12 +1,8 @@
 import json
-import sys
-from pathlib import Path
 
 import duckdb
 
-sys.path.append(str(Path(__file__).resolve().parents[3]))
-
-from scripts._lib.motherduck_artifact_utils import artifact_session
+from _md_example import artifact_session
 
 
 def fetch_rows(conn: duckdb.DuckDBPyConnection, sql: str) -> list[dict]:
@@ -33,8 +29,8 @@ def main() -> None:
             )
             """
         )
-        conn.executemany(
-            f"INSERT INTO {accounts_table} VALUES (?, ?, ?, ?)",
+        session.insert_fixture(
+            accounts_table,
             [
                 ("sales", 1, "healthy", 12000.0),
                 ("sales", 2, "watch", 7000.0),

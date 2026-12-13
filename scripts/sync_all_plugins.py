@@ -17,6 +17,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from _lib.motherduck_artifacts import sync_example_runtime
+
 SCRIPTS_DIR = Path(__file__).resolve().parent
 
 SYNC_SCRIPTS = [
@@ -43,6 +45,10 @@ def main() -> int:
     )
     args = parser.parse_args()
 
+    stale = sync_example_runtime(check=args.check)
+    if args.check and stale:
+        print(f"Stale example helpers: {stale}. Run scripts/sync_all_plugins.py.", file=sys.stderr)
+        return 1
     targets = CHECK_SCRIPTS if args.check else SYNC_SCRIPTS
     for script_name in targets:
         script_path = SCRIPTS_DIR / script_name

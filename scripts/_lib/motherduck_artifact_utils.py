@@ -1,31 +1,32 @@
+"""Shared example runtime. Edit scripts/_lib/motherduck_artifact_utils.py and run sync_all_plugins.py."""
+
 from __future__ import annotations
 
 import os
 import re
 import uuid
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from typing import Iterator
 
 import duckdb
 
-from scripts._lib.motherduck_user_agent import build_use_case_user_agent
 
-TRUTHY = {"1", "true", "yes", "on"}
+def example_user_agent() -> str:
+    def label(key: str) -> str:
+        value = os.environ.get("MOTHERDUCK_AGENT_" + key, "")
+        return re.sub(r"[^A-Za-z0-9._-]+", "-", value).strip("-._") or "unknown"
+
+    harness, llm = label("HARNESS"), label("LLM")
+    return f"agent-skills/3.5.0(harness-{harness};llm-{llm})"
 
 
 def quote_ident(value: str) -> str:
     return '"' + value.replace('"', '""') + '"'
 
 
-def env_flag(name: str) -> bool:
-    return os.environ.get(name, "").strip().lower() in TRUTHY
-
-
 def sanitize_identifier(value: str) -> str:
-    cleaned = re.sub(r"[^a-z0-9_]+", "_", value.lower())
-    cleaned = cleaned.strip("_")
-    return cleaned or "artifact"
+    return re.sub(r"[^a-z0-9_]+", "_", value.lower()).strip("_") or "artifact"
 
 
 @dataclass
@@ -33,111 +34,45 @@ class ArtifactSession:
     conn: duckdb.DuckDBPyConnection
     mode: str
     databases: dict[str, str]
-    created_databases: list[str]
     user_agent: str
 
     def database_name(self, key: str) -> str:
         return self.databases[key]
 
     def table(self, database_key: str, schema: str, table: str) -> str:
-        return ".".join(
-            [
-                quote_ident(self.databases[database_key]),
-                quote_ident(schema),
-                quote_ident(table),
-            ]
-        )
+        return ".".join(map(quote_ident, [self.databases[database_key], schema, table]))
 
     def describe(self) -> dict[str, object]:
-        return {
-            "mode": self.mode,
-            "databases": self.databases,
-            "user_agent": self.user_agent,
-        }
+        return {"mode": self.mode, "databases": self.databases, "user_agent": self.user_agent}
 
-
-def _local_session(database_keys: list[str], *, user_agent: str) -> Iterator[ArtifactSession]:
-    conn = duckdb.connect()
-    attached = {key: sanitize_identifier(key) for key in database_keys}
-    try:
-        for database_name in attached.values():
-            conn.execute(f"ATTACH ':memory:' AS {quote_ident(database_name)}")
-        yield ArtifactSession(
-            conn=conn,
-            mode="local",
-            databases=attached,
-            created_databases=[],
-            user_agent=user_agent,
-        )
-    finally:
-        conn.close()
-
-
-def _resolve_motherduck_prefix(slug: str) -> str:
-    prefix = os.environ.get("MOTHERDUCK_ARTIFACT_PREFIX")
-    if prefix:
-        return sanitize_identifier(prefix)
-    return f"tmp_agent_skills_{sanitize_identifier(slug)}_{uuid.uuid4().hex[:8]}"
-
-
-def _require_motherduck_token() -> str:
-    token = os.environ.get("MOTHERDUCK_TOKEN")
-    if token:
-        return token
-    raise RuntimeError(
-        "MOTHERDUCK_ARTIFACT_USE_MOTHERDUCK is set but MOTHERDUCK_TOKEN is missing"
-    )
-
-
-def _motherduck_session(
-    slug: str,
-    database_keys: list[str],
-    *,
-    user_agent: str,
-) -> Iterator[ArtifactSession]:
-    conn = duckdb.connect(
-        "md:",
-        config={
-            "motherduck_token": _require_motherduck_token(),
-            "custom_user_agent": user_agent,
-        },
-    )
-    created_databases: list[str] = []
-    databases: dict[str, str] = {}
-    prefix = _resolve_motherduck_prefix(slug)
-    try:
-        for key in database_keys:
-            name = f"{prefix}_{sanitize_identifier(key)}"
-            databases[key] = name
-            conn.execute(f"CREATE DATABASE {quote_ident(name)}")
-            created_databases.append(name)
-        yield ArtifactSession(
-            conn=conn,
-            mode="motherduck",
-            databases=databases,
-            created_databases=created_databases,
-            user_agent=user_agent,
-        )
-    finally:
-        for database_name in reversed(created_databases):
-            conn.execute(f"DROP DATABASE IF EXISTS {quote_ident(database_name)}")
-        conn.close()
+    def insert_fixture(self, table: str, rows: list[tuple]) -> None:
+        """One parameterized statement per small fixture. Use Parquet for large batches."""
+        group = "(" + ", ".join("?" for _ in rows[0]) + ")"
+        placeholders = ", ".join(group for _ in rows)
+        self.conn.execute(f"INSERT INTO {table} VALUES {placeholders}", [v for row in rows for v in row])
 
 
 @contextmanager
-def artifact_session(
-    *,
-    slug: str,
-    database_keys: list[str],
-    user_agent: str | None = None,
-) -> Iterator[ArtifactSession]:
-    effective_user_agent = user_agent or build_use_case_user_agent()
-    if not env_flag("MOTHERDUCK_ARTIFACT_USE_MOTHERDUCK"):
-        yield from _local_session(database_keys, user_agent=effective_user_agent)
-        return
-
-    yield from _motherduck_session(
-        slug,
-        database_keys,
-        user_agent=effective_user_agent,
-    )
+def artifact_session(*, slug: str, database_keys: list[str], user_agent: str | None = None) -> Iterator[ArtifactSession]:
+    """Run offline unless explicitly opted in. Drop only databases this call created."""
+    tag = user_agent or example_user_agent()
+    live = os.environ.get("MOTHERDUCK_ARTIFACT_USE_MOTHERDUCK", "").strip().lower() in {"1", "true", "yes", "on"}
+    names = {key: sanitize_identifier(key) for key in database_keys}
+    with ExitStack() as cleanup:
+        if live:
+            token = os.environ.get("MOTHERDUCK_TOKEN")
+            if not token:
+                raise RuntimeError("Live examples require MOTHERDUCK_TOKEN")
+            conn = duckdb.connect("md:", config={"motherduck_token": token, "custom_user_agent": tag})
+            cleanup.callback(conn.close)
+            prefix = os.environ.get("MOTHERDUCK_ARTIFACT_PREFIX") or f"tmp_agent_skills_{slug}_{uuid.uuid4().hex[:8]}"
+            names = {key: f"{sanitize_identifier(prefix)}_{name}" for key, name in names.items()}
+            for name in names.values():
+                conn.execute(f"CREATE DATABASE {quote_ident(name)}")
+                cleanup.callback(conn.execute, f"DROP DATABASE IF EXISTS {quote_ident(name)}")
+        else:
+            conn = duckdb.connect()
+            cleanup.callback(conn.close)
+            for name in names.values():
+                conn.execute(f"ATTACH ':memory:' AS {quote_ident(name)}")
+        yield ArtifactSession(conn, "motherduck" if live else "local", names, tag)

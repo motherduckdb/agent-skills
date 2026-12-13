@@ -23,6 +23,7 @@ Use the known source schema and connection. Discover missing types, grain, and j
 - Use `NOT NULL` aggressively; do not assume primary keys or foreign keys are enforced.
 - Reuse an existing dbt, SQLMesh, or repo-local modeling convention when one is already present; create the lightweight scaffold only when there is no established project shape.
 - Separate `raw`, `staging`, and `analytics` lifecycle stages when the project is non-trivial.
+- Put heavy models that overwrite the same target in one ordered job. Threads share the owner's Duckling. Deduplicate incoming keys before a merge, replay the same partition to check idempotency, and publish only after validation. For separate stage owners read the upstream share and write a physical mart in the downstream owner's database.
 
 ## Workflow
 
@@ -31,7 +32,7 @@ Use the known source schema and connection. Discover missing types, grain, and j
 3. Place SQL in the existing project, or use the scaffold reference for a new multi-model project.
 4. Author each model as a standalone SQL file. Use explicit types, nullability, comments, and fully qualified names. Decide between a table, CTAS rebuild, or view based on freshness and cost.
 5. Record dependencies and materializations in the project's framework or lightweight manifest, not both.
-6. For implementation, run the in-scope models and verify grain and row counts; MCP DDL and CTAS require `query_rw`. For an answer, review, or plan, return the requested explanation or SQL without creating a project or mutating the warehouse unless requested.
+6. For implementation, run the in-scope models and verify grain and row counts; MCP DDL and CTAS require `query_rw` and its active approval rules. For an answer, review, or plan, return the requested explanation or SQL without creating a project or mutating the warehouse unless requested.
 
 ## References
 

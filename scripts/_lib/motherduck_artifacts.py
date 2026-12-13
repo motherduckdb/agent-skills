@@ -46,6 +46,19 @@ REFERENCE_PROJECT = ROOT / "skills" / "motherduck-build-data-pipeline" / "refere
 DEFAULT_MOTHERDUCK_DUCKDB_VERSION = "2.0.1"
 
 
+def sync_example_runtime(*, check: bool) -> list[Path]:
+    """A single-skill install has no repository scripts directory."""
+    source = (ROOT / "scripts/_lib/motherduck_artifact_utils.py").read_bytes()
+    stale = []
+    for artifact in ARTIFACT_TARGETS:
+        target = artifact.path.with_name("_md_example.py")
+        if not target.is_file() or target.read_bytes() != source:
+            stale.append(target)
+            if not check:
+                target.write_bytes(source)
+    return stale
+
+
 def selected_artifacts(selected_slugs: list[str] | None = None) -> list[ArtifactTarget]:
     if not selected_slugs:
         return ARTIFACT_TARGETS

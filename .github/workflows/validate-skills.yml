@@ -28,6 +28,7 @@ on:
       - '.agents/plugins/**'
       - 'scripts/_lib/**'
       - 'scripts/*.py'
+      - 'tests/validate_portable_examples.py'
       - '.github/workflows/release-gemini-extension.yml'
       - '.github/workflows/validate-skills.yml'
   push:
@@ -56,6 +57,7 @@ on:
       - '.agents/plugins/**'
       - 'scripts/_lib/**'
       - 'scripts/*.py'
+      - 'tests/validate_portable_examples.py'
       - '.github/workflows/release-gemini-extension.yml'
       - '.github/workflows/validate-skills.yml'
 
@@ -110,6 +112,9 @@ jobs:
 
       - name: Verify Antigravity plugin matches source skills
         run: uv run scripts/check_antigravity_plugin_sync.py
+
+      - name: Run examples from isolated catalog files
+        run: uv run --with duckdb==2.0.1 python tests/validate_portable_examples.py
 
       - name: Validate TypeScript companion artifacts
         run: uv run scripts/test_typescript_artifacts.py

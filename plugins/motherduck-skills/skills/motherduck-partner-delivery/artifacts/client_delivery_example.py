@@ -1,12 +1,8 @@
 import json
-import sys
-from pathlib import Path
 
 import duckdb
 
-sys.path.append(str(Path(__file__).resolve().parents[3]))
-
-from scripts._lib.motherduck_artifact_utils import artifact_session
+from _md_example import artifact_session
 
 
 CLIENTS = [

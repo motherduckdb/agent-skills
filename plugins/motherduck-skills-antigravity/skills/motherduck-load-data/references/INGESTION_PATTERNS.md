@@ -496,6 +496,8 @@ WHERE year = 2024;
 
 ### Partition Load by Date
 
+The append below assumes each file is loaded once. For scheduled refreshes, validate that the source partition is complete, queue overlapping attempts and run the partition delete and insert in one transaction on the owner's connection. On failure roll back. After an uncertain commit check keys and row counts for the batch before retrying.
+
 ```sql
 CREATE TABLE "my_db"."main"."q1_2024" AS
 SELECT * FROM read_parquet('s3://bucket/data/year=2024/month=01/*.parquet',

@@ -44,6 +44,9 @@ These are based on a real local run against MotherDuck:
 - Keep `dbt` concurrency at `threads: 1` for a small MotherDuck project like this.
 - Override `generate_schema_name` so dbt uses exact schema names instead of `main_<schema>`.
 - Run post-build validation in a fresh process. A long-lived local DuckDB process may not immediately see schemas written by a separate `dbt` subprocess.
+- Run one writer phase at a time. `pipeline/run_all.py` serializes bootstrap, raw loading, and dbt, and passes `--threads 1` to dbt.
+- The raw load uses `write_disposition="replace"` and dbt rebuilds its models, so rerunning the bounded workflow is safe after an interrupted run.
+- The MotherDuck extension reads `MOTHERDUCK_TOKEN` from the process environment at connection startup. Keep it out of the URI and dbt profile. The adapter applies `settings` after connecting, too late for authentication.
 
 ## Files
 
@@ -54,13 +57,17 @@ These are based on a real local run against MotherDuck:
 - `dbt_project.yml`, `profiles.yml`, `models/`, `macros/`: dbt project
 - `data/*.jsonl`: tiny input dataset
 
+The companion artifact at `../../artifacts/pipeline_stage_example.py` also
+contains a local replay regression. It runs the small batch twice through one
+DuckDB connection and compares bounded stage snapshots. The MotherDuck mode
+runs one batch to avoid doubling remote writes during a smoke test.
+
 ## Run It
 
-Set credentials:
+Inject `MOTHERDUCK_TOKEN` through your environment and choose a fresh disposable name. The example replaces tables in its target database.
 
 ```bash
-export MOTHERDUCK_TOKEN=...
-export MOTHERDUCK_PIPELINE_DB=md_skills_pipeline_demo
+export MOTHERDUCK_PIPELINE_DB="tmp_pipeline_$(python3 -c 'import uuid; print(uuid.uuid4().hex)')"
 ```
 
 Install dependencies with a supported Python:
@@ -81,6 +88,10 @@ Drop the temporary MotherDuck database when you are done:
 uv run python pipeline/cleanup.py
 ```
 
+Cleanup automatically accepts only `tmp_pipeline_` followed by an 8- or 32-character lowercase hex suffix. For the documented
+default name, set `MOTHERDUCK_PIPELINE_ALLOW_DROP=1` only after confirming the
+database is disposable.
+
 Run the steps individually if you want to inspect them:
 
 ```bash
@@ -89,6 +100,10 @@ uv run python pipeline/load_raw.py
 DBT_PROFILES_DIR=. uv run dbt build
 uv run python pipeline/validate.py
 ```
+
+For validation or previews, read only the required columns and cap detail
+queries with `LIMIT`. The validator keeps full count checks but limits its
+detail read to 100 rows.
 
 ## Expected Output
 

@@ -31,6 +31,8 @@ Each skill may also have:
 
 The repo-level machine-readable index is `skills/catalog.json`, which maps skills to dependencies, references, artifacts, source docs, and live-discovery expectations.
 
+[Catalog distribution](docs/mcp-integration.md) uses the source tree at one revision. The six small Python examples each ship a local copy of `scripts/_lib/motherduck_artifact_utils.py` as `artifacts/_md_example.py`. Edit the shared source, then run `uv run scripts/sync_all_plugins.py`. The catalog validator checks the copies and CI runs each example from only its declared files.
+
 ## Invariants
 
 - Utility skills must not declare skill dependencies.

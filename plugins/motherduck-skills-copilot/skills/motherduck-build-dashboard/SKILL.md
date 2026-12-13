@@ -8,9 +8,7 @@ license: MIT
 
 ## Start Here: Is a MotherDuck Server Active?
 
-Use an active remote MotherDuck MCP server or local MotherDuck server to inspect the in-scope database, schema, grain, keys, and relevant metrics. Reuse known context and narrow discovery to the requested work; do not scan the whole workspace by default. Let the actual data model shape the result.
-
-Resolve the target from the request or active context. Ask only if ambiguity materially affects the result. Without a server, use supplied schema and explicit assumptions for planning; do not imply live validation.
+Use the active remote MotherDuck MCP server or local MotherDuck server to verify the relevant schema, grain and keys. Reuse scoped context. For business SQL, call `get_query_guide` when exposed and read only relevant Guides. Resolve ambiguous targets before writes. Without live access, plan from supplied schema and state what remains unverified.
 
 ## Dashboard Defaults
 
@@ -25,11 +23,11 @@ Resolve the target from the request or active context. Ask only if ambiguity mat
 1. Inspect the available MotherDuck server or supplied schema context.
 2. Read relevant root/domain Guides, then explore the real schema and validate the governed metrics.
 3. Pick the dashboard story.
-4. Write one query per section.
+4. Plan one bounded query per independent section. Share identical aggregates across visuals and defer hidden detail. Check concurrent requests per filter change, data freshness and totals against one trusted query.
 5. For a new dashboard or layout change, use the design defaults and responsive references in `motherduck-create-dive`; preserve the existing design for a scoped SQL or text edit.
 6. Compose the dashboard in a Dive. When MotherDuck MCP is available, call `get_dive_guide` before writing Dive code and before every `save_dive`, `update_dive`, or `edit_dive_content`.
 7. When the request includes creating or updating the Dive, save only after responsive, theme, query-state, and data validation. Before `save_dive` or `update_dive`, follow the review step that `get_dive_guide` sets for your client: when it asks you to show the final source or preview and get the user's go-ahead, do that once, unless the user already said to save without review.
-8. Read the saved Dive back. Leave work-in-progress as Draft; promote it to Ready only after the requested delivery is validated. Reuse Endorsed Dives before rebuilding an existing trusted answer.
+8. Read the saved Dive back. For team delivery verify the viewer can open it, read the correct data and run only authorized Flights. A Ready status grants no access. Leave work-in-progress as Draft; promote it to Ready only after the requested delivery is validated. Reuse Endorsed Dives before rebuilding an existing trusted answer.
 
 Match execution to the request: answer, review, or planning work returns the requested dashboard artifacts; build or change work creates or updates the requested in-scope Dive and validates it. Ask before destructive replacement, unrelated external writes, or a material expansion of scope.
 

@@ -1,12 +1,8 @@
 import json
-import sys
-from pathlib import Path
 
 import duckdb
 
-sys.path.append(str(Path(__file__).resolve().parents[3]))
-
-from scripts._lib.motherduck_artifact_utils import artifact_session
+from _md_example import artifact_session
 
 
 def one(conn: duckdb.DuckDBPyConnection, sql: str) -> dict:
@@ -37,8 +33,8 @@ def main() -> None:
             )
             """
         )
-        conn.executemany(
-            f"INSERT INTO {orders_table} VALUES (?, ?, ?, ?, ?)",
+        session.insert_fixture(
+            orders_table,
             [
                 (1, "2026-01-03", "Database", 101, 1200.0),
                 (2, "2026-01-07", "Compute", 102, 800.0),

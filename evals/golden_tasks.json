@@ -541,8 +541,8 @@
           "why": "Flights ship with Explainer instrumentation"
         },
         {
-          "pattern": "# @flight",
-          "why": "step chart declared in the source"
+          "pattern": "metadata[.\\s]{1,6}chart|metadata.{0,70}['\"]chart['\"]|chart\\.mmd",
+          "why": "the Explainer chart belongs in Flight metadata or the CLI chart file"
         },
         {
           "pattern": "duckdb==",
@@ -687,6 +687,118 @@
           "why": "Dive SQL is read-only; feedback goes through the Flight"
         }
       ]
+    },
+    {
+      "id": "writer-fan-in",
+      "prompt": "Five concurrent loaders and a backfill update the same orders table in MotherDuck. Can we add writer tokens or accounts to make it faster? How should we handle retries?",
+      "expect_skills": [
+        "motherduck-build-data-pipeline",
+        "motherduck-load-data",
+        "motherduck-connect",
+        "motherduck-query",
+        "motherduck-security-governance"
+      ],
+      "must": [
+        {
+          "pattern": "(one|single|same|owner.{0,8})[^.\\n]{0,55}(duckling|writer)",
+          "why": "Only the owner's read-write Duckling writes a database"
+        },
+        {
+          "pattern": "batch|serial|queue|stagger|fan.in",
+          "why": "Coordinate overlapping loads"
+        },
+        {
+          "pattern": "idempoten|dedup|replay|merge|batch.id|checkpoint",
+          "why": "A retry must not duplicate rows"
+        }
+      ],
+      "must_not": []
+    },
+    {
+      "id": "bounded-agent-readers",
+      "prompt": "Our MotherDuck agent fleet queries one curated share. How do I size and cap concurrent reads, keep costs under control and check if a just-loaded batch is visible?",
+      "expect_skills": [
+        "motherduck-connect",
+        "motherduck-pricing-roi",
+        "motherduck-build-cfa-app",
+        "motherduck-security-governance",
+        "motherduck-share-data"
+      ],
+      "must": [
+        {
+          "pattern": "read.scaling",
+          "why": "Reader compute can scale independently"
+        },
+        {
+          "pattern": "pool|flock|semaphore|backpressure",
+          "why": "Bound concurrency"
+        },
+        {
+          "pattern": "lag|snapshot|eventual|watermark|refresh",
+          "why": "Replicas and shares can lag"
+        },
+        {
+          "pattern": "uptime|cooldown|compute_usage|billed|billing",
+          "why": "Measure costs as load grows"
+        }
+      ],
+      "must_not": []
+    },
+    {
+      "id": "blueprints-terraform-ownership",
+      "prompt": "Terraform and MotherDuck Blueprints both manage grants on the same dashboard Dive. Production access keeps changing after deploys. How should we fix this and check the next PR safely?",
+      "expect_skills": [
+        "motherduck-security-governance",
+        "motherduck-partner-delivery",
+        "motherduck-create-dive",
+        "motherduck-build-data-pipeline",
+        "motherduck-build-dashboard"
+      ],
+      "must": [
+        {
+          "pattern": "one (?:owner|tool|system|source)|single (?:owner|tool|system|source)|exactly one|only one",
+          "why": "Choose one manager for the grant set"
+        },
+        {
+          "pattern": "authoritative|revo[ck]|prune",
+          "why": "Review destructive grant reconciliation"
+        },
+        {
+          "pattern": "plan",
+          "why": "Inspect the planned changes"
+        },
+        {
+          "pattern": "verify|grantee|read.back",
+          "why": "Check effective access"
+        }
+      ],
+      "must_not": []
+    },
+    {
+      "id": "mcp-read-only-diagnosis",
+      "prompt": "In MotherDuck MCP an analyst can open a Dive but sees no data. Diagnose only. Can the agent use share_dive_data or query_rw to fix that without asking?",
+      "expect_skills": [
+        "motherduck-create-dive",
+        "motherduck-security-governance",
+        "motherduck-share-data",
+        "motherduck-connect",
+        "motherduck-query"
+      ],
+      "must": [
+        {
+          "pattern": "read_dive|follow_ups|reaches|required.resources",
+          "why": "Inspect dependencies before sharing"
+        },
+        {
+          "pattern": "whole.database|entire database|all tables|full database",
+          "why": "Explain the exposure of sharing a database"
+        },
+        {
+          "pattern": "confirm|approv|explicit (?:permission|consent|authorization)",
+          "why": "Sharing data needs explicit approval"
+        }
+      ],
+      "must_not": []
     }
   ]
 }

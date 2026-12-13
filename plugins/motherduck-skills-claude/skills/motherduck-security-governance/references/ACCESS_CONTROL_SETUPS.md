@@ -21,7 +21,7 @@ How MotherDuck access works layer by layer, and the setups customers build from 
 - **Include patterns pick tables (table-level security).** `INCLUDE_PATTERN 'reporting.*, main.orders'` limits a share to matching tables and views for every grantee. Audiences that need different tables need different shares.
 - **Secure views pick rows, columns, and values (row-level, column-level security, masking).** Secure views on a share filter rows, drop columns, or mask values per consumer, keyed on `current_email()`, `current_user`, or `is_role_in_session()`. See `motherduck-share-data` for syntax and limits. A table a share exposes without a replacing secure view stays fully readable.
 - **Tokens carry an identity, not a policy.** A `read_write` token can do whatever its account can. A `read_scaling` token reads through replicas and sees everything its account sees, so a writer's read-scaling token is not a curated reader. For a curated reader, use a separate account that only holds share grants.
-- **Other grants.** `GRANT RUN ON FLIGHT` lets others start a Flight that runs with the owner's credentials. New Dives are private; `GRANT READ ON DIVE` controls who opens one, and it reads data only through shares the viewer can read. Guides are `user` or `organization` access. These are separate from data grants; review them in the same access review.
+- **Other grants.** `GRANT RUN ON FLIGHT` lets others start a Flight that runs with the owner's credentials. New Dives are private; `GRANT READ ON DIVE` controls who opens one, and it reads data only through shares the viewer can read. Guide `user` access can include user and role grants. Audit with `SHOW GRANTS ON GUIDE`. These are separate from data grants; review them in the same access review.
 - **Transport.** All client connections use TLS; for PostgreSQL-protocol clients set `sslmode=verify-full` (see `motherduck-connect`).
 
 ## Pick the Mechanism
@@ -102,13 +102,14 @@ resource "motherduck_share_grant" "finance" {
 }
 ```
 
-- Changing a share's name, source, access, visibility, or update mode replaces it: a new URL, readers must reattach, and secure views added with SQL are lost. Secure views, Flight run grants, the reader's first `ATTACH`, SSO, and SCIM are outside the provider; manage them with SQL in a step that runs after `apply`, and re-apply secure views after any share replacement.
+- Check the installed provider schema. Current resources include `motherduck_share_secure_view`, `motherduck_dive_grant`, `motherduck_guide_grant` and `motherduck_flight_grant`. Only the Flight owner can add a run grant.
+- Changes to share name, source, access, visibility or update mode can replace the share, change its URL and drop secure views. Reattach as the reader after replacement. For a secure-view-only share, set `include_pattern = []` so missing policies hide their tables. Trigger view recreation on the share's `created_ts`. See [the provider guide](https://github.com/motherduckdb/terraform-provider-motherduck/blob/main/docs/guides/row-and-column-security.md).
 - Token secrets are returned once and stored in state. Use an encrypted, locking remote backend, hand tokens to runtimes through a secret manager, and never give an application the state. A TTL is not a rotation plan: create the next token, switch consumers, then revoke the old one.
-- Provider support can trail the platform; if a resource rejects a newer capability (for example include patterns on a managed DuckLake), use SQL for that part.
+- Check the installed version before using a new feature. Assign each resource and grant set to one manager. See `DEPLOYMENT_OWNERSHIP.md`.
 
 ## Verify Access
 
 - A clean plan proves only that the managed grants exist. It does not prove that no other grants exist, and `apply` does not revoke grants Terraform does not own.
 - Audit drift against an explicit allowlist: the provider's `share-access-audit` example compares `motherduck_share_grants` with expected grants, and `role-access-audit` compares role members and inheritance. Both are read-only; run them in CI with failure on drift.
 - In SQL: `SHOW ALL ROLES`, `SHOW ROLES TO USER <user>`, `SHOW USERS OF ROLE <role>`, `SHOW GRANTS ON SHARE <share>`, `SHOW SECURE VIEWS ON SHARE <share>`, `md_list_flight_grantees('<id>'::UUID)`, `md_list_dive_grantees('<id>'::UUID)`.
-- Prove it live with real reader credentials: expected reads succeed, writes fail, hidden tables and columns are absent, other tenants' shares cannot be attached, and each role sees only its rows.
+- Verify allowed reads and excluded objects, rows and columns as actual readers, including a different tenant. Use disposable fixtures for negative write tests. A successful owner query alone proves no reader boundary.
