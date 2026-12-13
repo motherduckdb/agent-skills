@@ -1,6 +1,6 @@
 ---
 name: motherduck-connect
-description: Set up or troubleshoot MotherDuck connections, the MotherDuck MCP server in AI clients, authentication, client runtimes, and read scaling.
+description: Set up or troubleshoot MotherDuck clients, MCP connections, authentication, writer concurrency, read scaling and connection pools.
 license: MIT
 ---
 
@@ -18,8 +18,8 @@ license: MIT
 - For BI tools, treat the PG endpoint as the compatibility path for Power BI, Tableau Cloud, and Sigma (public beta, read-only, with a read-scaling token) when current docs list them as supported. For spreadsheet users, the MotherDuck for Excel add-in (preview) loads tables and PivotTables and can write ranges back without a driver.
 - Use the native DuckDB API when you need local files, hybrid local/cloud execution, or direct DuckDB control.
 - Use `md:` workspace connections for multi-database exploration, bootstrap flows, and temporary validation environments.
-- Reuse an existing connection, connector, or environment-managed token when the user's context already provides one; do not ask for secrets that can be discovered from the active workspace. When only the MotherDuck MCP server is connected and a one-off local session needs credentials, `get_short_lived_token` returns a temporary token and endpoint details; pass it through the process environment and never write it to files, code, or logs. Deployed services still need a service-account token.
-- Start with one connection. Add pooling or read scaling only when real concurrent-read pressure exists.
+- Reuse the authorized connection. On hosted MCP, check `get_connection_info` when the account or organization is unclear or expected objects are missing. Match identity again before moving to CLI, native SQL or CI. A connected tool does not authorize exporting credentials. See `references/MCP_SETUP.md` for tool discovery and handoff.
+- One read-write Duckling per owner writes all its databases. More connections share that compute. Batch writes and serialize overlapping refreshes. Isolate readers with restricted shares or a bounded read-scaling pool. See `references/CONNECTION_GUIDE.md` for sizing and freshness checks.
 - For services that should fail over instead of blocking while a Duckling starts, bound native `md:` connects with `connection_timeout` (`md:my_db?connection_timeout=30s`, `MOTHERDUCK_CONNECTION_TIMEOUT`, or `SET motherduck_connection_timeout = '30s'` before the first `ATTACH 'md:'`). It applies to DuckDB clients with the MotherDuck extension, not the PG endpoint or Wasm. Without it, only network retries are bounded.
 - To connect an AI client (Claude, Cursor, VS Code, Gemini CLI, ChatGPT, Codex) to MotherDuck, use the hosted MCP server at `https://api.motherduck.com/mcp`; read `references/MCP_SETUP.md`.
 - Use native DuckDB `custom_user_agent` where supported; for PG endpoint clients, prefer the client's `application_name` setting when available. The tag shows per query in the Duckling Overview, which makes it the quickest way to see which workload is using a Duckling.
@@ -42,7 +42,7 @@ As of December 2026 MotherDuck accepts DuckDB 1.4.x through 2.0.1 (the exact min
 2. Put the MotherDuck token in environment-managed secrets, not in source code.
 3. Establish the connection with explicit SSL settings where required.
 4. Verify the connection with `SELECT 1 AS connected` and then list reachable tables.
-5. If the workload is read-heavy and concurrent, evaluate read scaling and a stable `session_name` per end user.
+5. For concurrent reads, cap in-flight queries and measure queue time, latency, freshness and cost before increasing the replica limit. Use stable session affinity for personalized reads.
 
 ## References
 

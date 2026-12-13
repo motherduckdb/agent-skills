@@ -16,12 +16,12 @@ license: MIT
 ## Default Posture
 
 - Keep one short root orientation Guide only when its guidance applies broadly. Put domain-specific knowledge under shallow, descriptive topics.
-- Default new Guides to `access = 'user'`. Organization visibility requires an explicit request and the required admin permission; change it with `set_guide_access` (MCP) or `--access` on `motherduck guide push`.
+- Default new Guides to `access = 'user'`. This excludes an organization grant but can still include named users and roles. Use `grant_access` / `revoke_access` for specific readers and `set_guide_access` for organization scope. Verify with `SHOW GRANTS ON GUIDE`. Owners with Builder permission can share. Admins can manage others' access. Only the owner edits content.
 - Document tables that Flights create under the `data-sources` topic (not `flights`, which holds authoring conventions): source, purpose, grain, key columns, transformations, refresh behavior, and caveats, with references to the table, its producing Flight, and any consuming Dive. Create these with `user` access; when the table's database has an owned share, propose `organization` access and apply it only on request.
 - Write one coherent subject per Guide, with a discriminating title and description. Lead with rules, tested SQL, and named pitfalls.
 - Attach references to the databases, shares, schemas, tables, columns, Dives, Flights, or Guides the content governs so agents discover it at the right time.
 - Validate referenced objects and executable SQL against the live workspace before presenting a Guide as trustworthy.
-- Use version comments to explain why guidance changed. Read before update and avoid overwriting concurrent work.
+- Use `get_guide(uuid)` with search or line ranges for large Guides. Prefer `edit_guide_content` for unique text replacements and `update_guide_metadata` for metadata. Recheck the latest version before replacement, preserve concurrent edits and explain the change in a version comment.
 - When a shell is available and Guides should live in Git or be reviewed like code, use `motherduck guide` (see `motherduck-cli`): edit `guide.md` locally, `push` with `--version-description`, and pass the commit SHA as `--external-id` so each version traces to a change.
 
 ## Workflow
@@ -33,7 +33,7 @@ license: MIT
 5. For a create or update request, apply the change through MCP or the documented SQL function and read it back.
 6. Verify metadata, access, references, current version, and change comment. For query work, follow the Guide and still validate the resulting SQL against the live schema.
 
-For answer, review, or planning requests, inspect and draft without creating or modifying Guides. For explicit create/update requests, perform the in-scope mutation and verify it; ask before deletion (`delete_guide`) or expanding visibility beyond the authorized audience. An explicit organization-publication request already authorizes that audience, subject to admin permission.
+For answer, review, or planning requests, inspect and draft without creating or modifying Guides. For explicit create/update requests, perform the in-scope mutation and verify it; ask before deletion (`delete_guide`) or expanding visibility beyond the authorized audience. An explicit organization-publication request already authorizes that audience, subject to the caller’s sharing permissions.
 
 ## References
 

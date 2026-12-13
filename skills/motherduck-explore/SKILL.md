@@ -1,6 +1,6 @@
 ---
 name: motherduck-explore
-description: Find and understand MotherDuck databases, tables, columns, shares, and sample data, including which tables hold a given kind of data. Use first when a MotherDuck workspace or schema is unfamiliar.
+description: Discover MotherDuck databases, shares, tables, columns, grain and join keys when a dataset or workspace is unfamiliar.
 license: MIT
 ---
 
@@ -22,11 +22,9 @@ license: MIT
 
 ## Workflow
 
-1. List databases in scope.
-2. Load relevant Guide context, then list tables and views in the target database.
-3. Inspect columns, types, nullability, and comments before writing queries.
-4. Use targeted profiling or `SUMMARIZE` when ranges, cardinality, or null rates affect the answer; avoid broad scans for a catalog lookup.
-5. Preview rows with `SELECT * ... LIMIT n` or `USING SAMPLE`; on wide tables these read only the row groups they need. Capture grain and join assumptions, and only then move into analytical SQL or modeling work.
+1. Use `search_catalog` for a business term or `list_tables` with keywords for a known database. For a known table go straight to `list_columns`. When `truncated` is true, narrow the request before concluding an object is absent.
+2. Follow relevant `relatedGuides` by UUID. If expected data is missing check `get_connection_info`, permissions and `list_shares` before assuming the object was deleted. An unattached share requires a separate authorized setup step.
+3. Check types, nullability, comments and join uniqueness. Prefer a small projection or grouped profile over raw sensitive rows. Limit output and bound scan cost separately.
 
 ## References
 

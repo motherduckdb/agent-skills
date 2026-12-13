@@ -13,6 +13,8 @@ from pipeline.bootstrap import bootstrap_database
 from pipeline.load_raw import load_raw_data
 from pipeline.settings import project_root
 
+DBT_THREADS = "1"
+
 
 def resolve_dbt_binary() -> str:
     dbt_binary = shutil.which("dbt")
@@ -30,7 +32,13 @@ def run_dbt_build() -> None:
     env = os.environ.copy()
     env["DBT_PROFILES_DIR"] = str(project_root())
     subprocess.run(
-        [resolve_dbt_binary(), "build"],
+        [
+            resolve_dbt_binary(),
+            "build",
+            "--fail-fast",
+            "--threads",
+            DBT_THREADS,
+        ],
         check=True,
         cwd=project_root(),
         env=env,
@@ -47,6 +55,9 @@ def run_validation() -> None:
 
 
 def main() -> None:
+    # Keep one writer phase active at a time. Each phase is replay-safe:
+    # bootstrap is create-if-missing, dlt replaces raw resources, and dbt
+    # rebuilds staging and analytics relations.
     bootstrap_database()
     load_raw_data()
     run_dbt_build()

@@ -40,7 +40,7 @@ def validate_pipeline() -> None:
                 (SELECT count(*) FROM {database}."staging"."stg_orders") AS staged_orders,
                 (SELECT count(*) FROM {database}."analytics"."fct_customer_revenue") AS mart_rows
             """
-        ).fetchone()
+        ).fetchall()[0]
         assert counts == (3, 6, 4, 3), counts
 
         summary = conn.sql(
@@ -55,6 +55,7 @@ def validate_pipeline() -> None:
                 last_order_date
             FROM {database}."analytics"."fct_customer_revenue"
             ORDER BY customer_id
+            LIMIT 100
             """
         ).fetchall()
         assert summary == EXPECTED_SUMMARY, summary

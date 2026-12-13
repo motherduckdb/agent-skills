@@ -1,6 +1,6 @@
 ---
 name: motherduck-build-data-pipeline
-description: Build ingestion-to-serving pipelines on MotherDuck, including stage boundaries, transformations, and publication. Use for any recurring ingestion from an API, SaaS app, or database into MotherDuck.
+description: Build recurring MotherDuck ingestion and transformation pipelines from APIs, SaaS or databases, coordinating writers, retries and publication.
 argument-hint: [pipeline-goal]
 license: MIT
 ---
@@ -9,17 +9,16 @@ license: MIT
 
 ## Start Here: Is a MotherDuck Server Active?
 
-Use an active remote MotherDuck MCP server or local MotherDuck server to inspect the in-scope database, schema, grain, keys, and relevant metrics. Reuse known context and narrow discovery to the requested work; do not scan the whole workspace by default. Let the actual data model shape the result.
-
-Resolve the target from the request or active context. Ask only if ambiguity materially affects the result. Without a server, use supplied schema and explicit assumptions for planning; do not imply live validation.
+Use the active remote MotherDuck MCP server or local MotherDuck server to verify the relevant schema, grain and keys. Reuse scoped context. For business SQL, call `get_query_guide` when exposed and read only relevant Guides. Resolve ambiguous targets before writes. Without live access, plan from supplied schema and state what remains unverified.
 
 ## Pipeline Defaults
 
-- batch over streaming
-- raw landing before curation
-- explicit raw -> staging -> analytics boundaries
+- One writer per database means the owner's read-write Duckling. Multiple connections share it. Stage parallel extracts as immutable batches, then queue overlapping loads, backfills and retries through one writer job. Deduplicate by stable keys. Replay one batch to verify the result.
+- Each transaction writes one database. For separate stage owners, read an upstream share and verify its watermark before writing the next database. Track success per stage. Size up a saturated writer or isolate independent databases under separate owners.
+- In managed projects, let Terraform provision platform resources and Blueprints deploy the Flight, package shares and consumers. Keep one owner per grant set. Verify the rendered preview target and the reader-visible batch before promotion.
+
+- prefer batches with explicit raw, staging and analytics boundaries
 - bulk ingest paths over row-by-row writes: stage files and load with `read_parquet`/`read_json_auto` or one `INSERT ... SELECT`; never `executemany()` or per-row `INSERT` loops against MotherDuck
-- idempotent stage rebuilds or append contracts before scheduled automation
 - verify the MotherDuck-supported DuckDB client version before recommending upstream-only write, checkpoint, or lakehouse features
 - native MotherDuck storage unless DuckLake is explicitly required
 - MotherDuck CLI for Flight source and large file-shaped output when the agent has a shell; MCP for chat-only operation
@@ -31,6 +30,7 @@ Resolve the target from the request or active context. Ask only if ambiguity mat
 
 1. Inspect the available MotherDuck server or supplied source and target context, including the current target data model.
 2. Define raw, staging, and analytics boundaries.
+3. Identify the owner, batch key and replay strategy for each target.
 4. Ingest raw data.
 5. Deduplicate, type, and promote into staging.
 6. Materialize analytics-ready outputs.
@@ -78,3 +78,4 @@ Load related skills only for missing capabilities; reuse established context.
 - `motherduck-share-data` -- publish curated outputs
 - `motherduck-ducklake` -- only when open-table-format storage is a real requirement
 - `motherduck-create-flight` -- schedule and run the pipeline on MotherDuck compute
+- `motherduck-security-governance` -- review Terraform and Blueprints ownership, permissions and preview isolation

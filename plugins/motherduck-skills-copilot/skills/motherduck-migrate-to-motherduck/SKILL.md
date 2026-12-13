@@ -8,9 +8,7 @@ license: MIT
 
 ## Start Here: Is a MotherDuck Server Active?
 
-Use an active remote MotherDuck MCP server or local MotherDuck server to inspect the in-scope database, schema, grain, keys, and relevant metrics. Reuse known context and narrow discovery to the requested work; do not scan the whole workspace by default. Let the actual data model shape the result.
-
-Resolve the target from the request or active context. Ask only if ambiguity materially affects the result. Without a server, use supplied schema and explicit assumptions for planning; do not imply live validation.
+Use the active remote MotherDuck MCP server or local MotherDuck server to verify the relevant schema, grain and keys. Reuse scoped context. For business SQL, call `get_query_guide` when exposed and read only relevant Guides. Resolve ambiguous targets before writes. Without live access, plan from supplied schema and state what remains unverified.
 
 ## Migration Defaults
 
@@ -32,9 +30,9 @@ Resolve the target from the request or active context. Ask only if ambiguity mat
 4. Pick the connection and ingestion path.
 5. Inventory incompatible SQL, functions, data types, and operational assumptions.
 6. Rebuild the analytical model in DuckDB SQL.
-7. Run source-vs-target validation.
+7. Reconcile at a common watermark. Coordinate backfill and incremental writes through one target owner. Pause overlapping jobs, catch up deltas and check the last committed batch on the writer and then through the actual reader. Replica lag can mimic missing rows.
 8. When Guide maintenance is in scope, create or update the relevant MotherDuck Guides so post-cutover agents use the validated target definitions.
-9. Cut over one workload at a time.
+9. Cut over one workload at a time. Preserve the source checkpoint and route back on failed reconciliation or access tests. Do not let old and new loaders race on the same target.
 
 Match execution to the request: answer, review, or planning work returns the requested migration artifacts; build or change work executes only the requested in-scope migration slice and validates it. Require confirmation for cutover, destructive source changes, or external writes not already authorized.
 

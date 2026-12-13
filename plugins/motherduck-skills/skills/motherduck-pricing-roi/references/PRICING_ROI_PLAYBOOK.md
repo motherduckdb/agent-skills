@@ -154,6 +154,10 @@ This is the simplest starting point for understanding whether:
 
 ## Billed Usage Views
 
+Compare the same reader workload, region and duration at each pool cap. Record peak in-flight queries, p95 latency, errors, successful requests and freshness. Sum observed replica uptime including cooldown before applying size multipliers. For example, two Standard replicas active for 15 minutes each consume 30 replica-minutes. A configured cap of four alone tells you nothing about actual minutes. For Pulse use per-query billing. Divide spend by successful requests, including failed attempts in measured spend.
+
+When joining usage to query history, aggregate first by Duckling and matching UTC hour. Joining one hourly uptime row to every query multiplies spend. Keep a separate bucket for idle hours without queries.
+
 `QUERY_HISTORY` explains which queries ran; `COMPUTE_USAGE` explains what was billed. It has one row per Duckling per UTC hour, attributed to the user or service account that owns the Duckling, and joins to `QUERY_HISTORY` on `DUCKLING_ID`.
 
 ```sql

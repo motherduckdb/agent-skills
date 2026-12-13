@@ -27,12 +27,12 @@ A working connection, the source database, and the intended audience. Reuse thes
 - Prefer `ACCESS RESTRICTED` plus `GRANT READ ON SHARE ... TO ROLE ...` for governed internal distribution. Use `ACCESS ORGANIZATION` only when the caller deliberately wants its legacy organization-wide behavior.
 - Use `INCLUDE_PATTERN` when every recipient of one share should see the same table/view subset. Create separate shares when audiences need different table subsets; when they differ only by rows, columns, or masked values, one share with secure views can serve them all.
 - Use `UPDATE MANUAL` when the recipient needs a stable snapshot or versioned delivery.
-- Use `ACCESS RESTRICTED` or `VISIBILITY HIDDEN` when distribution should stay tightly controlled.
+- `VISIBILITY HIDDEN` limits discovery only. Use `ACCESS RESTRICTED` to enforce grants. Treat unrestricted share URLs as credentials.
 - Confirm whether the recipient is an internal user, another organization, or public before choosing access and visibility.
 - For write-heavy publishers, verify the DuckDB client version is one MotherDuck supports before relying on checkpoint or concurrent-write behavior during share-update workflows.
 - `INCLUDE_PATTERN` selects whole tables and views; never describe it as row- or column-level security. It works on native MotherDuck and fully managed DuckLake sources.
 - For row filtering, hidden columns, or masked values, add secure views to the share: `CREATE SHARE ... WITH SECURE VIEW REPLACES <table> AS (SELECT ...)` or `ALTER SHARE ... ADD [OR REPLACE] SECURE VIEW`. Key the policy on `current_email()` for people, `current_user` for service accounts, `is_role_in_session('<role>')`, or `session_context('<key>')` when many tenants connect as one service account and a server-minted token context (or embed session `context`) carries the tenant. One share with secure views can replace a set of per-audience shares. They are plan-gated, and managing them in SQL needs a recent DuckDB client and a read-write token; check the current secure-views docs for both.
-- Write secure views with explicit column lists, never `SELECT *` (including `SELECT * EXCLUDE` or `SELECT * REPLACE`): a new source column would otherwise leak to every consumer, and schema changes break the view. A table the share exposes without a replacing secure view stays fully readable. Combine `INCLUDE_PATTERN` (which tables) with secure views (which rows and columns) and keep macro schemas and mapping tables outside the pattern.
+- Write secure views with explicit column lists. Wildcards, including those with `EXCLUDE` or `REPLACE`, can expose new source columns. When only secured views should be visible use `INCLUDE_PATTERN ''` and verify the consumer catalog. A table the share exposes without a replacing secure view stays fully readable. Combine `INCLUDE_PATTERN` (which tables) with secure views (which rows and columns) and keep macro schemas and mapping tables outside the pattern.
 - MotherDuck secure views are share policies. DuckDB's own `CREATE SECURE VIEW` is only an optimizer barrier and restricts nothing.
 
 ## Workflow
@@ -40,9 +40,9 @@ A working connection, the source database, and the intended audience. Reuse thes
 1. Identify the exact database to publish and who should consume it.
 2. Decide the audience, visible table/view subset, discoverability, and freshness requirements before writing SQL.
 3. Preview and validate any include pattern against the live source catalog, then create the share with explicit access, visibility, update mode, and optional `INCLUDE_PATTERN`.
-4. If access is restricted, grant users or roles explicitly. If the share is hidden or link-based, distribute the share URL directly.
+4. Grant restricted access to the named users or roles. Deliver access-bearing URLs only to authorized recipients over a secure channel. MCP `grant_access` handles Dives, Guides and Flights. Share grants use SQL under the active `query_rw` rules or the existing deployment owner.
 5. Read the share back with `LIST SHARES` or `MD_INFORMATION_SCHEMA.OWNED_SHARES`; for filtered shares, verify the stored pattern and consumer-visible catalog. For secure views, run `SHOW SECURE VIEWS ON SHARE <name>` and attach the share as a consumer to check the result; identity functions evaluate as whoever runs the test.
-6. Have recipients `ATTACH` the shared database and query it read-only.
+6. Attach once as the intended reader with a read-write setup credential. Query with the reader's read-scaling token. Check both an allowed result and an excluded table, column or row, plus the latest published batch. Reader replicas can lag.
 7. Use `ALTER SHARE ... SET|RESET INCLUDE_PATTERN` for table/view scope changes and `ALTER SHARE ... ADD|DROP SECURE VIEW` for policy changes (not both in one statement). Avoid `CREATE OR REPLACE SHARE` on a share with secure views; it drops any view it does not restate. If the share uses `UPDATE MANUAL`, the owner runs `UPDATE SHARE` and consumers run `REFRESH DATABASE` when a new snapshot is ready.
 
 For answer, review, or planning requests, return the sharing design and SQL without provisioning. For create, update, grant, or revoke requests, perform the requested in-scope operation and validate the resulting access; ask before public exposure, destructive revocation, or unrelated grants.

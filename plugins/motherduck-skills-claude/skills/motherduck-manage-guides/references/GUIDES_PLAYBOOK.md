@@ -92,10 +92,10 @@ Guide access is independent from its topic:
 
 | Access | Visibility |
 | --- | --- |
-| `user` | Private to the owner; default for new Guides |
-| `organization` | Visible to the organization; requires the appropriate admin permission |
+| `user` | No organization grant. New Guides start private. Individual user and role grants may still apply. |
+| `organization` | Everyone in the organization can read the Guide. |
 
-Personal and organization Guides appear in the same visible topic tree. Check each Guide's access field instead of inferring visibility from its topic.
+Inspect `SHOW GRANTS ON GUIDE '<uuid>'` for the actual audience. A Builder (including through inheritance) or Admin can share a Guide they own. Admins can manage access on others' Guides. Only the owner edits or deletes a Guide. A Guide grant does not grant its referenced data.
 
 Before organization publication:
 
@@ -143,8 +143,10 @@ Prefer MCP when it is available because its tool descriptions carry the current 
 | Replace content | `update_guide` | `MD_UPDATE_GUIDE(...)` |
 | Surgical edit | `edit_guide_content` | read, edit client-side, then update |
 | Change title/topic | `update_guide_metadata` | `MD_UPDATE_GUIDE_METADATA(...)` |
-| Versions | version listing tool | `MD_LIST_GUIDE_VERSIONS(id := ...)` |
-| Delete | delete tool | documented delete function |
+| Grant or revoke read | `grant_access` / `revoke_access` with `resource_type: "guide"` and `id` | `GRANT READ ON GUIDE` / `REVOKE READ ON GUIDE` |
+| Organization grant | `set_guide_access` with `uuid` | `MD_SET_GUIDE_ACCESS` |
+| Versions | `get_guide` with a known version | `MD_LIST_GUIDE_VERSIONS(id := ...)` |
+| Delete | `delete_guide` | `MD_DELETE_GUIDE` |
 
 Check the live tools/docs for exact arguments. Do not invent a mutation tool because a similarly named Dive or Flight tool exists.
 

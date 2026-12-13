@@ -1,12 +1,8 @@
 import json
-import sys
-from pathlib import Path
 
 import duckdb
 
-sys.path.append(str(Path(__file__).resolve().parents[3]))
-
-from scripts._lib.motherduck_artifact_utils import artifact_session
+from _md_example import artifact_session
 
 
 def compare_metrics(conn: duckdb.DuckDBPyConnection, source_table: str, target_table: str, column: str) -> dict:
@@ -14,7 +10,7 @@ def compare_metrics(conn: duckdb.DuckDBPyConnection, source_table: str, target_t
     for agg in ["count(*)", f"SUM({column})", f"AVG({column})", f"MIN({column})", f"MAX({column})"]:
         src = conn.execute(f"SELECT CAST({agg} AS DOUBLE) FROM {source_table}").fetchone()[0]
         tgt = conn.execute(f"SELECT CAST({agg} AS DOUBLE) FROM {target_table}").fetchone()[0]
-        pct = round(100.0 * (tgt - src) / src, 4) if src else None
+        pct = round(100.0 * (tgt - src) / src, 4) if src and tgt is not None else None
         results[agg] = {"source": src, "target": tgt, "pct_variance": pct}
     return results
 
@@ -29,12 +25,12 @@ def main() -> None:
         target_table = session.table("motherduck_target", "main", "orders")
         conn.execute(f"CREATE TABLE {source_table} (order_id INTEGER, total_amount DOUBLE)")
         conn.execute(f"CREATE TABLE {target_table} (order_id INTEGER, total_amount DOUBLE)")
-        conn.executemany(
-            f"INSERT INTO {source_table} VALUES (?, ?)",
+        session.insert_fixture(
+            source_table,
             [(1, 100.0), (2, 150.0), (3, 200.0)],
         )
-        conn.executemany(
-            f"INSERT INTO {target_table} VALUES (?, ?)",
+        session.insert_fixture(
+            target_table,
             [(1, 100.0), (2, 150.0), (4, 210.0)],
         )
 

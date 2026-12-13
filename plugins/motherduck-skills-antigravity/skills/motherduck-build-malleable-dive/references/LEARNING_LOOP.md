@@ -15,6 +15,10 @@ A malleable Dive improves while people use it. Every run, model call, insight an
 
 ## What gets logged
 
+Run `briefing` or `refresh` as the owner after deployment and before routing interactive traffic. These modes initialize the schema and marts. Viewer requests in `ask`, `investigate` or `feedback` mode reuse the initialized database. They skip setup and mart rebuilds. Coordinate scheduled and manual refreshes. Restrict run grants to callers trusted to invoke all modes under the owner's credentials.
+
+The Flight batches viewer events and commits each generated page with its run, model calls and insights in one transaction. Model inference and Guide updates happen outside that transaction. Check the stored request ID before retrying an uncertain run.
+
 The Flight creates these tables in `"<DB>".main`:
 
 | Table | One row per | Holds |

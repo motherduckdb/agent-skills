@@ -68,7 +68,8 @@ def run_use_case(
 ) -> dict[str, object]:
     prompt = (
         f"Use ${plugin_name}:{skill_name} to create a concise but concrete full use case. "
-        "Ground it in real MotherDuck execution, preserve the skill's defaults and best practices, "
+        "Plan only, using the skill’s examples. Do not connect to live services or change files. "
+        "Preserve the skill's defaults and best practices, "
         "and return structured JSON with keys summary, assumptions, implementation_plan, validation_plan, and risks."
     )
     with tempfile.NamedTemporaryFile(prefix=f"{skill_name}-", suffix=".json", delete=False) as handle:

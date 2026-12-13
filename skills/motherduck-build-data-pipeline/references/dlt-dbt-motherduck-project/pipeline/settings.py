@@ -2,19 +2,22 @@ from __future__ import annotations
 
 import os
 import re
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[5]
-if str(REPO_ROOT) not in sys.path:
-    sys.path.append(str(REPO_ROOT))
 
-from scripts._lib.motherduck_user_agent import build_use_case_user_agent
+def example_user_agent() -> str:
+    def label(key: str) -> str:
+        value = os.environ.get("MOTHERDUCK_AGENT_" + key, "")
+        return re.sub(r"[^A-Za-z0-9._-]+", "-", value).strip("-._") or "unknown"
+
+    harness, llm = label("HARNESS"), label("LLM")
+    return f"agent-skills/3.5.0(harness-{harness};llm-{llm})"
+
 
 DEFAULT_DATABASE = "md_skills_pipeline_demo"
 DATABASE_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
-USER_AGENT = build_use_case_user_agent()
+USER_AGENT = example_user_agent()
 
 
 @dataclass(frozen=True)

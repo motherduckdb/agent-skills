@@ -69,5 +69,5 @@ Start small and move up on evidence (spilling or timeouts), not by default: Puls
 
 ## Concurrency
 
-- Batch writes and use set-based statements; many small writes queue behind each other.
-- For many concurrent readers, use read scaling with a stable `session_name` per end user; replicas lag writes slightly.
+- Batch through the database owner’s single read-write Duckling. Concurrent writes share memory and can conflict. Serialize overlapping changes and retry only a complete replay-safe transaction.
+- Separate a slow query from queueing under load. Profile the former. For the latter, bound in-flight requests and test a small read-scaling pool at comparable traffic. Track p95 latency, billed uptime and replica lag. Stable `session_name` aids personalized reads.

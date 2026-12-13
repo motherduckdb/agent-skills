@@ -102,7 +102,9 @@ Example metadata:
 }
 ```
 
-A `database` dependency on a personal database works only for its owner; sharing the Dive does not grant access to that database, and sharing the database does not change who can open the Dive. Before declaring one, check `MD_INFORMATION_SCHEMA.OWNED_SHARES` (`name`, `url`, `access`, `"update"`) and prefer an existing, unambiguous share whose access matches who can open the Dive (ask if several fit). Create a share only when the user asks to share the Dive's data, then swap the `database` entry for a `share` entry and keep the alias so SQL does not change. Over MCP, `share_dive_data(diveId)` does this in one call, sized to the Dive's audience: a restricted share granted to the Dive's users and roles, or a discoverable organization share when the Dive is shared with the organization. It takes optional `grantees`, and asks whom to share with when the Dive is still private.
+A personal database dependency works only for its owner. Inspect `MD_INFORMATION_SCHEMA.OWNED_SHARES` and prefer an existing restricted share with the right tables and policies. Keep the alias when changing dependencies so the SQL still resolves.
+
+`share_dive_data(diveId)` can grant or create automatic whole-database shares, add readers to eligible restricted shares and repoint the Dive. It defaults to the Dive's grantees unless given `grantees`. Name every database and recipient and obtain explicit approval before calling. A request to diagnose a broken Dive is insufficient. If the audience needs only a subset, preserve filters and secure views and use a curated share. Check the returned grants and updated dependencies.
 
 ### Sharing a Dive
 
@@ -114,7 +116,7 @@ Opening a Dive, reading its data, and running its Flights are three separate gra
 
 Grant or revoke only what the user asked for. "Share it with the analysts role" is the confirmation for that Dive grant; otherwise recommend the grantees and wait. Recommend the matching data and Flight grants along with the Dive's, and make them only after the user confirms. Revoking a Dive grant leaves the person's share and Flight grants in place; offer to revoke those too, and warn that other Dives may read through the same share.
 
-The MCP tools check coverage for you. `grant_access` and `revoke_access` on a Dive, `save_dive`, `update_dive`, and `read_dive` (latest version, for a Dive whose grants you manage) return `follow_ups`: each names a database, share, or Flight (`kind`, `name`, `owner`), who it doesn't reach (`not_covered`), whom the tool can't check (`unknown`), or after a revoke who it still reaches (`still_reaches`), plus a `next_step` (usually `share_dive_data`, `grant_access` with `permission: "run"`, or `GRANT READ ON SHARE` via `query_rw`). Propose each step and take it only after the user confirms. Empty `follow_ups` means everything checkable is covered. When a result for a shared Dive has no `follow_ups` at all, the check couldn't run (`save_dive`/`update_dive` fall back to `unshared_databases`), so check the data and Flights yourself.
+The MCP tools check coverage for you. `grant_access` and `revoke_access` on a Dive, `save_dive`, `update_dive`, and `read_dive` (latest version, for a Dive whose grants you manage) can report `reaches` and `follow_ups` (under `access` on read). Check `filtered` on reachable shares. Each follow-up names a database, share, or Flight (`kind`, `name`, `owner`), who it doesn't reach (`not_covered`), whom the tool can't check (`unknown`), or after a revoke who it still reaches (`still_reaches`), plus a `next_step` (usually `share_dive_data`, `grant_access` with `permission: "run"`, or `GRANT READ ON SHARE` via `query_rw`). Propose each step and take it only after the user confirms. Empty `follow_ups` means everything checkable is covered. When a result for a shared Dive has no `follow_ups` at all, the check couldn't run (`save_dive`/`update_dive` fall back to `unshared_databases`), so check the data and Flights yourself.
 
 In the UI, the Dive's **Share** dialog shows the same check under **Data used**, and **Grant on Save** grants the owner's restricted shares or creates a share of the owner's database and repoints the Dive in one step.
 
@@ -147,7 +149,9 @@ SQL path:
 
 ## 7. Dives as Code
 
-Use a Git-backed workflow when the Dive is part of a product, shared team surface, or reviewable analytical artifact. The blessed Dives example repo is the reference pattern.
+Use the project's existing deployment owner. In [Blueprints](https://github.com/motherduckdb/motherduck-blueprints), edit the package source and `blueprint.yml`. Match local `REQUIRED_DATABASES` aliases to the rendered `requiredResources`. Check the preview share, Flight ID and grants for the specific target. Keep fixed production IDs out of branch previews. Run `make validate`, `make render-preview NAME=<package>` and the relevant preview smoke check before a live deployment. Avoid also pushing a Terraform- or Blueprints-managed Dive directly.
+
+For an existing repository with custom deploy scripts such as blessed Dives, follow its own layout and match rules.
 
 Recommended repo layout:
 
@@ -172,7 +176,7 @@ Workflow:
 5. Register each Dive folder in the deploy workflow path filters.
 6. Preview locally with the Vite scaffold.
 7. On PR, deploy branch-tagged preview Dives and comment the links.
-8. On merge, create or update the production Dive matched by title.
+8. On promotion, verify the expected owner and production ID. Review exact-title matches before updating.
 9. On branch deletion, clean up matching preview Dives.
 
 The blessed example uses:
@@ -192,7 +196,7 @@ echo 'export { default } from "../../dives/my-dive/my-dive";' > src/dive.tsx
 npm run dev
 ```
 
-Deployment scripts should read source from the Dive folder, strip local-only `REQUIRED_DATABASES`, read metadata, pass `required_resources`, and either create or update based on exact title. Preview deployments should make title collisions impossible by appending the branch name.
+Custom deploy scripts can strip local-only `REQUIRED_DATABASES` and pass the deployed `required_resources` from metadata. Prefer a bound ID for updates. Check ownership before adopting an existing title. Use unique branch-scoped previews.
 
 ## 8. Embedding Dives
 

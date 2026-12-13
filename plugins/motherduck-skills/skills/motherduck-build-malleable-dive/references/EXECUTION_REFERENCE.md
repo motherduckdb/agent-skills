@@ -38,7 +38,7 @@ MODE=ask PROMPT="Which agencies take longest to close requests?" REQUEST_ID=t2 u
 MODE=investigate PARENT=<briefing spec id> PROMPT="<a question from the briefing's insights>" REQUEST_ID=t3 uv run --with duckdb==2.0.1 python main.py
 ```
 
-Score the planner on the recipe's questions, then the full generation on a few of them:
+For an authorized live evaluation, check three questions including one off-topic and investigate one insight. Compare briefings on three consecutive `AS_OF` dates for continuity. From `artifacts/`, score the planner on the recipe’s questions, then the full generation on a few of them.
 
 ```bash
 python3 eval.py recipes/nyc-311 --out baseline.json
@@ -55,10 +55,14 @@ Pin the `duckdb` version to the one `get_flight_guide` lists for the Flight runt
 
 ## Deploy
 
+Use the CLI from the artifacts directory for a new Flight. Confirm the current plan supports the runtime cap. Config fields are caller-controlled for run grantees. Restrict access to trusted users who may exercise all modes and trigger AI costs.
+
 ```bash
-motherduck flight push recipes/<name>/flight --schedule-cron "0 6 * * *" \
+motherduck flight push recipes/<name>/flight \
   --config '{"MODE":"briefing","PROMPT":"","REQUEST_ID":"","AS_OF":"","MODEL":"<model>","PARENT":"","FEEDBACK":"","BOARD":""}' \
   --max-runtime-sec 600
 ```
+
+Run the unscheduled Flight once in `briefing` mode to initialize the output database, including after a schema upgrade. Verify its output, logs, owner and cost. Only then add the requested UTC schedule (for example `--schedule-cron "0 6 * * *"`) to the same Flight. Preserve an existing schedule on an unrelated edit.
 
 `build.py` writes `flight.metadata.json` and `dive.metadata.json` from `app.json` when they are missing; each push adds the object's id. Put the Flight id in `app.json` as `flightId`, rebuild, preview with `motherduck dive watch recipes/<name>/dive`, then `motherduck dive push recipes/<name>/dive`. Check the current `prompt()` model names in the MotherDuck AI function docs before you set `MODEL`.

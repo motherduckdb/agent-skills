@@ -12,9 +12,9 @@ When MotherDuck MCP is available, call `get_dive_guide` before writing Dive code
 
 ## Start Here
 
-1. Open `artifacts/gallery/index.html` in a browser to see every component on sample data, with each block's data behind its `</>` button. It needs no MotherDuck account.
+1. For a visual comparison, open `artifacts/gallery/index.html` in a browser to see every component on sample data, with each block's data behind its `</>` button. It needs no MotherDuck account.
 2. Read `artifacts/components.json`: for each component, the data shape it renders, when to use it, and the other renderers it can switch to.
-3. Pick components for the question, write the Dive's queries, and build blocks from the rows.
+3. Reuse a bounded aggregate for blocks with the same grain and filters. Changing a renderer should reuse the rows. Avoid a query per card. When files are unavailable, use the live Dive guide and available runtime primitives. Only claim a kit build after assembling the files.
 
 ## Kit
 
@@ -56,7 +56,9 @@ export default function DailyVisits() {
 	return (
 		<ThemeCtx.Provider value={makeTheme('motherduck')}>
 			<Card title={block.title} icon={componentIcon(block.type)}>
-				{q.isPending ? <Skeleton h={140} /> : <BlockView block={block} />}
+				{q.isPending ? <Skeleton h={140} /> :
+				 q.error ? <p role="alert">Could not load visits.</p> :
+				 rows.length ? <BlockView block={block} /> : <p>No visits in this period.</p>}
 			</Card>
 		</ThemeCtx.Provider>
 	);

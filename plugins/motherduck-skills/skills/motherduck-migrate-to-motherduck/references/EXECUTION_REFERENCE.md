@@ -24,17 +24,17 @@ Use this exact top-level shape when JSON is requested:
 - `artifacts/migration_validation_example.py` -- MotherDuck-backed Python example for source-vs-target validation and variance reporting
 - `artifacts/migration_validation_example.ts` -- TypeScript companion artifact with the same validation output contract
 
-From the repository root, run it with (for an installed skill, substitute its absolute artifact path):
+Keep `_md_example.py` beside the example. From a checkout run the command below. For an installed skill use the absolute path to the Python file.
 
 ```bash
-uv run --with duckdb python skills/motherduck-migrate-to-motherduck/artifacts/migration_validation_example.py
+uv run --with duckdb==2.0.1 python skills/motherduck-migrate-to-motherduck/artifacts/migration_validation_example.py
 ```
 
 Run the same validation flow against temporary MotherDuck databases:
 
 ```bash
 MOTHERDUCK_ARTIFACT_USE_MOTHERDUCK=1 \
-uv run --with duckdb python skills/motherduck-migrate-to-motherduck/artifacts/migration_validation_example.py
+uv run --with duckdb==2.0.1 python skills/motherduck-migrate-to-motherduck/artifacts/migration_validation_example.py
 ```
 
 From a checkout of this repository, validate the TypeScript companion artifacts:

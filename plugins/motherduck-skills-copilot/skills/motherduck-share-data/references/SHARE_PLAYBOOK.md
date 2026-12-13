@@ -142,7 +142,7 @@ Limitations:
 Secure views attach row, column, and masking policy to a share. Consumers query them under the original table name and cannot read the view definitions. Available on Business and Enterprise (including trials). Only the share creator can manage them; SQL management needs DuckDB 1.5.6+ and a read-write token. The source must be native MotherDuck storage or a fully managed DuckLake.
 
 ```sql
-CREATE SHARE partner_share FROM sales (ACCESS RESTRICTED, UPDATE AUTOMATIC)
+CREATE SHARE partner_share FROM sales (ACCESS RESTRICTED, UPDATE AUTOMATIC, INCLUDE_PATTERN '')
 WITH
   -- row filter: each partner service account sees its own rows
   SECURE VIEW REPLACES orders AS (
@@ -161,7 +161,6 @@ WITH
 ALTER SHARE partner_share ADD OR REPLACE SECURE VIEW REPLACES orders AS (
   SELECT order_id, partner_id, order_date FROM orders WHERE partner_id = current_user
 );
-ALTER SHARE partner_share DROP SECURE VIEW customers;
 SHOW SECURE VIEWS ON SHARE partner_share;
 ```
 
@@ -172,6 +171,7 @@ SHOW SECURE VIEWS ON SHARE partner_share;
 - Fixed settings: a secure view runs with settings MotherDuck fixes, ignoring both the owner's and the consumer's `TimeZone`, `default_collation`, and similar, so `SET` can't change which rows a consumer gets. Policies that call `current_setting()`, `getvariable()`, `current_database()`, `current_schema()`, or `pg_has_role()` are refused.
 - Body rules: one parenthesized `SELECT` over the shared database only. Joins, aggregates, window functions, CTEs, and scalar macros work; other databases, table functions, `LIMIT`, `SAMPLE`, and non-deterministic functions such as `random()` do not. Use explicit column lists; a source schema change can break a stored view until the owner updates it.
 - Reuse policy by calling scalar macros or joining mapping tables from a schema the share does not expose. Macro edits reach consumers within a minute or two (after the next `UPDATE SHARE` on manual shares). A mapping table created after the share is not visible to its view until the share publishes it.
+- For a secure-view-only share, start with `INCLUDE_PATTERN ''`. This hides unrelated tables and keeps the underlying table hidden if you remove a policy with `ALTER SHARE ... DROP SECURE VIEW`. Verify the exposed catalog as the reader before rollout.
 - Combining with `INCLUDE_PATTERN`: the pattern picks tables, secure views filter them. A secure view stays visible even when the pattern excludes its source. A table the pattern includes without a replacing view is fully readable.
 - Limits: 100 secure views per share, 256 KiB per view, 4 MiB total. `CREATE DATABASE ... FROM <share>` is refused; copy with `COPY FROM DATABASE`, which copies only what the views return. `CREATE OR REPLACE SHARE` drops views it does not restate. `rowid` is unavailable through a secure view.
 - DuckLake: fully managed only, the share must be `UPDATE AUTOMATIC`, and consumers lose time travel and DuckLake metadata functions.
@@ -188,13 +188,13 @@ Session context lets one share serve many tenants or end users who all connect a
 | Token context | Whoever mints a short-lived read-scaling token | `POST /v1/tokens/short-lived` with `{"token_type": "read_scaling", "context": {...}}`, or `context` on a Dive embed session |
 
 ```sql
-CREATE SHARE orders_share FROM acme_saas (ACCESS RESTRICTED)
+CREATE SHARE orders_share FROM acme_saas (ACCESS RESTRICTED, INCLUDE_PATTERN '')
 WITH SECURE VIEW REPLACES orders AS (
     SELECT id, tenant_id, region, amount, order_date
     FROM orders
-    WHERE tenant_id = session_context('tenant')
+    WHERE tenant_id = nullif(session_context('tenant'), '')
 );
-GRANT READ ON SHARE orders_share TO app_service_account;
+GRANT READ ON SHARE orders_share TO USER app_service_account;
 ```
 
 - The token wins on a shared key, and its holder can't change it. A key the token doesn't set falls back to the connection context, which anyone holding the token can set, so set every key your policies read on every token; `''` locks a key, except `name`, which a token can't lock (`tenant_id = ''` matches nothing; read it with `nullif(session_context('tenant'), '')` to treat it as missing).

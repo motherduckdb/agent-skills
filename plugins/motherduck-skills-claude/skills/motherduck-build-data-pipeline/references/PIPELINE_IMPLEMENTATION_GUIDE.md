@@ -133,9 +133,11 @@ The repeated repo runs point to a stable pipeline posture:
 
 - prefer Parquet or other bulk landing paths over row inserts
 - keep explicit `raw`, `staging`, and `analytics` boundaries even in small examples
-- ship one small MotherDuck-backed artifact plus one deeper runnable reference project
-- measure and validate the pipeline with real MotherDuck runs rather than relying on local-only examples
+- distinguish local fixture checks from validation against an authorized MotherDuck target
 - bootstrap the target MotherDuck database before loaders that assume it already exists
+- consolidate writes for each database into one bounded phase and one writer connection where practical
+- run dependent phases serially, with dbt concurrency set to one, so retries do not compete with an active writer
+- project reader queries to the required columns and cap preview or validation detail reads with `LIMIT`; retain separate full counts when the contract needs them
 
 ## Validation Signals
 
@@ -144,13 +146,14 @@ Use these signals for testing, review, and regression checks. They are not an in
 - run `artifacts/pipeline_stage_example.py` against temporary MotherDuck databases
 - verify the output reports `ingestion_mode` as `bulk_parquet_stage`
 - verify the stage counts show raw > staging only when deduplication is expected
+- run the local artifact once. It replays the batch internally and checks the stage snapshot
 - run `references/dlt-dbt-motherduck-project/` end to end when the change affects the reference pipeline shape
 
 ---
 
 ## Pipeline Architecture
 
-Every pipeline follows four stages. Do not skip stages.
+For a full pipeline, choose explicit stage boundaries. A small project can keep several stages in one database. Reuse existing stages for a scoped change.
 
 For code examples and execution:
 
@@ -179,7 +182,7 @@ FROM "staging"."main"."orders_clean" s
 LEFT JOIN "raw"."main"."customers_landing" c ON s.customer_id = c.customer_id;
 ```
 
-This means pipeline SQL does not need to switch database context between stages -- every query can reference any stage by name.
+Each connection must have the upstream data attached. Separate owners exchange data through shares and check published watermarks before processing. A single transaction can only write one database.
 
 ---
 
@@ -187,7 +190,7 @@ This means pipeline SQL does not need to switch database context between stages 
 
 Start from the end -- what does the analytics team need? Design output tables first, then work backward.
 
-For production pipelines, prefer a multi-database structure to enforce stage separation:
+For separate publication or ownership boundaries, split stages into databases. Run each create under its intended owner.
 
 ```sql
 CREATE DATABASE IF NOT EXISTS raw;       -- Append-only ingested data
@@ -500,6 +503,13 @@ Use an external scheduler such as Dagster, Airflow, Prefect, GitHub Actions, or 
 
 Store SQL transformations in version-controlled `.sql` files. Execute them from a scheduled script.
 
+Keep one writer phase active per database. A simple batch runner should finish
+raw loading before starting transformations, then finish transformations before
+validation or serving reads. Configure dbt with `threads: 1` for this pattern
+unless the database and workload have been tested with a larger value. Readers
+can run separately when they use narrow projections and bounded previews, but
+they should not trigger a second full-table scan for every status check.
+
 ### Native DuckDB (recommended)
 
 Use native `duckdb.connect("md:")` for pipeline runners. This gives you full DuckDB SQL support, cross-database queries, and no driver translation layer.
@@ -555,7 +565,7 @@ Number files to enforce execution order (`01_ingest.sql`, `02_dedupe.sql`, etc.)
 
 ## Key Rules
 
-- **Separate lifecycle stages explicitly.** Production default: `raw`, `staging`, and `analytics` as separate databases. Minimal dbt projects may use one database with `raw`, `staging`, and `analytics` schemas.
+- **Separate lifecycle stages explicitly.** Use schemas for stages that share ownership and publication. Split databases when a stage needs a distinct owner, share or lifecycle.
 - **Land data in `raw` before curation.** Preserve source-like tables so downstream rebuilds stay simple.
 - **Validate affected stage contracts.** Use row counts, nullability, uniqueness, and range checks where they protect the data contract.
 - **Preserve raw data.** Never transform during ingestion. Rebuild downstream tables from staging.

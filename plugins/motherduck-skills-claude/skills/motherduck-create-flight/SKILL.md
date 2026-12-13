@@ -9,7 +9,7 @@ license: MIT
 
 ## Source Of Truth
 
-- **Non-negotiable ordering:** when MotherDuck MCP is available, call `get_flight_guide` before `create_flight`, `update_flight`, or `edit_flight_source`. The guide defines the current authoring contract, runtime limits, and tool semantics.
+- Call `get_flight_guide` first for hosted MCP Flight work, including operations and write-back. Read it before `create_flight`, `update_flight` or `edit_flight_source`. Follow its runtime, review and sizing rules.
 - `get_flight_guide` also surfaces conventions from the reserved `flights` Guide topic. Apply those conventions when they fit the requested workload.
 - Prefer current MotherDuck Flights docs over memory. Verify lifecycle status, runtime limits, and tool semantics instead of preserving them as durable prompt claims.
 - Without MCP, the same operations exist as SQL functions (`MD_CREATE_FLIGHT`, `MD_RUN_FLIGHT`, `MD_LIST_FLIGHTS()`, ...) that execute server-side on a MotherDuck connection. Parameter names differ slightly between the two surfaces; see the naming table in `references/FLIGHTS_GUIDE.md`.
@@ -21,9 +21,9 @@ license: MIT
 - Always pin dependencies in `requirements_txt`. Pin `duckdb` to the version `get_flight_guide` names (`2.0.1` as of December 2026), or read it from `https://api.motherduck.com/latest_supported_duckdb_version.txt` when the guide isn't available. An unpinned or unsupported `duckdb` can fail at connect.
 - Each secret param is injected under a stable namespaced `<secret_name>_<PARAM>` key and, when safe, a bare `<PARAM>` convenience alias. Prefer namespaced keys in deployed Flight code; bare aliases can collide, be overridden by config, and are withheld for reserved runtime keys.
 - Bulk-load, never row-by-row: stage to `/tmp/` and `read_csv_auto`/`read_json_auto`/`read_parquet`, or one CTAS / `INSERT ... SELECT`. No `executemany()` against MotherDuck.
-- Make every run idempotent: `CREATE OR REPLACE TABLE` full refresh, partition `DELETE` + `INSERT`, or dlt `write_disposition="merge"` with a primary key. Bootstrap with `CREATE DATABASE IF NOT EXISTS` / `CREATE SCHEMA IF NOT EXISTS` so the first run succeeds on a fresh account.
-- Validate any config-supplied identifier (database, schema, table names) against `[A-Za-z_][A-Za-z0-9_]*` before interpolating it into DDL; bind all data values as `?` parameters.
-- Create the flight **without** a schedule first, trigger one on-demand run, read the logs, and only then attach `schedule_cron` (5-field cron, UTC).
+- Make each run replayable. Use a keyed merge, complete rebuild or transactional partition replacement. Serialize overlapping runs on the target, including backfills. A larger Flight runner cannot add a second writer Duckling. Only bootstrap a new database when intended.
+- Validate any config-supplied identifier against an owner-defined allowlist before use. A syntactically valid target may still be unauthorized. Check the shape of allowed names (database, schema, table names) against `[A-Za-z_][A-Za-z0-9_]*` before interpolating them into DDL. Bind all data values as `?` parameters.
+- Deploy a new Flight **without** a schedule. Validate an authorized on-demand run, logs and outputs before enabling a requested `schedule_cron` (5-field cron, UTC).
 - Set and validate `max_runtime_sec` when the workload needs an explicit cap; read the current plan limit from `get_flight_guide` instead of hardcoding it.
 - For production, use a service-account token via `access_token_name` and keep its database permissions as narrow as the workload allows.
 - Treat a Flight as orchestration and light processing, not a place to crunch large tables in Python memory. Push heavy compute into SQL and verify runtime capacity with `get_flight_guide` before sizing disk- or memory-intensive work.
@@ -31,21 +31,23 @@ license: MIT
 - When a Flight touches only one or a few databases, connect with `duckdb.connect("md:<db>?attach_mode=single")` and attach the others explicitly; attaching the whole workspace slows every run's startup.
 - For classification, extraction, or embeddings inside a Flight, call `prompt_jev()`, `prompt()`, or `embedding()` in SQL over the existing connection instead of adding an LLM SDK.
 - To let teammates, a role, or a Dive's viewers start a Flight, the owner grants `run` (`grant_access` over MCP, or `GRANT RUN ON FLIGHT '<flight_id>' TO ROLE <role>`). Recommend the grantees and grant only after the user confirms; a request to share a Dive is not that confirmation. Prefer a role over `ORGANIZATION`, which includes service accounts. Every run uses the owner's token and secrets, so validate each config value a caller can pass as untrusted input.
-- Instrument every new Flight for the Flight Explainer by default: a Mermaid step chart in `metadata.chart` (never in the source) plus a `mark()` helper that prints `@flight-run <step> <status>` lines (see the templates). It costs a few lines and cannot be added to a run after it starts, so skip it only when the user asks. Call `get_flight_viz_guide` for fan-out, branches, or child Flights, and use `view_flight_run` to show a run as a step diagram instead of pasting raw logs.
+- Instrument every new Flight for the Flight Explainer by default: a separate Mermaid `chart.mmd` file for CLI projects or `metadata.chart` for MCP (never in Python source) plus a `mark()` helper that prints `@flight-run <step> <status>` lines (see the templates). It costs a few lines and cannot be added to a run after it starts, so skip it only when the user asks. Call `get_flight_viz_guide` for instrumentation or progress review, including fan-out, branches and child Flights, and use `view_flight_run` to show a run as a step diagram instead of pasting raw logs.
 - Ask the user to create Flight secrets in the MotherDuck UI (Settings, Secrets) so values never pass through chat; check existence with `SELECT name FROM duckdb_secrets() WHERE type = 'flights'`.
 
 ## Workflow
 
+For Blueprints or Terraform managed Flights, change the owning definition. Review the rendered target, identity, run effects, grants and schedule before deploying. A package preview can run real code with the deployment account's secrets.
+
 1. Classify the job: ingestion, transformation/refresh, export or alerting, or admin automation. If the job is interactive analysis or a one-off query, use `motherduck-query` instead — no Flight needed.
 2. Call `get_flight_guide` (MCP) and confirm which database the flight writes to with `motherduck-explore`.
 3. Reuse a matching template in `references/FLIGHT_EXAMPLES.md` when it fits; otherwise write a focused script that preserves the runtime, secrets, and idempotency contracts.
-4. Create any required `TYPE flights` secret first, then `create_flight` with `name`, `source_code`, pinned `requirements_txt`, `metadata.chart`, and only the `config` and secret names the Flight needs; no `schedule_cron` or `instance_type` yet.
-5. `run_flight`, poll `get_flight_run` when available (or `list_flight_runs` as a fallback) until terminal, and read `get_flight_logs`. Iterate with `edit_flight_source` (surgical) or `update_flight` (full field replacement); each content change creates a new version.
+4. For direct deployment, create any required `TYPE flights` secret first, then `create_flight` with `name`, `source_code`, pinned `requirements_txt`, `metadata.chart`, and only the `config` and secret names the Flight needs; no `schedule_cron` or `instance_type` yet.
+5. Record the `run_number` from `run_flight` and poll `get_flight_run` when available (or `list_flight_runs` as a fallback) until terminal, and read `get_flight_logs`. If submission times out, reconcile `list_flight_runs` and the target batch before retrying. Verify the output before scheduling. Iterate with `edit_flight_source` (surgical) or `update_flight` (full field replacement); each content change creates a new version.
 6. If scheduling was requested, set it only after a successful run with `update_flight(schedule_cron = ...)` and state that cron is UTC. Clear it with `schedule_cron = ""` only when requested; preserve an existing schedule during unrelated edits.
-7. After the first successful run that creates or refreshes a durable table, create or update a private (`user` access) Guide for it under the `data-sources` topic, as `get_flight_guide` directs, and tell the user which Guide changed (see `motherduck-manage-guides`).
+7. After the first successful durable table refresh, follow the live guide’s `data-sources` conventions. When Guide maintenance is in scope, preserve any existing Guide’s owner and grants, default new ones to private, and report the change. Otherwise provide the proposed metadata.
 8. If other users or a Dive must trigger the Flight, recommend `run` grants, apply them only after the user confirms, and verify with `SELECT * FROM md_list_flight_grantees('<flight_id>'::UUID)`.
 
-For answer, review, or planning requests, do not create or schedule a Flight. For create or update requests, complete the requested in-scope deployment and on-demand validation; attaching a recurring schedule is authorized only when the request includes scheduling.
+For answer, review, or planning requests, do not create or schedule a Flight. Keep deployment, execution and scheduling within the requested scope. If a validation run would send messages, publish data or trigger other unapproved effects, use an isolated test or explain what remains unverified.
 
 ## References
 

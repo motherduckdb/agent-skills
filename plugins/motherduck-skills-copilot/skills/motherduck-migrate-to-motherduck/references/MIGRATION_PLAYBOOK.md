@@ -81,21 +81,22 @@ def compare_metrics(conn, source_table: str, target_table: str, column: str) -> 
     """Compare a numeric column between source and target with % variance."""
     results = {}
     for agg in ["count(*)", f"SUM({column})", f"AVG({column})", f"MIN({column})", f"MAX({column})"]:
-        src = conn.sql(f"SELECT {agg}::DOUBLE FROM {source_table}").fetchone()[0]
-        tgt = conn.sql(f"SELECT {agg}::DOUBLE FROM {target_table}").fetchone()[0]
-        pct = round(100.0 * (tgt - src) / src, 4) if src else None
+        src = conn.sql(f"SELECT {agg}::DOUBLE FROM {source_table}").fetchall()[0][0]
+        tgt = conn.sql(f"SELECT {agg}::DOUBLE FROM {target_table}").fetchall()[0][0]
+        pct = round(100.0 * (tgt - src) / src, 4) if src and tgt is not None else None
         results[agg] = {"source": src, "target": tgt, "pct_variance": pct}
     return results
 
 def find_missing_keys(conn, source_table: str, target_table: str, key_col: str) -> dict:
-    """Find new, deleted, and changed records between source and target."""
-    new = conn.sql(
-        f"SELECT {key_col} FROM {target_table} EXCEPT SELECT {key_col} FROM {source_table}"
-    ).fetchall()
-    deleted = conn.sql(
-        f"SELECT {key_col} FROM {source_table} EXCEPT SELECT {key_col} FROM {target_table}"
-    ).fetchall()
-    return {"new_records": len(new), "deleted_records": len(deleted)}
+    """Count new and deleted keys between source and target."""
+    def difference(left, right):
+        return conn.sql(
+            f"SELECT count(*) FROM (SELECT {key_col} FROM {left} "
+            f"EXCEPT SELECT {key_col} FROM {right})"
+        ).fetchall()[0][0]
+
+    return {"new_records": difference(target_table, source_table),
+            "deleted_records": difference(source_table, target_table)}
 ```
 
 See `references/MIGRATION_VALIDATION.md` for the full validation suite: row counts, metric comparisons with % variance, uniqueness checks, new/deleted/changed record tracking, and a Python orchestrator.

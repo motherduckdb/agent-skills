@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 COMMON_IGNORED_PARTS = {
     ".git",
+    ".dlt",
     ".mypy_cache",
     ".pytest_cache",
     ".ruff_cache",
@@ -35,6 +36,8 @@ def should_ignore(relative_path: Path) -> bool:
     if any(part in COMMON_IGNORED_PARTS for part in relative_path.parts):
         return True
     if relative_path.name in COMMON_IGNORED_NAMES:
+        return True
+    if relative_path.name.startswith(".env") and relative_path.name != ".env.example":
         return True
     if relative_path.suffix in COMMON_IGNORED_SUFFIXES:
         return True
