@@ -170,18 +170,36 @@ def run_codex(prompt: str, *, model: str | None, timeout: int, known: set[str],
         with CodexAppServer(env=env) as server:
             server.call("plugin/install", {"marketplacePath": str(MARKETPLACE), "pluginName": plugin_name()})
         with tempfile.TemporaryDirectory(prefix="md-skill-eval-") as cwd:
+            # Codex exec requires a Git workspace. Keep discovery isolated from the checkout.
+            subprocess.run(["git", "init", "--quiet", cwd], check=True, env=env)
             output = Path(cwd) / "answer.txt"
-            command = ["codex", "exec", "--json", "--ignore-user-config", "-C", cwd, "-o", str(output)]
+            command = ["codex", "exec", "--json", "--sandbox", "read-only", "-C", cwd, "-o", str(output)]
             if model:
                 command += ["--model", model]
-            command.append(prompt)
+            # Codex reads skill files via shell commands. Allow those reads even for
+            # the answer-only tasks that prohibit running the suggested commands.
+            command.append(
+                "You may read installed skill instructions and their references with file-reading commands. "
+                "Do not execute any commands for the task itself.\n\n" + prompt
+            )
             try:
                 result = subprocess.run(command, text=True, capture_output=True, env=env,
                                         timeout=timeout, stdin=subprocess.DEVNULL)
             except subprocess.TimeoutExpired:
                 return RunOutput("", [], time.perf_counter() - start, None, error="timeout")
             answer = output.read_text() if output.exists() else ""
-    loaded = _skills_in_text(result.stdout, known)
+    # A directory listing or the final answer can mention skills that were never opened.
+    # Inspect the command itself, not the contents of every file it printed.
+    commands = []
+    for line in result.stdout.splitlines():
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        item = event.get("item") or {}
+        if item.get("type") == "command_execution" and item.get("exit_code") == 0:
+            commands.append(str(item.get("command", "")))
+    loaded = _skills_in_text("\n".join(commands), known)
     error = None if result.returncode == 0 else result.stderr[-500:]
     return RunOutput(answer, loaded, time.perf_counter() - start, result.returncode, None, error)
 

@@ -18,7 +18,7 @@ def example_user_agent() -> str:
         return re.sub(r"[^A-Za-z0-9._-]+", "-", value).strip("-._") or "unknown"
 
     harness, llm = label("HARNESS"), label("LLM")
-    return f"agent-skills/3.5.0(harness-{harness};llm-{llm})"
+    return f"agent-skills/3.6.0(harness-{harness};llm-{llm})"
 
 
 def quote_ident(value: str) -> str:

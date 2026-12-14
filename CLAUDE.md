@@ -84,6 +84,7 @@ This repo is optimized for AI builders using MotherDuck to ship apps, pipelines,
 | motherduck-create-dive | `/motherduck-create-dive` | Build, design, theme, preview, save, and update Dives. |
 | motherduck-dive-components | `/motherduck-dive-components` | Build Dive UIs from the component kit, brand themes, and custom components. |
 | motherduck-create-flight | `/motherduck-create-flight` | Create, schedule, run, and debug Flights — Python jobs on MotherDuck compute. |
+| motherduck-deploy-blueprints | `/motherduck-deploy-blueprints` | Preview and promote Blueprints packages, adopt resources and recover deployments. |
 | motherduck-ducklake | `/motherduck-ducklake` | Decide when DuckLake is appropriate and how to use it safely. |
 | motherduck-security-governance | `/motherduck-security-governance` | Answer security, governance, access, and residency questions. |
 | motherduck-pricing-roi | `/motherduck-pricing-roi` | Frame workload cost, pricing posture, and ROI tradeoffs. |

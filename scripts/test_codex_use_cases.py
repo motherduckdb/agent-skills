@@ -22,7 +22,6 @@ from _lib.codex import (
     require_codex_cli,
     use_case_skill_names,
 )
-from _lib.repo import ROOT
 
 
 REQUIRED_KEYS = [
@@ -60,6 +59,7 @@ def _tail(value: str | bytes | None, length: int = 1000) -> str:
 
 def run_use_case(
     env: dict[str, str],
+    cwd: Path,
     plugin_name: str,
     skill_name: str,
     *,
@@ -78,10 +78,10 @@ def run_use_case(
     start = time.perf_counter()
     try:
         try:
-            command = ["codex", "exec", "--ignore-user-config"]
+            command = ["codex", "exec", "--sandbox", "read-only"]
             if model is not None:
                 command.extend(["--model", model])
-            command.extend(["-C", str(ROOT), "-o", str(output_path), prompt])
+            command.extend(["-C", str(cwd), "-o", str(output_path), prompt])
             result = subprocess.run(
                 command,
                 text=True,
@@ -152,12 +152,15 @@ def main() -> int:
     default_skills = use_case_skill_names()
     selected_skills = args.skills or default_skills
 
-    with IsolatedCodexHome(prefix="codex-usecase-home-") as (_, env):
+    with IsolatedCodexHome(prefix="codex-usecase-home-") as (tmp_home, env):
+        project = tmp_home / "project"
+        subprocess.run(["git", "init", "--quiet", str(project)], check=True, env=env)
         with CodexAppServer(env=env) as server:
             server.call("plugin/install", {"marketplacePath": str(MARKETPLACE), "pluginName": current_plugin_name})
             results = [
                 run_use_case(
                     env,
+                    project,
                     current_plugin_name,
                     skill_name,
                     model=args.model,

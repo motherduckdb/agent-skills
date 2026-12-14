@@ -3,13 +3,13 @@
 [![Latest release](https://img.shields.io/github/v/release/motherduckdb/agent-skills)](https://github.com/motherduckdb/agent-skills/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-23 skills for coding agents working with [MotherDuck](https://motherduck.com). Explore a warehouse, write DuckDB SQL, ship a pipeline or build a dashboard. Start with a task in your own words.
+24 skills for coding agents working with [MotherDuck](https://motherduck.com). Explore a warehouse, write DuckDB SQL, ship a pipeline or build a dashboard. Start with a task in your own words.
 
 > Five loaders and a backfill update the same orders table. Review the write path and show me how to retry a batch safely.
 
 > Our finance team can open a Dive but sees no data. Check the dependencies and explain the missing permissions. Keep this read-only.
 
-> Check our Terraform and Blueprints changes for unexpected grants, production writes and extra reader costs before we deploy.
+> Use motherduck-deploy-blueprints to check which Flights will run if I change just this Dive. Flag any preview that could write to production.
 
 Skills load instructions, references and examples as needed. A connected [MotherDuck MCP server](https://motherduck.com/docs/key-tasks/ai-and-motherduck/mcp-workflows/mcp-setup/) supplies live tools under your account's permissions. The GitHub Copilot CLI and Google Antigravity plugins bundle the hosted server configuration. Other installs can use a connection you already have.
 
@@ -58,6 +58,8 @@ For a concrete task, name a skill directly or let the agent select it. For examp
 | Who reads? | Grant a restricted share to a reader account and attach it there. [Bound read scaling](skills/motherduck-connect/references/CONNECTION_GUIDE.md#bound-read-concurrency-and-cost) by measured concurrency, latency, freshness and spend. Replicas may lag a committed batch. |
 | Who deploys? | In projects using both tools, [Terraform](https://github.com/motherduckdb/terraform-provider-motherduck) usually owns the platform and [Blueprints](https://github.com/motherduckdb/motherduck-blueprints) the application packages. Give each resource and grant set [one manager](skills/motherduck-security-governance/references/DEPLOYMENT_OWNERSHIP.md). |
 
+Try the [daily revenue project](skills/motherduck-deploy-blueprints/artifacts/daily-aggregate-blueprint/) to see how a Flight publishes a restricted share for a Dive. Follow the [offline walkthrough](skills/motherduck-deploy-blueprints/references/OPERATIONS.md) to check preview names, schedule and data access without using a MotherDuck token.
+
 ## Skills Overview
 
 **Utility** skills handle individual operations. **Workflow** skills cover a MotherDuck capability. **Use-case** skills combine them for end-to-end work.
@@ -77,6 +79,7 @@ For a concrete task, name a skill directly or let the agent select it. For examp
 | `motherduck-create-dive` | Workflow | Creating, editing, designing, publishing, sharing, or embedding Dives |
 | `motherduck-dive-components` | Workflow | Building Dive UIs from a component kit: stat cards, gauges, heatmaps, Sankey, treemaps, timelines, date pickers, brand themes, and custom components |
 | `motherduck-create-flight` | Workflow | Running and scheduling Python jobs on MotherDuck |
+| `motherduck-deploy-blueprints` | Workflow | [Previewing and promoting packages](skills/motherduck-deploy-blueprints/SKILL.md), importing existing resources and recovering deployments |
 | `motherduck-ducklake` | Workflow | DuckLake storage choices and operations |
 | `motherduck-security-governance` | Workflow | Permissions, isolation, residency, Terraform and Blueprints |
 | `motherduck-pricing-roi` | Workflow | Costs, plan fit, and ROI |

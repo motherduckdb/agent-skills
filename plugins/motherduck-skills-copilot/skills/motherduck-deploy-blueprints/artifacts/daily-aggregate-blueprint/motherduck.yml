@@ -1,0 +1,25 @@
+schemaVersion: 1
+requiredCliVersion: ">=0.12.0"
+repository:
+  name: daily-aggregate-blueprint
+
+include:
+  - projects/**/blueprint.yml
+
+variables:
+  preview_suffix:
+    description: Branch-scoped suffix for preview data resources.
+    default: _preview_${target.branch_slug}
+
+targets:
+  preview:
+    mode: preview
+    default: true
+    policies:
+      disableSchedules: true
+      cleanup: true
+      requireBranchSlugInDataResources: true
+  prod:
+    mode: production
+    variables:
+      preview_suffix: ""

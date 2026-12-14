@@ -44,7 +44,8 @@
       "motherduck-explore",
       "motherduck-query",
       "motherduck-create-dive",
-      "motherduck-manage-guides"
+      "motherduck-manage-guides",
+      "motherduck-deploy-blueprints"
     ],
     "references": [
       "references/DASHBOARD_IMPLEMENTATION_GUIDE.md",
@@ -79,7 +80,8 @@
       "motherduck-ducklake",
       "motherduck-manage-guides",
       "motherduck-create-flight",
-      "motherduck-security-governance"
+      "motherduck-security-governance",
+      "motherduck-deploy-blueprints"
     ],
     "references": [
       "references/PIPELINE_IMPLEMENTATION_GUIDE.md",
@@ -254,6 +256,30 @@
       "https://motherduck.com/docs/about-motherduck/billing/flight-sizes/",
       "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/flights/grant-run-on-flight/",
       "https://motherduck.com/docs/key-tasks/flights/observability/explain-flight-runs/"
+    ],
+    "needs_live_discovery": false
+  },
+  "motherduck-deploy-blueprints": {
+    "name": "motherduck-deploy-blueprints",
+    "description": "Set up or troubleshoot MotherDuck Blueprints projects, GitHub Actions previews, resource imports and promotion of Flights, Dives and Guides from Git.",
+    "layer": "workflow",
+    "depends_on": [
+      "motherduck-cli",
+      "motherduck-connect"
+    ],
+    "references": [
+      "references/OPERATIONS.md"
+    ],
+    "artifacts": [
+      "artifacts/daily-aggregate-blueprint/"
+    ],
+    "source_docs": [
+      "https://github.com/motherduckdb/motherduck-blueprints/blob/main/docs/repository-reference.md",
+      "https://github.com/motherduckdb/motherduck-blueprints/blob/main/docs/blueprint-yml-reference.md",
+      "https://github.com/motherduckdb/motherduck-blueprints/blob/main/docs/adopt-existing-resources.md",
+      "https://github.com/motherduckdb/motherduck-blueprints/blob/main/docs/github-action.md",
+      "https://github.com/motherduckdb/motherduck-blueprints/blob/main/docs/use-with-terraform.md",
+      "https://github.com/motherduckdb/terraform-provider-motherduck/blob/main/docs/guides/blueprints-deployment.md"
     ],
     "needs_live_discovery": false
   },
@@ -503,7 +529,8 @@
       "motherduck-create-dive",
       "motherduck-manage-guides",
       "motherduck-rest-api",
-      "motherduck-security-governance"
+      "motherduck-security-governance",
+      "motherduck-deploy-blueprints"
     ],
     "references": [
       "references/PARTNER_DELIVERY_GUIDE.md",

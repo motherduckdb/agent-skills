@@ -52,10 +52,10 @@ class IsolatedCodexHome:
         target_codex_home = self.home / ".codex"
         target_codex_home.mkdir(parents=True, exist_ok=True)
         env["CODEX_HOME"] = str(target_codex_home)
-        for filename in ("auth.json", "config.toml"):
-            source_path = source_codex_home / filename
-            if source_path.exists():
-                shutil.copy2(source_path, target_codex_home / filename)
+        # Let plugin/install create a clean config with only the package under test.
+        auth = source_codex_home / "auth.json"
+        if auth.exists():
+            shutil.copy2(auth, target_codex_home / "auth.json")
 
         return self.home, env
 
