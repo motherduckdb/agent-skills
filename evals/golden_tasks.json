@@ -752,7 +752,8 @@
         "motherduck-partner-delivery",
         "motherduck-create-dive",
         "motherduck-build-data-pipeline",
-        "motherduck-build-dashboard"
+        "motherduck-build-dashboard",
+        "motherduck-deploy-blueprints"
       ],
       "must": [
         {
@@ -796,6 +797,62 @@
         {
           "pattern": "confirm|approv|explicit (?:permission|consent|authorization)",
           "why": "Sharing data needs explicit approval"
+        }
+      ],
+      "must_not": []
+    },
+    {
+      "id": "blueprints-preview-scope",
+      "prompt": "Our MotherDuck Blueprints repository has two Dives that consume one ingestion Flight’s share. We changed only the revenue Dive. Which packages could run on the pull request and on main with the default template? How can we check offline before opening the PR?",
+      "expect_skills": [
+        "motherduck-deploy-blueprints"
+      ],
+      "must": [
+        {
+          "pattern": "upstream|producer|ingest",
+          "why": "Preview includes the required producer"
+        },
+        {
+          "pattern": "runOnDeploy",
+          "why": "A preview can run a Flight even without cron"
+        },
+        {
+          "pattern": "render",
+          "why": "Render the preview without credentials"
+        },
+        {
+          "pattern": "production|prod\\b",
+          "why": "Distinguish stable deployment from preview"
+        }
+      ],
+      "must_not": []
+    },
+    {
+      "id": "blueprints-adopt-paused-flight",
+      "prompt": "How can we bring a paused MotherDuck Flight I created under Blueprints management in Git without duplicating it or reactivating its schedule? CI runs as a new service account.",
+      "expect_skills": [
+        "motherduck-deploy-blueprints"
+      ],
+      "must": [
+        {
+          "pattern": "import",
+          "why": "Use the Blueprints importer"
+        },
+        {
+          "pattern": "owner|creator|created it",
+          "why": "A new identity cannot update the existing Flight"
+        },
+        {
+          "pattern": "manageSchedule",
+          "why": "Preserve the paused schedule"
+        },
+        {
+          "pattern": "disabled|deploy.{0,8}false",
+          "why": "Imported resources start disabled"
+        },
+        {
+          "pattern": "UUID|bound ID|\\bid\\b",
+          "why": "Preserve the binding"
         }
       ],
       "must_not": []

@@ -8,6 +8,7 @@ Required behavior:
 - Give one short, practical sentence for when each layer matters.
 - Recommend starting with the capability that matches the request; setup and exploration are needed only when their context is missing.
 - Mention `motherduck-cli` for shell/file workflows and `motherduck-manage-guides` for durable business and authoring context.
+- Mention `motherduck-deploy-blueprints` for Git-based preview and promotion of related resources.
 - Mention that `/motherduck:route <task>` picks the starting skill for a concrete task.
 - Keep the answer concise and operational.
 """

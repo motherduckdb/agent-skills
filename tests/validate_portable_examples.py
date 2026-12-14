@@ -19,16 +19,18 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from _lib.motherduck_artifacts import ARTIFACT_TARGETS, expected_user_agent, verify_artifact_output
-from _lib.repo import read_json_file
+from _lib.repo import iter_files, read_json_file
 
 
 def install_artifacts(root: Path, slug: str) -> Path:
     install = root / slug
     entry = read_json_file(ROOT / "skills/catalog.json")[slug]
     for relative in entry["artifacts"]:
-        destination = install / relative
-        destination.parent.mkdir(exist_ok=True, parents=True)
-        shutil.copyfile(ROOT / "skills" / slug / relative, destination)
+        source = ROOT / "skills" / slug
+        for file in iter_files(source / relative):
+            destination = install / file.relative_to(source)
+            destination.parent.mkdir(exist_ok=True, parents=True)
+            shutil.copyfile(file, destination)
     return install / "artifacts"
 
 
@@ -82,6 +84,34 @@ def check_generated_dive(root: Path, env: dict[str, str]) -> None:
     print("Passed generated Dive build, feedback and publication rollback")
 
 
+def check_blueprint(root: Path) -> None:
+    """Replay the packaged Flight's aggregate without a live connection or grants."""
+    directory = install_artifacts(root, "motherduck-deploy-blueprints")
+    project = directory / "daily-aggregate-blueprint/projects/daily-revenue"
+    spec = importlib.util.spec_from_file_location("flight", project / "src/flight.py")
+    flight = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(flight)
+    name = "skills_daily_revenue_preview_feature_revenue"
+    with patch.dict(os.environ, {"database": name, "share": name}, clear=True):
+        with duckdb.connect() as conn:
+            conn.execute(f"""ATTACH ':memory:' AS "{name}" """)
+            for _ in range(2):
+                flight.refresh(conn, flight.destination())
+                rows = conn.sql(
+                    f'SELECT order_count, total_revenue FROM "{name}".main.daily_revenue ORDER BY ordered_on'
+                ).fetchall()
+                if rows != [(2, 195), (1, 210)]:
+                    raise RuntimeError("Unexpected daily revenue after refresh")
+        os.environ["share"] = "skills_daily_revenue"
+        try:
+            flight.destination()
+        except ValueError:
+            pass
+        else:
+            raise RuntimeError("Accepted a production share for a preview database")
+    print("Passed Blueprints aggregate replay and mismatched target rejection")
+
+
 def main() -> None:
     with tempfile.TemporaryDirectory(prefix="skill-files-") as directory:
         root = Path(directory)
@@ -112,6 +142,7 @@ def main() -> None:
                     raise RuntimeError("Tenant fixture routed to the wrong database")
             print(f"Passed standalone example: {target.slug}")
         check_generated_dive(root, env)
+        check_blueprint(root)
 
 
 if __name__ == "__main__":

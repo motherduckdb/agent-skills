@@ -1,0 +1,70 @@
+schemaVersion: 1
+name: daily-revenue
+title: Daily Revenue
+description: A scheduled Flight publishes a daily revenue aggregate through a restricted share for a Dive.
+
+variables:
+  database:
+    description: Database owned by the Flight that stores the aggregate.
+    default: skills_daily_revenue
+  share:
+    description: Restricted share consumed by the Dive.
+    default: skills_daily_revenue
+
+outputs:
+  daily:
+    share: daily
+
+resources:
+  shares:
+    daily:
+      name: ${var.share}
+      database: ${var.database}
+      access: RESTRICTED
+      visibility: HIDDEN
+      cleanup: true
+      dropDatabase: false
+      targets:
+        preview:
+          name: ${var.share}${var.preview_suffix}
+          database: ${var.database}${var.preview_suffix}
+          access: RESTRICTED
+          visibility: HIDDEN
+          dropDatabase: true
+
+  flights:
+    daily_aggregate:
+      name: daily-revenue
+      source: src/flight.py
+      requirements: src/requirements.txt
+      chart: src/chart.mmd
+      scheduleCron: "15 6 * * *"
+      maxRuntimeSec: 300
+      runOnDeploy: true
+      waitForRun: success
+      secrets: []
+      config:
+        database: ${resources.shares.daily.database}
+        share: ${resources.shares.daily.name}
+      targets:
+        preview:
+          name: daily-revenue:${target.branch} (Preview)
+          scheduleCron: ""
+          runOnDeploy: true
+
+  dives:
+    daily_revenue:
+      title: Daily Revenue
+      source: src/dive.tsx
+      status: ready
+      requiredResources:
+        - share: daily
+          alias: daily_revenue
+      grants:
+        organization: false
+      targets:
+        preview:
+          title: Daily Revenue:${target.branch} (Preview)
+          status: draft
+          grants:
+            organization: false

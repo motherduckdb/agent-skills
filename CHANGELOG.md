@@ -2,6 +2,35 @@
 
 Customer-facing release notes for MotherDuck Skills. Each section becomes the GitHub release notes for its tag, and editing a published section updates that release when the change merges to `main`.
 
+## 3.6.0
+
+### Highlights
+
+- **Deploy a Flight and Dive together.** The new `motherduck-deploy-blueprints` skill shows what a pull request can run, which service account owns the results and how to verify the deployment. The catalog now includes 24 skills. All previous skill names still work.
+- **Plan for concurrent use.** The refreshed skills explain how several connections share the owner's single writer Duckling, when to queue overlapping loads and how to weigh reader latency against replica cost and freshness.
+
+### Added
+
+- Try the [daily revenue example](https://github.com/motherduckdb/agent-skills/tree/v3.6.0/skills/motherduck-deploy-blueprints/artifacts/daily-aggregate-blueprint). Render preview and production settings without a token. The sample Flight computes daily totals from synthetic orders and publishes a restricted share for a Dive.
+- Follow the [deployment guide](https://github.com/motherduckdb/agent-skills/blob/v3.6.0/skills/motherduck-deploy-blueprints/references/OPERATIONS.md) to adopt a paused Flight without rescheduling it, resolve conflicting Terraform and Blueprints ownership, or recover after a partial deployment.
+
+### Changed
+
+- Agents check the connected MCP server's capabilities and reuse relevant Guide and schema context. Dive read access, data sharing and permission to run a Flight are checked separately.
+- Customer-facing examples route authenticated tenants to a reader identity and use parameterized queries defined by the backend.
+- Generated briefing Dives batch feedback writes and save each page with its run history in one transaction. Viewer requests reuse the prepared tables.
+
+### Fixed
+
+- The six standalone Python examples now run from an installed skill without the repository checkout. The pipeline example checks replay locally. The dlt and dbt reference project verifies the final totals with DuckDB 2.0.1.
+- Migration checks now catch changes outside the first compared column and differences when the source metric is zero or missing.
+
+### Upgrade notes
+
+- **Generated Dives** need one owner-run briefing or refresh after updating the Flight, before viewers ask questions or submit feedback.
+- **Blueprints** users can validate and render the example offline. A real deploy runs the Flight even in preview. Only production enables its daily schedule. Choose unused names and an isolated test identity before deployment.
+- **Codex** users can update MotherDuck Skills in `/plugins`. In Claude Code run `/plugin update motherduck-skills@motherduck-skills`. In Gemini CLI run `gemini extensions update motherduck-skills` and restart the session. See the [install matrix](https://github.com/motherduckdb/agent-skills/blob/v3.6.0/docs/install-matrix.md#updates) for Copilot, Antigravity and Skills CLI updates.
+
 ## 3.5.0
 
 ### Highlights

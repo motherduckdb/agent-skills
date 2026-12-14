@@ -38,7 +38,7 @@ Use the active remote MotherDuck MCP server or local MotherDuck server to verify
 
 Match execution to the request: answer, review, or planning work returns the requested pipeline artifacts; build or change work creates the requested in-scope files and warehouse objects and validates them. Ask before destructive actions, unrelated external writes, or a material expansion of scope.
 
-When this skill produces a native DuckDB (`md:`) connection, watermark it with `custom_user_agent=agent-skills/3.5.0(harness-<harness>;llm-<llm>)`. If metadata is missing, fall back to `harness-unknown` and `llm-unknown`.
+When this skill produces a native DuckDB (`md:`) connection, watermark it with `custom_user_agent=agent-skills/3.6.0(harness-<harness>;llm-<llm>)`. If metadata is missing, fall back to `harness-unknown` and `llm-unknown`.
 
 ## Output
 
@@ -78,3 +78,4 @@ Load related skills only for missing capabilities; reuse established context.
 - `motherduck-ducklake` -- only when open-table-format storage is a real requirement
 - `motherduck-create-flight` -- schedule and run the pipeline on MotherDuck compute
 - `motherduck-security-governance` -- review Terraform and Blueprints ownership, permissions and preview isolation
+- `motherduck-deploy-blueprints` for preview and promote a producer and its downstream consumers from Git
