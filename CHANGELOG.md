@@ -21,6 +21,7 @@ Customer-facing release notes for MotherDuck Skills. Each section becomes the Gi
 
 ### Fixed
 
+- The dlt/dbt example now locks Python `semver` to 3.1.3 for [GHSA-3qgw-g8j9-rcg4](https://github.com/advisories/GHSA-3qgw-g8j9-rcg4). Run `uv sync --locked` in the updated example to pick up the fix.
 - Recover a hosted MCP connection when the last owned database was detached or dropped. A share alone cannot supply its default database.
 - Check every writer before adding native table triggers. Older clients can fail on writes and on reads of newer types, even with a cast. The SQL reference also covers stored definition errors when an ad hoc nearest join works but a view or macro fails.
 
