@@ -17,11 +17,12 @@ license: MIT
 
 - One Flight = one single-file Python script with `def main(): ...` and `if __name__ == "__main__": main()`. No CLI args — every knob comes from env vars via `config` (non-secret) or `TYPE flights` secrets (sensitive).
 - Connect with `duckdb.connect("md:")`; the runtime injects `MOTHERDUCK_TOKEN` automatically. Never hardcode a token in source, config, or requirements.
-- Always pin dependencies in `requirements_txt`. Pin `duckdb` to the version `get_flight_guide` names (`2.0.1` as of December 2026), or read it from `https://api.motherduck.com/latest_supported_duckdb_version.txt` when the guide isn't available. An unpinned or unsupported `duckdb` can fail at connect.
+- Always pin dependencies in `requirements_txt`, including in code-only examples. Pin `duckdb` to the version `get_flight_guide` names (`duckdb==2.0.1` as of December 2026), or read it from `https://api.motherduck.com/latest_supported_duckdb_version.txt` when the guide isn't available. An unpinned or unsupported `duckdb` can fail at connect.
 - Each secret param is injected under a stable namespaced `<secret_name>_<PARAM>` key and, when safe, a bare `<PARAM>` convenience alias. Prefer namespaced keys in deployed Flight code; bare aliases can collide, be overridden by config, and are withheld for reserved runtime keys.
 - Bulk-load, never row-by-row: stage to `/tmp/` and `read_csv_auto`/`read_json_auto`/`read_parquet`, or one CTAS / `INSERT ... SELECT`. No `executemany()` against MotherDuck.
 - Make each run replayable. Use a keyed merge, complete rebuild or transactional partition replacement. Serialize overlapping runs on the target, including backfills. A larger Flight runner cannot add a second writer Duckling. Only bootstrap a new database when intended.
 - Validate any config-supplied identifier against an owner-defined allowlist before use. A syntactically valid target may still be unauthorized. Check the shape of allowed names (database, schema, table names) against `[A-Za-z_][A-Za-z0-9_]*` before interpolating them into DDL. Bind all data values as `?` parameters.
+- For change-driven jobs, prefer a same-database queue written by a native statement trigger and drained by a scheduled Flight. Check all writers use supported DuckDB 2.0.1+ clients. Direct `MD_RUN_FLIGHT` can start before commit and survives rollback. See `references/FLIGHTS_GUIDE.md` for retries and permissions.
 - Deploy a new Flight **without** a schedule. Validate an authorized on-demand run, logs and outputs before enabling a requested `schedule_cron` (5-field cron, UTC).
 - Set and validate `max_runtime_sec` when the workload needs an explicit cap; read the current plan limit from `get_flight_guide` instead of hardcoding it.
 - For production, use a service-account token via `access_token_name` and keep its database permissions as narrow as the workload allows.
@@ -30,7 +31,7 @@ license: MIT
 - When a Flight touches only one or a few databases, connect with `duckdb.connect("md:<db>?attach_mode=single")` and attach the others explicitly; attaching the whole workspace slows every run's startup.
 - For classification, extraction, or embeddings inside a Flight, call `prompt_jev()`, `prompt()`, or `embedding()` in SQL over the existing connection instead of adding an LLM SDK.
 - To let teammates, a role, or a Dive's viewers start a Flight, the owner grants `run` (`grant_access` over MCP, or `GRANT RUN ON FLIGHT '<flight_id>' TO ROLE <role>`). Recommend the grantees and grant only after the user confirms; a request to share a Dive is not that confirmation. Prefer a role over `ORGANIZATION`, which includes service accounts. Every run uses the owner's token and secrets, so validate each config value a caller can pass as untrusted input.
-- Instrument every new Flight for the Flight Explainer by default: a separate Mermaid `chart.mmd` file for CLI projects or `metadata.chart` for MCP (never in Python source) plus a `mark()` helper that prints `@flight-run <step> <status>` lines (see the templates). It costs a few lines and cannot be added to a run after it starts, so skip it only when the user asks. Call `get_flight_viz_guide` for instrumentation or progress review, including fan-out, branches and child Flights, and use `view_flight_run` to show a run as a step diagram instead of pasting raw logs.
+- Include both parts of the Flight Explainer in new Flight examples and deployments by default: a separate Mermaid `chart.mmd` file for CLI projects or `metadata.chart` for MCP (never in Python source) plus a `mark()` helper that prints `@flight-run <step> <status>` lines (see the templates). It costs a few lines and cannot be added to a run after it starts, so skip it only when the user asks. Call `get_flight_viz_guide` for instrumentation or progress review, including fan-out, branches and child Flights, and use `view_flight_run` to show a run as a step diagram instead of pasting raw logs.
 - Ask the user to create Flight secrets in the MotherDuck UI (Settings, Secrets) so values never pass through chat; check existence with `SELECT name FROM duckdb_secrets() WHERE type = 'flights'`.
 
 ## Workflow
@@ -59,6 +60,7 @@ Read only the reference sections needed for the current task.
 
 Load related skills only for missing capabilities; reuse established context.
 
+- `motherduck-duckdb-sql` for a tested trigger queue example and writer compatibility
 - `motherduck-load-data` for choosing the ingestion SQL the flight will run (CTAS, `INSERT ... SELECT`, cloud-storage secrets)
 - `motherduck-query` for validating the DuckDB SQL inside the flight before deploying it
 - `motherduck-explore` for confirming target databases, schemas, and tables exist

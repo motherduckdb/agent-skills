@@ -1,6 +1,6 @@
 ---
 name: motherduck-duckdb-sql
-description: Look up or repair DuckDB SQL syntax and verify MotherDuck-specific command and feature support.
+description: Check MotherDuck support and fix DuckDB SQL syntax, including triggers, VARIANT, stored views and client version errors.
 license: MIT
 ---
 
@@ -19,8 +19,9 @@ license: MIT
 - Prefer fully qualified `"database"."schema"."table"` names; they are required once more than one database or share is attached.
 - Prefer DuckDB-native constructs when they simplify the query: `GROUP BY ALL`, `QUALIFY`, `UNION BY NAME`, `arg_max`, `EXCLUDE`, and `REPLACE`.
 - When porting SQL from another engine, translate functions, date arithmetic, identifier quoting, and type casts explicitly instead of assuming compatibility.
-- Verify current MotherDuck support before relying on recently released upstream DuckDB features such as `VARIANT`, native `GEOMETRY`, `MERGE INTO`, or `date_trunc` return-type changes.
-- MotherDuck runs DuckDB 2.0.1 and accepts 1.4.1 through 2.0.1 clients (1.4.0 only in us-east-1; never 2.0.0). Triggers, nested schemas, DuckLake 1.1, and `NEAREST BY` joins in stored views or macros are not available on MotherDuck yet; see the reference's version-sensitive section.
+- Native MotherDuck supports `CREATE TRIGGER` and shredded `VARIANT`. Check every writer for a supported DuckDB 2.0.1+ client before adding triggers. Parse JSON text as `::JSON::VARIANT` and use `EXPLAIN` to verify field projections. DuckLake reads the full column. Nested schemas and Quack remain unsupported.
+- A 2.0 database can still reject `NEAREST BY` in views or macros during catalog serialization. Run it inline or materialize the result. Keep data-modifying CTEs at the top level. See the version-sensitive section in `references/SYNTAX_REFERENCE.md`.
+- For trigger side effects, queue work in the same database for a scheduled Flight. A direct `MD_RUN_FLIGHT` call can start before commit and survives rollback. DuckLake 1.1 catalogs migrate automatically and do not support triggers.
 - Check whether the statement depends on local files, extension install/load, temporary-table behavior, or other client-only features before claiming it will work in MotherDuck.
 - Treat snapshot, restore, and `UNDROP DATABASE` statements as operational SQL with plan-specific retention behavior, not ordinary analytical syntax.
 - One transaction can read across attached databases but write only one database. Keep dependent writes on one connection. Use a checked handoff between databases instead of promising atomic cross-database publication.
@@ -41,7 +42,8 @@ license: MIT
 
 Read only the reference sections needed for the current task.
 
-- Read `references/SYNTAX_REFERENCE.md` for DuckDB data types, friendly SQL features, functions, complex types, and common MotherDuck-specific gotchas.
+- Read `references/SYNTAX_REFERENCE.md` for version limits, trigger and copy semantics, `VARIANT` field projections, data types, functions and SQL patterns.
+- Run `uv run --with duckdb==2.0.1 python artifacts/trigger_queue_example.py` from this skill to test a batch insert and rollback. It runs locally by default. With `MOTHERDUCK_ARTIFACT_USE_MOTHERDUCK=1` and a managed `MOTHERDUCK_TOKEN` it creates and drops a temporary native database. It never launches a Flight.
 
 ## Related Skills
 

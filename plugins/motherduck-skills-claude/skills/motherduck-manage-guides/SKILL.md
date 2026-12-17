@@ -1,6 +1,6 @@
 ---
 name: motherduck-manage-guides
-description: Read or maintain MotherDuck Guides for business definitions, join rules, and reusable warehouse conventions.
+description: Read, write, version and share MotherDuck Guides for business definitions, join rules and reusable warehouse conventions.
 argument-hint: [context-or-guide-task]
 license: MIT
 ---
@@ -16,7 +16,7 @@ license: MIT
 ## Default Posture
 
 - Keep one short root orientation Guide only when its guidance applies broadly. Put domain-specific knowledge under shallow, descriptive topics.
-- Default new Guides to `access = 'user'`. This excludes an organization grant but can still include named users and roles. Use `grant_access` / `revoke_access` for specific readers and `set_guide_access` for organization scope. Verify with `SHOW GRANTS ON GUIDE`. Owners with Builder permission can share. Admins can manage others' access. Only the owner edits content.
+- Default new Guides to `access = 'user'`. This excludes an organization grant but can still include named users and roles. Use `grant_access` / `revoke_access` for specific readers and `set_guide_access` for organization scope. For SQL use `GRANT READ ON GUIDE '<uuid>' TO ROLE finance` and verify with `SHOW GRANTS ON GUIDE '<uuid>'`. Grants take effect immediately. Undo with the matching `REVOKE`, even inside a transaction. Owners with Builder permission can share. Admins can manage others' access. Only the owner edits content.
 - Document tables that Flights create under the `data-sources` topic (not `flights`, which holds authoring conventions): source, purpose, grain, key columns, transformations, refresh behavior, and caveats, with references to the table, its producing Flight, and any consuming Dive. Create these with `user` access; when the table's database has an owned share, propose `organization` access and apply it only on request.
 - Write one coherent subject per Guide, with a discriminating title and description. Lead with rules, tested SQL, and named pitfalls.
 - Attach references to the databases, shares, schemas, tables, columns, Dives, Flights, or Guides the content governs so agents discover it at the right time.

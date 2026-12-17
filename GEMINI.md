@@ -19,22 +19,22 @@ Use it when the task involves connecting to MotherDuck, exploring a live workspa
 - `motherduck-cli`: operate MotherDuck from shell, files, and structured output.
 - `motherduck-explore`: inspect databases, schemas, tables, columns, views, and shares.
 - `motherduck-query`: write, validate, and optimize DuckDB SQL for MotherDuck.
-- `motherduck-duckdb-sql`: look up DuckDB SQL syntax and MotherDuck-specific constraints.
+- `motherduck-duckdb-sql`: check DuckDB SQL, triggers, VARIANT and MotherDuck version limits.
 - `motherduck-rest-api`: use the REST API for service accounts, tokens, Duckling config, active accounts, and Dive embed sessions.
 
 ### Workflow
 
 - `motherduck-load-data`: ingest files, cloud objects, or upstream systems into MotherDuck.
 - `motherduck-model-data`: design analytics-ready schemas, tables, and views.
-- `motherduck-manage-guides`: create, discover, version, and govern durable agent context.
+- `motherduck-manage-guides`: create, discover, version and share Guides.
 - `motherduck-share-data`: publish, consume, and govern MotherDuck shares safely.
 - `motherduck-create-dive`: build, design, theme, preview, save, and update Dives, including responsive layout and light/dark themes.
 - `motherduck-dive-components`: build Dive UIs from a reusable component kit (stat cards, gauges, heatmaps, Sankey, treemaps, timelines, date pickers), brand themes, and custom components.
 - `motherduck-create-flight`: create, schedule, run, and debug Flights (Python jobs on MotherDuck compute).
 - `motherduck-deploy-blueprints`: preview and promote packages, import existing assets and recover failed deployments.
 - `motherduck-ducklake`: decide whether DuckLake fits and how to apply it safely.
-- `motherduck-security-governance`: answer security, access, governance, and residency questions.
-- `motherduck-pricing-roi`: frame workload cost drivers, pricing posture, and ROI tradeoffs.
+- `motherduck-security-governance`: audit access, governance, Agent Chat web search and residency.
+- `motherduck-pricing-roi`: estimate costs and ROI from Flight hours, Duckling and AI usage.
 
 ### Use-case
 

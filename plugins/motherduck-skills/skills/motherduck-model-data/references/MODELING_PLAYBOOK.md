@@ -13,7 +13,7 @@ Reference for analytical schema design, data-type selection, CTAS and view patte
 | Schema Organization | Multi-database lifecycle pattern, schema usage |
 | Analytical Modeling Patterns | Wide denormalized, star schema, materialized summaries |
 | Views vs Tables | Decision guide for views vs CTAS materialization |
-| Complex Types for Semi-Structured Data | STRUCT, LIST, MAP, JSON selection |
+| Complex Types for Semi-Structured Data | STRUCT, LIST, MAP, JSON and VARIANT selection |
 | `ALTER TABLE` Patterns | Column add/drop/rename |
 | Constraints | What MotherDuck enforces (`NOT NULL` only) |
 | Key Rules | Modeling defaults in one list |
@@ -99,7 +99,7 @@ FROM "raw"."main"."events" GROUP BY ALL;
 | Booleans | BOOLEAN | INTEGER 0/1 | Clear intent |
 | Categories | VARCHAR | ENUM | More flexible |
 | Free text | VARCHAR | TEXT | Same semantics in DuckDB |
-| Semi-structured data | JSON or STRUCT | VARCHAR | Preserves queryability |
+| Semi-structured data | JSON, VARIANT or STRUCT | VARCHAR | Preserves queryability |
 | Lists | LIST | Comma-separated VARCHAR | Supports indexing and unnesting |
 | Nested objects | STRUCT | Flattened columns | Preserves hierarchy |
 | Date only | DATE | TIMESTAMP | Clearer semantics |
@@ -281,7 +281,8 @@ FROM "my_db"."main"."api_responses";
 | Address with known fields | STRUCT | Fixed schema |
 | Tags on a blog post | `VARCHAR[]` | Variable-length list |
 | User preferences with unknown keys | `MAP(VARCHAR, VARCHAR)` | Dynamic keys |
-| Third-party API payload | JSON | Structure varies |
+| Whole API response | JSON | Preserve the document |
+| Evolving event with frequently queried fields | VARIANT | Native storage shreds common fields. DuckLake reads the full column. |
 
 ## `ALTER TABLE` Patterns
 

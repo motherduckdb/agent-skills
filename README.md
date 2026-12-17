@@ -70,19 +70,19 @@ Try the [daily revenue project](skills/motherduck-deploy-blueprints/artifacts/da
 | `motherduck-cli` | Utility | Terminal queries and file-based Dive/Flight workflows |
 | `motherduck-explore` | Utility | Databases, schemas, shares, and sample data |
 | `motherduck-query` | Utility | Writing, executing, and optimizing analytical SQL |
-| `motherduck-duckdb-sql` | Utility | DuckDB syntax and MotherDuck feature support |
+| `motherduck-duckdb-sql` | Utility | DuckDB syntax, [trigger queues](skills/motherduck-duckdb-sql/artifacts/trigger_queue_example.py), VARIANT and version limits |
 | `motherduck-rest-api` | Utility | Service accounts, tokens, Ducklings, and embed sessions |
 | `motherduck-load-data` | Workflow | Bulk ingestion from files, storage, or external systems |
 | `motherduck-model-data` | Workflow | Analytical schemas and transformation models |
-| `motherduck-manage-guides` | Workflow | Business definitions and reusable warehouse context |
+| `motherduck-manage-guides` | Workflow | Business definitions, reusable context and Guide sharing |
 | `motherduck-share-data` | Workflow | Share audiences, grants, table filters, and refresh policy |
 | `motherduck-create-dive` | Workflow | Creating, editing, designing, publishing, sharing, or embedding Dives |
 | `motherduck-dive-components` | Workflow | Building Dive UIs from a component kit: stat cards, gauges, heatmaps, Sankey, treemaps, timelines, date pickers, brand themes, and custom components |
 | `motherduck-create-flight` | Workflow | Running and scheduling Python jobs on MotherDuck |
 | `motherduck-deploy-blueprints` | Workflow | [Previewing and promoting packages](skills/motherduck-deploy-blueprints/SKILL.md), importing existing resources and recovering deployments |
 | `motherduck-ducklake` | Workflow | DuckLake storage choices and operations |
-| `motherduck-security-governance` | Workflow | Permissions, isolation, residency, Terraform and Blueprints |
-| `motherduck-pricing-roi` | Workflow | Costs, plan fit, and ROI |
+| `motherduck-security-governance` | Workflow | Permissions, isolation, Agent Chat data residency, Terraform and Blueprints |
+| `motherduck-pricing-roi` | Workflow | Flight hours, Duckling and AI usage, plan fit and ROI |
 | `motherduck-build-cfa-app` | Use-case | Customer-facing analytics with tenant isolation |
 | `motherduck-build-dashboard` | Use-case | A dashboard's analytical story, metrics, and section queries |
 | `motherduck-build-malleable-dive` | Use-case | A generated Dive: daily briefing with insights to investigate, and question-to-page answers that viewers can rearrange |
@@ -96,6 +96,7 @@ Browse the [source skills](skills/) or the [machine-readable catalog](skills/cat
 ## Troubleshooting
 
 - **Skill not discovered:** check that it is installed for the agent you are using, reload the agent, and name the skill explicitly.
+- **Hosted MCP signs in but tools fail to load.** Check that the selected account has [an attached database it owns](skills/motherduck-connect/references/MCP_SETUP.md#remote-tools-fail-after-sign-in). A share alone is insufficient.
 - **Live queries fail:** verify the MCP server or database connection and its credentials. Skills provide guidance, not account access.
 - **PostgreSQL-only syntax:** use `motherduck-duckdb-sql`. PostgreSQL wire compatibility does not change the SQL dialect.
 

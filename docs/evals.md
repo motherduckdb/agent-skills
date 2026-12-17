@@ -18,7 +18,7 @@ uv run scripts/run_skill_evals.py --harness gemini --runs 2
 ```
 
 - `claude` loads `plugins/motherduck-skills-claude` with `--plugin-dir` in an empty working directory, with only project settings and no MCP servers, so the user's own plugins and `CLAUDE.md` do not leak in. Skill loads come from `Skill` tool calls.
-- `codex` installs the packaged plugin into a clean Codex configuration and runs in an empty Git repository with a read-only sandbox. The use-case runner uses the same isolation. File reads are allowed for loading skill instructions and references. Skill loads are inferred from `SKILL.md` paths in tool events.
+- `codex` installs the packaged plugin into a clean Codex configuration and runs in an empty Git repository with a read-only sandbox. The use-case runner uses the same isolation. File reads are allowed for loading skill instructions and references. Skill loads are inferred from successful commands reading a named `SKILL.md` or Markdown reference. This includes relative reads after `cd` and explicit brace lists of skills. A wildcard search or directory listing alone does not count.
 - `gemini` uses the Gemini CLI with the MotherDuck extension already installed. Skill loads are inferred from tool-call events. This adapter is the least verified; check a `--tasks <one-id> --runs 1` run by hand before trusting a full report.
 
 Tasks ask for answers, not actions, so runs need no MotherDuck credentials and change nothing.

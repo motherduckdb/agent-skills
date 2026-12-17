@@ -98,7 +98,7 @@ If the design claims governed distribution, also ask:
 ## Region and Residency Guidance
 
 - Treat region and residency as first-class architectural constraints.
-- Verify current public region availability before answering; do not preserve a region list in durable guidance. As of December 2026: six AWS regions plus Azure East US (`eastus`) and UK South (`uksouth`), chosen at organization creation and never changeable. `uksouth` keeps data storage and processing in the UK. Bring Your Own Compute (a private region in the customer's AWS account) isn't available on Azure.
+- Verify [region availability and model routing](https://motherduck.com/docs/about-motherduck/cloud-regions/) before answering. The organization’s region is fixed at creation. `uksouth` keeps database storage and compute in the UK. Check external services separately. Bring Your Own Compute (a private region in the customer's AWS account) isn't available on Azure.
 - Shares are region-scoped and don't cross between AWS and Azure organizations; plan cross-cloud data movement explicitly.
 - Distinguish clearly between:
   - region availability
@@ -112,9 +112,11 @@ AI features move data differently from queries. Check each one the design uses:
 |---|---|---|
 | `prompt_jev()` | TypeSafe servers in the US for every MotherDuck region; input text or images, instructions, and labels are sent; only the token count is kept | Off by default in EU regions; Admins toggle it on the AI Features settings page or disable all AI functions |
 | `prompt()` | US processing for US regions, European processing for Dublin (`eu-west-1`); Asia Pacific regions use a US endpoint | AI Features settings; contact support before use under residency rules; verify other regions and `embedding()` in current docs |
-| Agent Chat (in-app agent, AI Chat in Dives) | Amazon Bedrock in the organization's geography (US or Europe; Azure `eastus` uses US regions, `uksouth` uses AWS London only), zero data retention | Admins toggle it on the AI Features settings page |
+| Agent Chat (in-app agent, AI Chat in Dives) | Amazon Bedrock with zero data retention. US regions including Azure East US use US inference, Frankfurt and Dublin use EU inference, Tokyo uses Japan, Sydney uses Australia, and Azure UK South uses AWS London only | Admins toggle it on the AI Features settings page |
 | `prompt()` on Azure | `eastus` processed in the US, `uksouth` processed in Europe | AI Features settings |
-| Agent Chat web search | Requests processed in the US | Off by default; Admins enable **Web Search for Agent Chat** |
+| Agent Chat web search | Context.dev processes search requests and page fetches in the United States regardless of the inference region | Admins control **Web Search for Agent Chat** separately in [AI Features](https://app.motherduck.com/settings/ai-features). On paid plans and free trials the default is on in the US and Asia Pacific, off in the EU and Azure UK South. Existing explicit settings take precedence. |
+
+For a residency review, record the effective settings for each organization, including existing ones. Lite without a credit card has no Agent Chat or web search. If searches must stay in-region, check that web search is disabled before using chat outside the US. Do not send sensitive terms or private URLs to search.
 
 Verify this table against current docs before giving a residency answer; AI feature routing changes often.
 

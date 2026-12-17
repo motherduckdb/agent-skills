@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -96,6 +97,57 @@ def _skills_in_text(text: str, known: set[str]) -> list[str]:
     return sorted(found)
 
 
+def _codex_reads(command: str, known: set[str]) -> set[str]:
+    """Recognize targeted file reads without crediting a listing or a catalog-wide search."""
+    try:
+        words = shlex.split(command)
+        if len(words) == 3 and words[1] in ("-c", "-lc"):
+            command = words[2]
+        lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|")
+        lexer.whitespace_split = True
+        words = list(lexer)
+    except ValueError:
+        return set()
+
+    found = set()
+    cwd = Path()
+    args = []
+    for word in [*words, ";"]:
+        if word not in {";", "&&", "||", "|", "&"}:
+            args.append(word)
+            continue
+        if not args:
+            continue
+        cmd, *paths = args
+        args = []
+        if cmd == "cd" and paths:
+            cwd /= paths[-1]
+            continue
+        reader = Path(cmd).name
+        if reader not in {"cat", "sed", "head", "tail", "rg", "grep", "awk", "nl"}:
+            continue
+        if "--files" in paths or "-l" in paths or "--files-with-matches" in paths:
+            continue
+        if reader in {"rg", "grep", "sed", "awk"}:
+            # A path in the search pattern or program does not identify a file read.
+            pattern = next((i for i, value in enumerate(paths) if not value.startswith("-")), len(paths))
+            paths = paths[pattern + 1:]
+        for path in paths:
+            # Codex often reads two skills together as motherduck-{query,connect}/SKILL.md.
+            target = str(cwd / path)
+            match = re.search(r"\{([a-z0-9,-]+)\}", target)
+            targets = [target] if not match else [
+                target.replace(match[0], part) for part in match[1].split(",")
+            ]
+            for candidate in targets:
+                skill = re.search(
+                    r"(?:^|/)skills/(motherduck-[a-z0-9-]+)/(?:SKILL|references/[\w.-]+)\.md$", candidate
+                )
+                if skill and skill[1] in known:
+                    found.add(skill[1])
+    return found
+
+
 def _ordered_unique(items: list[str]) -> list[str]:
     seen: set[str] = set()
     ordered = []
@@ -159,8 +211,7 @@ def run_codex(prompt: str, *, model: str | None, timeout: int, known: set[str],
               plugin_dir: Path | None = None) -> RunOutput:
     """Runs through the installed Codex plugin in an isolated CODEX home.
 
-    Skill loading is inferred from SKILL.md paths that appear in tool events, because
-    Codex loads skills by reading their files.
+    Skill loading is inferred from targeted reads in successful command events.
     """
     from _lib.codex import MARKETPLACE, CodexAppServer, IsolatedCodexHome, plugin_name, require_codex_cli
 
@@ -190,7 +241,7 @@ def run_codex(prompt: str, *, model: str | None, timeout: int, known: set[str],
             answer = output.read_text() if output.exists() else ""
     # A directory listing or the final answer can mention skills that were never opened.
     # Inspect the command itself, not the contents of every file it printed.
-    commands = []
+    reads = set()
     for line in result.stdout.splitlines():
         try:
             event = json.loads(line)
@@ -198,8 +249,8 @@ def run_codex(prompt: str, *, model: str | None, timeout: int, known: set[str],
             continue
         item = event.get("item") or {}
         if item.get("type") == "command_execution" and item.get("exit_code") == 0:
-            commands.append(str(item.get("command", "")))
-    loaded = _skills_in_text("\n".join(commands), known)
+            reads.update(_codex_reads(str(item.get("command", "")), known))
+    loaded = sorted(reads)
     error = None if result.returncode == 0 else result.stderr[-500:]
     return RunOutput(answer, loaded, time.perf_counter() - start, result.returncode, None, error)
 

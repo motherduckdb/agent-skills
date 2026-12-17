@@ -22,7 +22,9 @@ license: MIT
 - Start by classifying the source: object storage or HTTPS, local file or local DuckDB, in-memory rows, or an external database.
 - Use CTAS for first loads. For recurring loads, stage immutable files in parallel, then batch through the database owner’s single read-write Duckling. Reserve plain append for exactly-once inputs. Otherwise deduplicate by a stable key or replace a complete partition in one transaction.
 - For whole DuckDB databases, use a fresh target with `CREATE DATABASE remote_name FROM CURRENT_DATABASE()`, an attached local database, a local file path from a native client, or a remote `.duckdb` file URL such as S3. Remote and local file imports physically copy data into MotherDuck; database/share clone sources are zero-copy.
-- Use Parquet for durable bulk movement whenever you control the source format.
+- Prefer Parquet when you control the format. Load a file set in one `read_parquet` scan over a glob or file list. For private S3, verify a scoped storage secret is available to the identity performing the read. Keep credentials out of SQL examples and chat.
+- For evolving events on native storage, parse JSON text through `::JSON::VARIANT` with a supported DuckDB 2.0.1+ client. Check the scan projections in `EXPLAIN` for shredded field paths. DuckLake reads the full column. See `motherduck-duckdb-sql` for field and trigger semantics.
+- Inventory triggers with `duckdb_triggers()` before local-file imports, exports or `COPY FROM DATABASE`. These paths omit triggers. Recreate intended triggers after the load and check writer versions before resuming traffic.
 - Treat the Postgres endpoint as a thin-client path for server-side remote reads, not for local-file or extension-driven ingestion.
 - Bootstrap the target MotherDuck database first when the ingestion tool does not create it automatically.
 - Verify the owner and destination before creating anything. An unexpected missing database can mean the wrong account. Hosted MCP cannot read local paths. For remote SQL writes follow the active `query_rw` approval rules.

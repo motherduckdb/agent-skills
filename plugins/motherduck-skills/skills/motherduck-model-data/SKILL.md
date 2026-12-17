@@ -17,6 +17,7 @@ Use the known source schema and connection. Discover missing types, grain, and j
 ## Default Posture
 
 - Design for analytical reads, not transactional writes.
+- Use `STRUCT` for stable fields, `JSON` for whole documents and `VARIANT` for evolving events queried by field on native storage. Parse text as `::JSON::VARIANT` with a supported 2.0.1+ client. Check field projections with `EXPLAIN`.
 - Prefer wide denormalized tables and pre-aggregated serving tables over highly normalized OLTP-style schemas.
 - Use fully qualified names and add comments to tables and columns. Preserve stable object names so Guides can reference the intended catalog objects reliably.
 - Use `NOT NULL` aggressively; do not assume primary keys or foreign keys are enforced.

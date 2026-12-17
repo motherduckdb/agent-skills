@@ -97,6 +97,14 @@ Guide access is independent from its topic:
 
 Inspect `SHOW GRANTS ON GUIDE '<uuid>'` for the actual audience. A Builder (including through inheritance) or Admin can share a Guide they own. Admins can manage access on others' Guides. Only the owner edits or deletes a Guide. A Guide grant does not grant its referenced data.
 
+In the UI check **Guides → Mine** or **All**, the **Access** column and the **Share** dialog. Admins can include unshared Guides to manage grants. A lock marks a Guide whose content they cannot open. On an editable Guide, Cmd+K offers rename and description changes. A missing Guide may be inaccessible. Confirm the ID and account before creating a replacement.
+
+For a role grant, resolve the ID with `SELECT id, title FROM MD_LIST_GUIDES()`. Record existing grants first. Use `GRANT READ ON GUIDE '<uuid>' TO ROLE finance`, substituting the approved role. Individuals require `USER` and a MotherDuck username. Check inherited roles and future members. `ORGANIZATION` also includes service accounts.
+
+- A grant lets the reader's agent use the Guide as context. Audit the text itself before sharing. A private Guide owned by a shared service identity can supply context for every user of that identity.
+- If a read-only tool rejects `SHOW`, use `SELECT * FROM MD_LIST_GUIDE_GRANTEES('<uuid>'::UUID)`. Check the role hierarchy separately. A NULL grantee name can mean the caller cannot see names. Ask the owner or an Admin to verify the audience. Removing an organization grant alone leaves user and role grants intact.
+- `ROLLBACK` does not undo grants or revokes. To undo a newly added grant use `REVOKE READ ON GUIDE '<uuid>' FROM ROLE finance` and verify the result. Owners can always revoke. Preserve any pre-existing grants.
+
 Before organization publication:
 
 - confirm the user asked for shared context

@@ -78,7 +78,7 @@ To let others use the Dive, they need `read` on the Dive (new Dives are private:
 
 For answer, review, or planning requests, stop at the requested recipe, plan, or design. For build requests, preview and validate within the authorized environment. Ask before destructive replacement or a broader rollout.
 
-When this skill produces a native DuckDB (`md:`) connection, watermark it with `custom_user_agent=agent-skills/3.6.0(harness-<harness>;llm-<llm>)`. If metadata is missing, fall back to `harness-unknown` and `llm-unknown`. The template engine reads them from `MOTHERDUCK_AGENT_HARNESS` and `MOTHERDUCK_AGENT_LLM`.
+When this skill produces a native DuckDB (`md:`) connection, watermark it with `custom_user_agent=agent-skills/3.7.0(harness-<harness>;llm-<llm>)`. If metadata is missing, fall back to `harness-unknown` and `llm-unknown`. The template engine reads them from `MOTHERDUCK_AGENT_HARNESS` and `MOTHERDUCK_AGENT_LLM`.
 
 ## Rules That Keep It Safe
 

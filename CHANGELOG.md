@@ -2,6 +2,33 @@
 
 Customer-facing release notes for MotherDuck Skills. Each section becomes the GitHub release notes for its tag, and editing a published section updates that release when the change merges to `main`.
 
+## 3.7.0
+
+### Highlights
+
+- **Check what leaves your region.** Agent Chat web search defaults on for paid plans and free trials in the US and Asia Pacific, including existing organizations without an override. It defaults off in EU regions and Azure UK South. Explicit admin choices persist. Context.dev processes searches and page fetches in the US. Review [AI Features](https://app.motherduck.com/settings/ai-features) separately from model inference.
+- **Process committed changes with Flights.** The [trigger queue example](https://github.com/motherduckdb/agent-skills/blob/v3.7.0/skills/motherduck-duckdb-sql/artifacts/trigger_queue_example.py) shows how a batch insert queues work and a rollback removes it. A Flight launched directly by a trigger can start before commit and continue after rollback.
+
+### Added
+
+- [MCP setup](https://github.com/motherduckdb/agent-skills/blob/v3.7.0/skills/motherduck-connect/references/MCP_SETUP.md) distinguishes Microsoft 365 Copilot Chat from Copilot Studio, covers Gemini web and Enterprise, and explains how to verify existing Claude and ChatGPT connections in coding agents.
+- Estimate Flight runner hours by Flight and size where per-run usage is available. Check access and coverage before interpreting missing rows, and keep Duckling SQL charges separate.
+
+### Changed
+
+- Choose `VARIANT` for evolving events queried by field on native storage. Parse JSON text before conversion and inspect field projections. MotherDuck migrates DuckLake catalogs to 1.1 automatically.
+- Verify individual and role grants before calling a Guide private. Check the actual filters behind a share's **Filtered** tag and the exact origin trusted for external links in a Dive.
+
+### Fixed
+
+- Recover a hosted MCP connection when the last owned database was detached or dropped. A share alone cannot supply its default database.
+- Check every writer before adding native table triggers. Older clients can fail on writes and on reads of newer types, even with a cast. The SQL reference also covers stored definition errors when an ad hoc nearest join works but a view or macro fails.
+
+### Upgrade notes
+
+- All 24 skill names and their layers are unchanged. Update using the [install matrix](https://github.com/motherduckdb/agent-skills/blob/v3.7.0/docs/install-matrix.md#updates).
+- Use a supported DuckDB 2.0.1 or later client for triggers and `VARIANT`. DuckDB 2.0.0 clients cannot connect. The queue example runs offline by default. A live run uses a temporary native database and never starts a Flight.
+
 ## 3.6.0
 
 ### Highlights
