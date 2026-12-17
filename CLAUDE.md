@@ -75,19 +75,19 @@ This repo is optimized for AI builders using MotherDuck to ship apps, pipelines,
 | motherduck-cli | `/motherduck-cli` | Operate MotherDuck from shell, files, and structured output. |
 | motherduck-query | `/motherduck-query` | Structure and optimize DuckDB SQL for MotherDuck. |
 | motherduck-explore | `/motherduck-explore` | Discover databases, schemas, tables, columns, views, and shares. |
-| motherduck-duckdb-sql | `/motherduck-duckdb-sql` | Look up DuckDB SQL and MotherDuck-specific constraints. |
+| motherduck-duckdb-sql | `/motherduck-duckdb-sql` | Check DuckDB SQL, triggers, VARIANT and MotherDuck version limits. |
 | motherduck-rest-api | `/motherduck-rest-api` | Manage service accounts, tokens, Duckling config, active accounts, and Dive embed sessions. |
 | motherduck-load-data | `/motherduck-load-data` | Ingest files, cloud objects, and upstream data into MotherDuck. |
 | motherduck-model-data | `/motherduck-model-data` | Design analytics-ready schemas and tables. |
-| motherduck-manage-guides | `/motherduck-manage-guides` | Create, discover, version, and govern agent context. |
+| motherduck-manage-guides | `/motherduck-manage-guides` | Create, discover, version and share Guides. |
 | motherduck-share-data | `/motherduck-share-data` | Distribute data with shares and share Dive-backed data safely. |
 | motherduck-create-dive | `/motherduck-create-dive` | Build, design, theme, preview, save, and update Dives. |
 | motherduck-dive-components | `/motherduck-dive-components` | Build Dive UIs from the component kit, brand themes, and custom components. |
 | motherduck-create-flight | `/motherduck-create-flight` | Create, schedule, run, and debug Flights — Python jobs on MotherDuck compute. |
 | motherduck-deploy-blueprints | `/motherduck-deploy-blueprints` | Preview and promote Blueprints packages, adopt resources and recover deployments. |
 | motherduck-ducklake | `/motherduck-ducklake` | Decide when DuckLake is appropriate and how to use it safely. |
-| motherduck-security-governance | `/motherduck-security-governance` | Answer security, governance, access, and residency questions. |
-| motherduck-pricing-roi | `/motherduck-pricing-roi` | Frame workload cost, pricing posture, and ROI tradeoffs. |
+| motherduck-security-governance | `/motherduck-security-governance` | Audit access, governance, Agent Chat web search and residency. |
+| motherduck-pricing-roi | `/motherduck-pricing-roi` | Estimate costs and ROI from Flight hours, Duckling and AI usage. |
 | motherduck-build-cfa-app | `/motherduck-build-cfa-app` | Build customer-facing analytics products on MotherDuck. |
 | motherduck-build-dashboard | `/motherduck-build-dashboard` | Create a coherent Dive-backed analytics dashboard. |
 | motherduck-build-malleable-dive | `/motherduck-build-malleable-dive` | Build a generated briefing Dive that answers questions and investigates insights. |

@@ -29,6 +29,7 @@ on:
       - 'scripts/_lib/**'
       - 'scripts/*.py'
       - 'tests/validate_portable_examples.py'
+      - 'tests/test_skill_evals.py'
       - '.github/workflows/release-gemini-extension.yml'
       - '.github/workflows/validate-skills.yml'
   push:
@@ -58,6 +59,7 @@ on:
       - 'scripts/_lib/**'
       - 'scripts/*.py'
       - 'tests/validate_portable_examples.py'
+      - 'tests/test_skill_evals.py'
       - '.github/workflows/release-gemini-extension.yml'
       - '.github/workflows/validate-skills.yml'
 
@@ -91,6 +93,9 @@ jobs:
 
       - name: Validate skills, catalogs, and plugin manifests
         run: uv run scripts/validate_skills.py
+
+      - name: Check skill evaluation routing and grant rules
+        run: python3 tests/test_skill_evals.py
 
       - name: Verify version surfaces and watermarks match package.json
         run: uv run scripts/bump_version.py --check "$(node -p "require('./package.json').version")"

@@ -1,6 +1,6 @@
 ---
 name: motherduck-pricing-roi
-description: Estimate MotherDuck costs and ROI, attribute usage and size read-scaling pools against a workload budget.
+description: Estimate MotherDuck costs and ROI, attribute Flight hours, Duckling and AI usage, and size read-scaling pools against a budget.
 argument-hint: [workload-or-pricing-question]
 license: MIT
 ---
@@ -15,8 +15,9 @@ license: MIT
 
 ## Default Posture
 
-- For billed Duckling usage, start from `MD_INFORMATION_SCHEMA.COMPUTE_USAGE` (hourly uptime, Duckling size and multiplier, and query counts per user or service account); `UPTIME_SECONDS * DUCKLING_SIZE_MULTIPLIER / 3600` approximates billed hours for every size except Pulse, which bills per query. `MD_INFORMATION_SCHEMA.AGENT_USAGE` (preview) gives Agent Chat AI Units per user and session. Both are Business-plan views for users who can read query history; the **Settings → Usage** page charts the same compute usage with CSV export.
-- To find what drives spend, group `md_information_schema.query_history` by `user_agent` (workload tags from `custom_user_agent`; Flight queries start with `md-flights(<flight_id>`), user or service account, and `instance_type`; the Duckling Overview shows the same in the UI. Recommend tagging untagged workloads.
+- For billed Duckling usage, start from `MD_INFORMATION_SCHEMA.COMPUTE_USAGE` (hourly uptime, Duckling size and multiplier, and query counts per user or service account); `UPTIME_SECONDS * DUCKLING_SIZE_MULTIPLIER / 3600` approximates billed hours for every size except Pulse, which bills per query. `MD_INFORMATION_SCHEMA.AGENT_USAGE` gives Agent Chat AI Units by `session_id` and `run_seq` for `surface = 'chat'`. Both are Business-plan views for users who can read query history; the **Settings → Usage** page charts the same compute usage with CSV export.
+- For Flight runner time check `DESCRIBE MD_INFORMATION_SCHEMA.FLIGHT_USAGE` and query-history access. In the per-run schema, sum `flight_hours` by Flight and size. Extract the run UUID from query history tags and aggregate by `run_id` before joining. Count Duckling SQL separately. See `references/PRICING_ROI_PLAYBOOK.md` for the query and coverage checks.
+- To find what drives spend, group `md_information_schema.query_history` by `user_agent` (workload tags from `custom_user_agent`; look for the `md-flights(<flight_id>` tag on Flight queries), user or service account, and `instance_type`; the Duckling Overview shows the same in the UI. Recommend tagging untagged workloads.
 - Do not hardcode pricing numbers unless you have verified them in the current turn.
 - A read-scaling pool limit caps replicas. Spending depends on usage. Compare actual uptime including cooldown across accounts, or per-query Pulse usage, at equal demand and freshness. Cap application concurrency and retries first. Increase the pool only if measured queue time and p95 latency justify the extra cost.
 - When quoting numbers, include the verification date and the public source you checked.

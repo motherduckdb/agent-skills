@@ -20,6 +20,7 @@ def typescript_artifact_paths(selected_slugs: list[str] | None = None) -> list[P
     return [
         artifact.path.with_suffix(".ts")
         for artifact in selected_artifacts(selected_slugs)
+        if artifact.has_typescript
     ]
 
 
@@ -46,6 +47,8 @@ def main() -> int:
     env = os.environ.copy()
     expected_agent = expected_user_agent(env)
     artifact_paths = typescript_artifact_paths(args.artifacts)
+    if not artifact_paths:
+        parser.error("No TypeScript companions match the requested skills.")
 
     with tempfile.TemporaryDirectory(prefix="md_ts_artifacts_") as tmpdir:
         out_dir = Path(tmpdir)

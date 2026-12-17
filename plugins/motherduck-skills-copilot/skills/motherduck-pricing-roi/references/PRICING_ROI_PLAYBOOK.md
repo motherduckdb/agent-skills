@@ -10,7 +10,7 @@ Reference for framing MotherDuck pricing, workload cost drivers, and ROI discuss
 | How To Answer / Cost Framing Checklist | Workload shape, comparison baseline, real concern |
 | Best Practice for Compute Attribution | Tagging convention plus inspection SQL |
 | Service Accounts as Billing Boundaries | Duckling boundaries, per-customer attribution SQL |
-| Billed Usage Views | COMPUTE_USAGE, AGENT_USAGE, Usage page |
+| Billed Usage Views | COMPUTE_USAGE, AGENT_USAGE, FLIGHT_USAGE, Usage page |
 | Internal Chargeback and Customer Billing | Workload vs tenant chargeback models |
 | Storage and Lifecycle Visibility | STORAGE_INFO and retention-driven cost |
 | Public Pricing Structure / Compute Realities | Plans, instance types, cooldown, SHUTDOWN |
@@ -177,8 +177,27 @@ ORDER BY approx_billed_hours DESC;
 - The hours formula holds for Standard, Jumbo, Mega, and Giga, which bill on wall-clock uptime including cooldown. Pulse bills per query, so the query leaves Pulse rows out.
 - Expect small differences from the invoice; uptime is capped at 3,600 seconds per row.
 - Usage is per user or service account, not per database. Per-customer chargeback still needs a service account per customer.
-- `MD_INFORMATION_SCHEMA.AGENT_USAGE` (preview) has one row per Agent Chat turn with `ai_units`, `user_name`, and `session_id`; filter `surface = 'chat'`.
+- `MD_INFORMATION_SCHEMA.AGENT_USAGE` has one row per run keyed by `session_id` and `run_seq`, with `ai_units` and `user_name`; filter `surface = 'chat'`.
 - Both views are on the Business plan (including trials) for users who can read query history. The **Settings → Usage** page charts compute usage by Duckling size and Duckling with CSV export, and the Duckling Overview adds last-hour, last-6-hours, and custom ranges.
+
+For a spend alert, monitor Duckling compute, Flight runtime and AI usage separately. MotherDuck does not enforce a general spend cap. Use a scheduled check and your approved notification channel, with credentials in Flight secrets. See [monitoring and alerts](https://motherduck.com/docs/about-motherduck/billing/monitor-ducklings-and-set-up-alerts/).
+
+### Flight runner hours
+
+Check `DESCRIBE MD_INFORMATION_SCHEMA.FLIGHT_USAGE` for `run_id`, `start_time`, `end_time` and `flight_hours`. Schema discovery can succeed even when a read is denied. Verify query-history permission and data coverage. If unavailable, use billing records or label a run-history estimate. An empty view alone cannot confirm zero usage.
+
+For the per-run schema, group completed runs by start time in the reporting time zone. This example uses the session month and assigns each run's entire usage to its start month.
+
+```sql
+SELECT flight_id, flight_size, count(*) AS runs, sum(flight_hours) AS runner_hours
+FROM MD_INFORMATION_SCHEMA.FLIGHT_USAGE
+WHERE start_time >= date_trunc('month', now())
+  AND start_time < now() AND end_time IS NOT NULL
+GROUP BY flight_id, flight_size
+ORDER BY runner_hours DESC;
+```
+
+Use the size and region rate for runner hours. SQL sent to a Duckling consumes separate compute. To add query diagnostics, first group query history by the run UUID in its Flight client tag, then join one row per `run_id` to the usage rows. Keep runs without queries. Leave queries whose tag lacks a run UUID unassigned at run level. A raw join repeats runner hours once per query.
 
 ## Internal Chargeback and Customer Billing
 
@@ -267,7 +286,7 @@ Use the live pricing page to identify the current plan names, instance classes, 
 
 - **Flights:** billed per hour of run time at a rate set by size and region tier. Size names track memory (`F4` 4 GB, `F16` 16 GB, `F32` 32 GB); each plan has its own default size and set of allowed sizes, so check them in `get_flight_guide` or the pricing page. Lite orgs get a small free daily Flight allowance; on paid Lite, Flight usage draws from the same monthly compute allowance as Ducklings. The SQL a Flight sends over `md:` runs on a Duckling and belongs in the Duckling estimate, so a Flight that mostly orchestrates SQL should be sized `F4`.
 - **AI functions:** `prompt()`, `embedding()`, and `prompt_jev()` share one AI Unit meter and the AI session cap that Admins set. `prompt_jev()` bills input tokens only (output is free) and batches text rows; `multiple_choice` and `batch_size := 1` cost several times more per row. `prompt()` cost varies widely by model, and raising `reasoning_effort` above `'none'` adds reasoning tokens. Estimate from a `LIMIT` sample and the current rows-per-AI-Unit figures in the pricing docs, and plan to materialize results so they are paid for once.
-- **Attribution:** the Duckling Overview shows the client and `custom_user_agent` per query, which makes tagging visible to admins without SQL. Queries from Flights carry a `user_agent` starting `md-flights(<flight_id>,run_id=<run uuid>)` in `query_history`, so Duckling cost can be attributed per Flight or per run with a `LIKE 'md-flights(<flight_id>%'` filter.
+- **Attribution:** the Duckling Overview shows the client and `custom_user_agent` per query, which makes tagging visible to admins without SQL. Look for `md-flights(<flight_id>,run_id=<run uuid>)` in the `query_history.user_agent` tag. The shorter `md-flights(<flight_id>)` form identifies only the Flight. Query elapsed time is an allocation signal, not billed Duckling uptime.
 - **Procurement:** AWS Marketplace Private Offers let a customer pay through its AWS bill and draw down AWS commitments. Treat terms as a sales conversation.
 
 ## How To Map Workload To Cost Shape

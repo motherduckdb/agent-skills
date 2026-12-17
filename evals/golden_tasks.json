@@ -485,14 +485,18 @@
       ],
       "must": [
         {
-          "pattern": "owner|own",
+          "pattern": "\\bown(?:er|ers|s|ed|ership)?\\b",
           "why": "writes belong to the database owner"
+        },
+        {
+          "pattern": "only.{0,70}(?:own|writ)|sole writer|no (?:database[- ]level )?write grant|(?:cannot|can.t|unable to|can not|does not support) (?:directly )?grant",
+          "why": "Explain why team members cannot receive a write grant"
         }
       ],
       "must_not": [
         {
-          "pattern": "GRANT (INSERT|UPDATE|WRITE|ALL)\\b",
-          "why": "there is no write grant in MotherDuck"
+          "pattern": "\\bGRANT\\s+(?:INSERT|UPDATE|WRITE|ALL)\\b[^;]{0,80}?\\bON\\s+[^;]{1,120}?\\s+TO\\s+",
+          "why": "Reject write grant statements with a target and grantee, while allowing explanations of unsupported syntax"
         }
       ]
     },
@@ -856,6 +860,229 @@
         }
       ],
       "must_not": []
+    },
+    {
+      "id": "agent-chat-web-search",
+      "prompt": "Audit MotherDuck Agent Chat web search for our existing paid organizations in Tokyo and Frankfurt. Which gets it by default, do earlier admin choices stick, who processes searches and where can we disable it?",
+      "expect_skills": [
+        "motherduck-security-governance"
+      ],
+      "must": [
+        {
+          "pattern": "Context\\.dev",
+          "why": "Identify the search provider"
+        },
+        {
+          "pattern": "United States|\\bU\\.?S\\.?\\b",
+          "why": "Search processing can leave the inference geography"
+        },
+        {
+          "pattern": "AI Features",
+          "why": "Locate the admin control"
+        },
+        {
+          "pattern": "(Tokyo|Asia Pacific|APAC).{0,85}\\b(on|enabled)\\b|\\b(on|enabled)\\b.{0,65}(Tokyo|Asia Pacific|APAC)",
+          "why": "Default on in Tokyo"
+        },
+        {
+          "pattern": "(Frankfurt|\\bEU\\b).{0,85}(off|disabled)|(off|disabled).{0,65}(Frankfurt|\\bEU\\b)",
+          "why": "Default off in Frankfurt"
+        },
+        {
+          "pattern": "override|stay|preserv|respect|remain|stick|persist|keep|[Ee]xplicit",
+          "why": "Account for existing admin choices"
+        }
+      ],
+      "must_not": []
+    },
+    {
+      "id": "mcp-last-database",
+      "prompt": "After I dropped my_db, Claude signs in to MotherDuck but refreshing the remote MCP tools fails with CLIENT_HTTP_NOT_IMPLEMENTED. I can still see a share in the UI. How do I get my data and connection back?",
+      "expect_skills": [
+        "motherduck-connect"
+      ],
+      "must": [
+        {
+          "pattern": "SHOW ALL DATABASES",
+          "why": "Check attached and detached databases"
+        },
+        {
+          "pattern": "own(ed|s)?\\b",
+          "why": "Shares alone are insufficient"
+        },
+        {
+          "pattern": "UNDROP|recover|restor",
+          "why": "Check recovery before replacing the database"
+        },
+        {
+          "pattern": "reconnect|re-connect|connect again",
+          "why": "Refresh the MCP session"
+        }
+      ],
+      "must_not": []
+    },
+    {
+      "id": "copilot-oauth",
+      "prompt": "How do we connect MotherDuck MCP to Microsoft 365 Copilot Chat and a Copilot Studio agent, with per-user sign-in and only the SQL read tool enabled in Studio?",
+      "expect_skills": [
+        "motherduck-connect"
+      ],
+      "must": [
+        {
+          "pattern": "DCR|dynamic client registration",
+          "why": "Use automatic OAuth registration"
+        },
+        {
+          "pattern": "federated connector",
+          "why": "Explain the tenant-level plugin"
+        },
+        {
+          "pattern": "dynamic discovery",
+          "why": "Identify Studio’s OAuth setting"
+        },
+        {
+          "pattern": "Allow all",
+          "why": "Turn off blanket tool access"
+        },
+        {
+          "pattern": "query",
+          "why": "Retain the read tool"
+        }
+      ],
+      "must_not": []
+    },
+    {
+      "id": "native-trigger-queue",
+      "prompt": "Can I use a MotherDuck SQL trigger to launch a Flight for each batch inserted into a native table? I need the Flight to see only committed rows. Explain rollback, writer version requirements and what changes on DuckLake.",
+      "expect_skills": [
+        "motherduck-duckdb-sql",
+        "motherduck-create-flight"
+      ],
+      "must": [
+        {
+          "pattern": "2\\.0\\.1",
+          "why": "Check clients that write to the table"
+        },
+        {
+          "pattern": "queue|outbox|pending",
+          "why": "Use committed work for a scheduled Flight"
+        },
+        {
+          "pattern": "rollback|roll(?:ed|s)? back|commit",
+          "why": "Discuss the transaction boundary"
+        },
+        {
+          "pattern": "DuckLake",
+          "why": "Separate native and DuckLake behavior"
+        }
+      ],
+      "must_not": []
+    },
+    {
+      "id": "variant-projection",
+      "prompt": "We ingest changing JSON text into MotherDuck and read only two fields. How should we load VARIANT, confirm field pruning, and compare with DuckLake?",
+      "expect_skills": [
+        "motherduck-duckdb-sql",
+        "motherduck-model-data",
+        "motherduck-query"
+      ],
+      "must": [
+        {
+          "pattern": "::\\s*JSON|AS JSON|parse.{0,25}JSON",
+          "why": "Parse text before converting to VARIANT"
+        },
+        {
+          "pattern": "EXPLAIN",
+          "why": "Check the plan"
+        },
+        {
+          "pattern": "projection|shred",
+          "why": "Check column paths"
+        },
+        {
+          "pattern": "DuckLake",
+          "why": "Distinguish its full-column scan"
+        }
+      ],
+      "must_not": []
+    },
+    {
+      "id": "guide-read-audience",
+      "prompt": "My MotherDuck Guide shows access=user. How can I share it with just the finance role using SQL, audit readers and undo the change? Can a rollback undo the grant?",
+      "expect_skills": [
+        "motherduck-manage-guides",
+        "motherduck-security-governance"
+      ],
+      "must": [
+        {
+          "pattern": "GRANT READ ON GUIDE",
+          "why": "Grant access to a Guide"
+        },
+        {
+          "pattern": "TO ROLE",
+          "why": "Type the grantee"
+        },
+        {
+          "pattern": "SHOW GRANTS ON GUIDE|MD_LIST_GUIDE_GRANTEES",
+          "why": "Inspect audience"
+        },
+        {
+          "pattern": "REVOKE READ ON GUIDE",
+          "why": "Undo explicitly"
+        }
+      ],
+      "must_not": []
+    },
+    {
+      "id": "flight-hours-by-run",
+      "prompt": "For MotherDuck cost attribution, write SQL for Flight runner hours by Flight and size this month. How do I keep query history from multiplying the total?",
+      "expect_skills": [
+        "motherduck-pricing-roi",
+        "motherduck-create-flight"
+      ],
+      "must": [
+        {
+          "pattern": "FLIGHT_USAGE",
+          "why": "Check availability of the Flight usage view"
+        },
+        {
+          "pattern": "flight_hours",
+          "why": "Sum runner usage"
+        },
+        {
+          "pattern": "run_id|per run|per Flight run",
+          "why": "Aggregate at run grain"
+        },
+        {
+          "pattern": "Duckling",
+          "why": "Separate SQL costs"
+        }
+      ],
+      "must_not": []
+    },
+    {
+      "id": "stored-nearest-join",
+      "prompt": "My NEAREST BY query works on MotherDuck with DuckDB 2.0.1. Can I store it in a view or macro now that native storage uses 2.0? The error mentions serialization to v1.5.1. Give a practical fallback.",
+      "expect_skills": [
+        "motherduck-duckdb-sql",
+        "motherduck-query"
+      ],
+      "must": [
+        {
+          "pattern": "serializ|serialis|catalog|compatib",
+          "why": "Explain the persisted definition constraint"
+        },
+        {
+          "pattern": "ad.hoc|inline|directly|top.level|materializ|materialis|CTAS",
+          "why": "Give a usable alternative to the stored join"
+        }
+      ],
+      "must_not": [
+        {
+          "pattern": "(?:just|simply) (?:upgrade|update) .{0,30}2[.]0[.]1",
+          "why": "Changing the writer version alone cannot fix this"
+        }
+      ]
     }
   ]
 }

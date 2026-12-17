@@ -17,6 +17,7 @@ Reference for creating, editing, managing, sharing, embedding, and polishing Mot
 | Dive Status Lifecycle | Draft, Ready, Endorsed, Archived trust signals |
 | Write-Back with Flights | `useRunFlight`, `useFlightRun`, grants, freshness after a run |
 | Exporting Query Results | `exportAs`, `useExport`, formats |
+| External links | Viewer approval and trusted origins |
 | Agent Chat on Dives | What the in-Dive assistant sees and can change |
 | Embedded State and Events | Initial state, state updates, navigation, exports |
 | Runtime Guide, Design, and Starter | What `get_dive_guide` owns and the feature-complete defaults this skill adds |
@@ -351,16 +352,21 @@ async function downloadOrders() {
 
 Formats are `csv`, `json`, `parquet`, and `xlsx`, with format-specific options such as compression and sheet names. Start exports only from a click, never during render, in `useEffect`, or on a timer, and show errors inline. Do not build Blob URLs, hidden anchors, `window.open()` downloads, or `COPY TO` statements.
 
+## External links
+
+In the MotherDuck app, opening an external link prompts the viewer. Selecting **Always allow links to …** takes effect only after opening the link. Permission matches the exact origin (scheme, host and port). Revoke it under **Settings → Preferences → Dive links**. Keep destinations visible and never put credentials in URLs. Embedded Dives and MCP viewers have their own link handling.
+
 ## Agent Chat on Dives
 
-The **AI Chat** button in a Dive opens MotherDuck's in-app agent. It sees the Dive's queries, their data, and the viewer's current filters and selections, and it acts with the viewer's own permissions. It can create Dives, add charts, change filters or queries, edit the title and description, share the underlying data (Dive owner only), and delete Dives. **Remix this Dive…** in a Dive's menu asks the agent to build a new Dive the viewer owns from the original, which stays unchanged. Each edit is saved as a new version; deletions are permanent. It cannot change tables or databases.
+The **AI Chat** button in a Dive opens MotherDuck's in-app agent. It sees the Dive's queries, their data, and the viewer's current filters and selections, and it acts with the viewer's own permissions. It can create Dives, add charts, change filters or queries, edit the title and description, share the underlying data (Dive owner only), and delete Dives. **Remix this Dive…** in a Dive's menu asks the agent to build a new Dive the viewer owns from the original, which stays unchanged. Each edit is saved as a new version; deletions are permanent. The agent can also write data when asked. Treat a request to explain or edit the Dive as scoped to the Dive. Check separate permissions and intent before any data change.
 
 Design implications for authored Dives:
 
 - Name and describe sections and queries in plain business terms so the agent can explain them.
 - Keep filter state in explicit Dive state so the agent sees what the viewer is looking at.
 - Treat agent edits like any other edit: read the current version before overwriting, and use version history to recover.
-- Organization Admins can turn Agent Chat off on the AI Features settings page.
+- A chat started in the Dive panel clears on reload. A saved Home chat opened beside the Dive stays saved. MCP clients cannot retrieve those chats.
+- Admins control Agent Chat and web search separately under **Settings → AI Features**. Web search sends requests to Context.dev in the US. Check the effective setting before suggesting searches involving sensitive data.
 
 ## Runtime Guide, Design, and Starter
 

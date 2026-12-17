@@ -10,6 +10,7 @@ license: MIT
 
 - Prefer current MotherDuck Dive docs first.
 - **Non-negotiable ordering:** when MotherDuck MCP is available, call `get_dive_guide` before writing Dive code and before every `save_dive`, `update_dive`, or `edit_dive_content`. The guide defines the current component API and runtime libraries.
+- When drafting offline, identify unverified schema assumptions and the remaining `get_dive_guide` check before anyone saves the source. Keep the same responsive, theme and query-state defaults in code-only examples.
 - `get_dive_guide` also surfaces relevant conventions from the reserved `dives` Guide topic. Apply those conventions when they do not conflict with the user's explicit requirements.
 - If Blueprints or Terraform manages the Dive, edit its declared source and preview the planned change. Use the existing Dives-as-code layout for other Git projects. Avoid a direct save that the next deployment will overwrite.
 - Use Dives SQL functions when the user wants a scriptable SQL-native create/read/update/delete workflow instead of MCP tools.
@@ -19,7 +20,7 @@ license: MIT
 
 - First classify the job: new Dive, existing Dive edit, Dives-as-code workflow, team sharing, or embedding.
 - Validate the underlying SQL and schema first with `motherduck-explore` and `motherduck-query`; a good Dive starts with a correct query.
-- Keep Dive queries fully qualified and SQL-heavy; let React handle presentation, not data reshaping.
+- Write queries against fully qualified `"database"."schema"."table"` names. Shape data in DuckDB SQL and use React for presentation.
 - Treat the component contract as React + `useSQLQuery`, a default export, supported runtime libraries, explicit loading/empty/error states, and no browser-side secrets.
 - `useSQLQuery` follows TanStack Query v5: drive first-load skeletons from `isPending` and a subtle "updating" cue from `isFetching`; `isLoading` is legacy (true on every refetch). Previous rows stay on screen while new SQL loads. A query disabled with `enabled: false` stays `isPending`, so check the enabling condition first and show a prompt instead of a skeleton.
 - New Dives start as Draft. Promote a validated Dive to Ready only when the requested delivery includes publication. Only an admin can mark a Dive Endorsed; never self-endorse an agent-created Dive.
@@ -31,7 +32,7 @@ license: MIT
 - For existing Dives, read the current content and version metadata before overwriting anything. MCP `list_dives` returns `current_version`, and `read_dive` can fetch historical versions. Use search or line ranges and `edit_dive_content` for focused edits. For `update_dive` first fetch the complete source, following `next_content_offset` when truncated, and reconcile version changes. Use `view_dive` to show the user a saved Dive, and `delete_dive` only after explicit confirmation; deletion is permanent.
 - Add export controls only when the use case calls for them: `exportAs` on a query result or the `useExport` hook (CSV, JSON, Parquet, XLSX), started from a click. Do not build Blob URLs, hidden anchors, or `COPY TO` exports.
 - Dive SQL is read-only. For actions such as approving a record, submitting a form, or refreshing a pipeline, have a button start a Flight the Dive owner controls with `useRunFlight` and track it with `useFlightRun` (from `@motherduck/react-sql-query`). Hardcode the Flight ID, pass only string config values, disable the control while a run is pending, render the hook's `error`, and rerun the affected queries when the run succeeds. Viewers need a `run` grant: recommend the grantees and grant only after the user confirms. Embedded Dives cannot run Flights.
-- Viewers can open **AI Chat** in the Dive header. It sees the Dive's queries, data, and current filters, and can edit the Dive with each change kept in version history. Clear section titles, query names, and the Dive description make its answers better.
+- When Agent Chat is enabled, viewers can open **AI Chat** in the Dive header. It sees the Dive's queries, data, and current filters, and can edit the Dive with each change kept in version history. Clear section titles, query names, and the Dive description make its answers better. Review web search separately for sensitive contexts. See `references/DIVE_DESIGN_GUIDE.md` for chat history and external link approvals.
 - Embed sessions take a `context` string map that secure views read with `session_context()`, so one target service account can serve many tenants with per-tenant rows. Set it from your own authentication, never from the browser.
 - Treat embedded Dives as the first-choice path when a product needs a live read-only Dive surface with a backend-created embed session. Move to `motherduck-build-cfa-app` when the app needs custom API contracts, writes, non-Dive routing, tenant policy enforcement, or richer authorization.
 - For shared repos or CI/CD, use a service-account token so Dive ownership is not tied to one human user.
@@ -42,7 +43,7 @@ license: MIT
 
 - Reflows from about 320 px to wide panes: breakpoint grids (2x2 KPIs on narrow, one row on wide), `ResponsiveContainer width="100%"`, no fixed widths or page-level horizontal scroll.
 - Light and dark themes from one token object per theme, applied with inline `style`, starting from the viewer's system preference.
-- Filters, sort, and selected view in `useDiveState` so they survive refresh and travel with a shared link.
+- Give a new time-series Dive a useful date range or period control. Store it with `const [period, setPeriod] = useDiveState("period", "90d")` from `@motherduck/react-sql-query`. Use the same hook for filters, sort and selected views so they survive refresh and travel with shared links. Reserve React `useState` for transient UI such as an open menu.
 - Every section has its own loading skeleton, empty message, and `role="alert"` error.
 - A "data as of" freshness line and plain-language titles with units, so viewers and AI Chat can read the Dive.
 - Export with `exportAs` when people will take the data elsewhere.

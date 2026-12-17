@@ -102,7 +102,7 @@ uv run scripts/test_motherduck_artifacts.py
 
 That suite:
 
-- runs all six use-case artifacts against temporary MotherDuck databases
+- runs the SQL trigger queue example and all six use-case artifacts against temporary MotherDuck databases
 - runs the full `dlt + dbt + MotherDuck` reference pipeline
 - drops the temporary databases afterward
 

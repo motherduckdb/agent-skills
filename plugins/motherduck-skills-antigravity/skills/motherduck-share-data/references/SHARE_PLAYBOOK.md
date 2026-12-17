@@ -99,6 +99,8 @@ This creates a share named `my_data_share` from `my_database`, exposes the selec
 
 ## Table-Level Security
 
+When choosing an existing share on **Create share** or **Databases**, check the **Filtered** tag as the owner or an Admin in the owning organization. Open the share editor to inspect its scope. A recipient's missing tag or hidden pattern is inconclusive. Verify visible objects and results as the intended reader before reusing a share.
+
 `INCLUDE_PATTERN` is a comma-separated list of `schema.table` patterns. It controls what every recipient of that share can see. It does not filter rows or mask columns.
 
 Preview a pattern against the source database before applying it when the preview function is available in the current MotherDuck version. At minimum, inspect the live schemas, tables, and views and verify that every pattern matches an intended object; validation is all-or-nothing and a pattern that matches nothing fails the statement.
@@ -120,12 +122,12 @@ ALTER SHARE finance_share SET INCLUDE_PATTERN 'finance.reporting_*, main.calenda
 ALTER SHARE finance_share RESET INCLUDE_PATTERN;
 ```
 
-The three stored states are distinct:
+These states govern the include pattern alone. Secure views can still expose a protected object outside the pattern or replace a matched table. Inspect both before describing the effective scope.
 
 | State | Effect |
 |---|---|
 | `NULL` / `RESET INCLUDE_PATTERN` | Exposes the whole source database |
-| Empty pattern list | Exposes no tables or views; the default schema still exists |
+| Empty pattern list | Includes no objects through the pattern. Secure views remain visible. |
 | One or more patterns | Exposes matching tables and views |
 
 Read the stored value from `LIST SHARES` or `MD_INFORMATION_SCHEMA.OWNED_SHARES`. Changes reach held-open consumers on the next update cycle; detach and reattach when immediate verification matters.

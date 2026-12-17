@@ -25,7 +25,7 @@ license: MIT
 - Choose the operating mode deliberately: fully managed for easiest evaluation, BYOB for customer bucket ownership, own compute only when the compute boundary matters too.
 - Document the fallback to native MotherDuck storage if the DuckLake requirement is weak, unverified, or only about future portability.
 - For data inlining, sorted tables, bucket partitioning, deletion vectors, or extension behavior, verify the current MotherDuck DuckLake docs and DuckDB/DuckLake version matrix before giving syntax guarantees.
-- MotherDuck does not support DuckLake 1.1 catalogs yet (DuckDB 2.0 ships it upstream); keep DuckLake databases on the version MotherDuck manages and check the release notes before promising 1.1 features.
+- MotherDuck uses DuckLake 1.1 and automatically migrates existing catalogs on read-write attachment. Check compatibility of external readers and writers before migration. Do not recreate the lake or pin a downgrade. Native table triggers are unavailable on DuckLake, and queries on `VARIANT` fields scan the full column.
 - Do not infer MotherDuck client/runtime support from upstream DuckDB release notes alone; check the MotherDuck lifecycle docs when the exact DuckDB version matters.
 - Keep the MotherDuck product surface separate from raw DuckLake-extension assumptions.
 - A MotherDuck-managed DuckLake database still has one writer account. Appends can overlap, but concurrent updates or deletes on one table can conflict at commit. Serialize conflicting changes, DDL and maintenance. DuckLake manages its own snapshots. Native `CREATE SNAPSHOT` does not apply.

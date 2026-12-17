@@ -12,7 +12,8 @@ Condensed from the MotherDuck Flights docs (concepts, key tasks, MCP tool pages,
 | Authentication | MOTHERDUCK_TOKEN injection, access token labels, service accounts |
 | Config vs Secrets | Bare and namespaced env-var injection rules |
 | Scheduling | UTC cron syntax, clearing schedules, schedule status |
-| Versioning and Update Semantics | What bumps a version, PATCH carry-forward |
+| Changes to native tables | Transactional queues and direct launches |
+| Versioning and Update Semantics | What bumps a version, PATCH carry-forward and GitHub provenance |
 | Runs, Logs, and Cancellation | Run lifecycle, polling, log retrieval, admin cancellation |
 | Run Grants | `GRANT RUN ON FLIGHT`, who can see what, owner-credential model |
 | Flight Explainer | Step chart and `@flight-run` progress lines |
@@ -104,6 +105,14 @@ Step syntax requires a base: `*/N` or `M-N/S`; a bare `/N` is invalid. Omit `sch
 
 `max_runtime_sec` stops a run that exceeds its configured cap. Read the allowed cap from `get_flight_guide` or current plan documentation. Validate it before any source/config deployment so a rejected cap cannot leave content state ambiguous.
 
+## Changes to native tables
+
+For work that must follow a committed batch, use a [statement trigger](https://motherduck.com/docs/sql-reference/motherduck-sql-reference/create-trigger/) to insert changed rows or keys into a pending table in the same native database. See the queue example in `motherduck-duckdb-sql`. Check all writers support triggers (DuckDB 2.0.1+). On DuckLake use a scheduled incremental read instead.
+
+Have a scheduled Flight read a bounded batch of committed entries. Use stable event IDs for idempotent downstream effects, serialize consumers or claim work atomically, and mark only successful entries done. Reconcile interrupted attempts before retrying. Keep the Flight from writing back to its own triggering table.
+
+If immediate launch is necessary, the trigger body can insert the result of `MD_RUN_FLIGHT` into a launch log. Each firing statement can start a run, even for zero rows. The writer needs Flight run permission. Launch failure can abort the write. A successful launch can race the commit and survives rollback even if the log entry disappears. Reconcile with `MD_LIST_FLIGHT_RUNS` before retrying.
+
 ## Versioning and Update Semantics
 
 - Content fields — `source_code`, `requirements_txt`, `config`, `flight_secret_names`, `access_token_name`, `max_runtime_sec` — are immutable per version. Any change to them creates a new 1-indexed FlightVersion.
@@ -111,6 +120,10 @@ Step syntax requires a base: `*/N` or `M-N/S`; a bare `/N` is invalid. Omit `sch
 - `update_flight` is a PATCH: omitted fields are unchanged, and when you touch any content field the others are carried forward — send only what changes. But `config` and `flight_secret_names` are full replacements when sent, never merges.
 - A run locks to the version current when it started; a mid-run update only affects the next run.
 - Inspect history with `list_flight_versions` or `get_flight(id, version)` — use the run record's `flight_version` to read the exact source a failing run executed.
+
+For a Flight deployed from GitHub, check the connected client's version schema first. Where available, `origin.github.commit_sha` from `MD_LIST_FLIGHT_VERSIONS` identifies the commit read for that specific version. Inline updates may have a NULL origin. A recorded commit alone does not establish automatic synchronization.
+
+Only consider `MD_CREATE_FLIGHT_FROM_GITHUB` or `MD_UPDATE_FLIGHT_FROM_GITHUB` if exposed by the connected client and the organization has enabled the integration for the intended repository. Confirm repository access with `MD_LIST_GITHUB_INSTALLATIONS()` when authorized. Verify the ref, folder, config, schedule and deployment owner before any change. An update without a source can reuse an earlier GitHub folder. Verify the returned version and commit after deployment. After a timeout look up the Flight and its latest version before retrying. Do not mix direct updates with Blueprints or Terraform ownership.
 
 ## Runs, Logs, and Cancellation
 

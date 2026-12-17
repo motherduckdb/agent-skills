@@ -16,6 +16,7 @@ from _lib.repo import ROOT
 class ArtifactTarget:
     slug: str
     path: Path
+    has_typescript: bool = True
 
 
 @dataclass(frozen=True)
@@ -35,6 +36,11 @@ class CommandResult:
 
 
 ARTIFACT_TARGETS = [
+    ArtifactTarget(
+        "motherduck-duckdb-sql",
+        ROOT / "skills" / "motherduck-duckdb-sql" / "artifacts" / "trigger_queue_example.py",
+        has_typescript=False,
+    ),
     ArtifactTarget("motherduck-build-cfa-app", ROOT / "skills" / "motherduck-build-cfa-app" / "artifacts" / "customer_routing_example.py"),
     ArtifactTarget("motherduck-build-dashboard", ROOT / "skills" / "motherduck-build-dashboard" / "artifacts" / "dashboard_story_example.py"),
     ArtifactTarget("motherduck-build-data-pipeline", ROOT / "skills" / "motherduck-build-data-pipeline" / "artifacts" / "pipeline_stage_example.py"),

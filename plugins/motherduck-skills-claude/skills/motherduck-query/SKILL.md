@@ -1,6 +1,6 @@
 ---
 name: motherduck-query
-description: Write, run, optimize or troubleshoot analytical DuckDB SQL on MotherDuck, including prompt_jev classification and query performance.
+description: Write a MotherDuck query in DuckDB SQL, calculate metrics, troubleshoot slow queries or classify data with prompt_jev.
 argument-hint: [query-or-task]
 license: MIT
 ---
@@ -18,7 +18,8 @@ license: MIT
 - Write DuckDB SQL, not PostgreSQL SQL, even when using the PG endpoint.
 - Prefer fully qualified `"database"."schema"."table"` names; they are required once more than one database or share is attached.
 - Preserve result grain and check join cardinality before optimizing or materializing a query.
-- Filter early, aggregate early, and prefer serving tables or summaries for repeated reads.
+- Filter early, aggregate early, and prefer serving tables or summaries for repeated reads. For native `VARIANT` columns, project and cast specific fields early and check scan projections in `EXPLAIN`. Keep the optimizer enabled on MotherDuck.
+- Check for side effects before treating a statement as read-only. Keep data-modifying CTEs at the top level. In a notebook, rerunning a busy cell with Cmd/Ctrl+Enter cancels and restarts it. Earlier statements may already have committed. Verify before replaying writes.
 - Keep SQL obvious, multi-line, and explicit about grain, filters, and output shape.
 - Use hosted MCP `query` for reads. DDL, DML, `ATTACH`, `DETACH`, snapshot, restore and `SHUTDOWN` operations change state. For `query_rw`, specify the exact change, require write authorization and follow the active tool's confirmation rules. Supply `database` for table operations. Never switch tools to bypass a denial.
 - Check `truncated` and `warning` before interpreting results. Use a SQL aggregate for totals. A returned row count can describe only the preview.
