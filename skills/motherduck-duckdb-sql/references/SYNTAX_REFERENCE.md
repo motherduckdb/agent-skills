@@ -54,7 +54,7 @@ Check every writer for DuckDB 2.0.1 or later before adding a [trigger](https://m
 - Use one `INSERT`, `UPDATE`, `DELETE` or `MERGE` as the body. Keep referenced objects in the same database. Temporary tables and other databases are rejected.
 - For batches, use `FOR EACH STATEMENT` and read the changed rows through `REFERENCING OLD TABLE` or `NEW TABLE` as appropriate. The statement trigger fires even for zero rows. Selecting from the transition table then queues nothing.
 - Trigger writes commit or roll back with the original statement. External effects such as starting a Flight can survive rollback. See the queue example in this skill.
-- Check `duckdb_triggers()` after moving data. Native zero-copy database clones preserve triggers. `COPY FROM DATABASE`, exports and local-file imports omit them. Read-only shares never fire triggers and shares with include patterns or secure views omit them.
+- Inventory the source with `SELECT database_name, schema_name, table_name, trigger_name, sql FROM duckdb_triggers()` and compare against the target before allowing writes. Native zero-copy database clones preserve triggers. `COPY FROM DATABASE`, exports and local-file imports omit them. Read-only shares never fire triggers and shares with include patterns or secure views omit them.
 
 ### Querying VARIANT
 

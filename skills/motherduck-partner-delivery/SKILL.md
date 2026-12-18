@@ -1,6 +1,6 @@
 ---
 name: motherduck-partner-delivery
-description: Standardize MotherDuck delivery for consultancies and agencies across client engagements with reusable provisioning, isolation, and handoff patterns.
+description: Plan or implement MotherDuck agency and consultancy deployments, client isolation, handover and offboarding.
 license: MIT
 ---
 
@@ -31,7 +31,7 @@ Use the active remote MotherDuck MCP server or local MotherDuck server to verify
 5. Define the repeatable validation pack for every client environment.
 6. When Guide maintenance is in scope, create or update referenced Guides for standard conventions and client-specific exceptions.
 7. Audit effective grants and region. Test client A's allowed query and client B's exclusion using their reader identities. Record the writer owner, replica cap, freshness target and measured spend per client. Check revocation separately from database deletion.
-8. Produce the handoff assets and validation checks.
+8. For handover, prove the client can refresh its own data and run every reader without agency credentials. Obtain acceptance. Revoke obsolete writer and reader tokens, share grants and staff access. Test denial from fresh sessions and recheck client access. Treat deletion as a separate decision subject to retention, explicit authority and a scoped plan.
 
 Match execution to the request: answer, review, or planning work returns the requested delivery artifacts; build or change work creates the requested in-scope templates or client assets and validates them. Ask before provisioning additional client environments, destructive changes, or external writes not already authorized.
 

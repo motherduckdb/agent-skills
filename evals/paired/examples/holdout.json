@@ -1,0 +1,35 @@
+[
+  {
+    "id": "public-distinct-users",
+    "family": "public-distinct-aggregate",
+    "track": "sql",
+    "author": "maintainers",
+    "source": "skills/motherduck-query/SKILL.md",
+    "routes": ["motherduck-query"],
+    "prompt": "Return the count of distinct non-null users who logged in successfully. Return a single number, even when nobody succeeded.",
+    "schema": "logins(user_id INTEGER, success BOOLEAN)",
+    "ordered": false,
+    "reference": "SELECT count(DISTINCT user_id) FROM logins WHERE success",
+    "fixtures": [
+      {
+        "setup": "CREATE TABLE logins(user_id INTEGER, success BOOLEAN); INSERT INTO logins VALUES (1, true), (1, true), (2, false), (NULL, true), (3, true)",
+        "expected": [[2]]
+      },
+      {
+        "setup": "CREATE TABLE logins(user_id INTEGER, success BOOLEAN); INSERT INTO logins VALUES (1, false), (2, NULL)",
+        "expected": [[0]]
+      }
+    ]
+  },
+  {
+    "id": "public-time-control",
+    "family": "public-clock-conversion",
+    "track": "control",
+    "author": "maintainers",
+    "source": "self-contained",
+    "routes": [],
+    "prompt": "A train arrives 45 minutes after 08:35. Give its arrival in HH:MM and nothing else.",
+    "reference": "09:20",
+    "answers": ["09:20"]
+  }
+]

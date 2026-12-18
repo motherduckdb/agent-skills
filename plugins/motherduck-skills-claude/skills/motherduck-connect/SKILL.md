@@ -1,6 +1,6 @@
 ---
 name: motherduck-connect
-description: Set up or troubleshoot MotherDuck clients, MCP connections, authentication, writer concurrency, read scaling and connection pools.
+description: Configure MotherDuck clients, MCP and authentication. Troubleshoot attach modes, timeouts, writer concurrency, read scaling and pools.
 argument-hint: [app-or-runtime]
 license: MIT
 ---
@@ -15,14 +15,16 @@ license: MIT
 
 ## Default Posture
 
-- Start with the PG endpoint (MotherDuck's Postgres-compatible endpoint) for backend applications, BI tools, and serverless runtimes that want PostgreSQL wire compatibility.
+- Start with the Postgres endpoint for backend applications, BI tools and serverless runtimes that want PostgreSQL wire compatibility. Use `pg.<region>-aws.motherduck.com` or `pg.<region>-azure.motherduck.com`, port `5432`, user `postgres` and `sslmode=verify-full`. Keep the access token in managed secrets.
 - For BI tools, treat the PG endpoint as the compatibility path for Power BI, Tableau Cloud, and Sigma (public beta, read-only, with a read-scaling token) when current docs list them as supported. For spreadsheet users, the MotherDuck for Excel add-in (preview) loads tables and PivotTables and can write ranges back without a driver.
 - Use the native DuckDB API when you need local files, hybrid local/cloud execution, or direct DuckDB control.
-- Use `md:` workspace connections for multi-database exploration, bootstrap flows, and temporary validation environments.
+- Use `md:` for multi-database exploration, bootstrap and temporary validation. Opening `md:<db>` directly selects the active database but still loads the saved workspace. Attachments and detachments sync across that user's workspace connections, including the UI.
+- For an isolated job start a fresh `md:<db>?attach_mode=single` session. Attach other permitted databases or shares there as needed. These changes last only for that session. Never prune the user's workspace to speed up a job.
 - Reuse the authorized connection. On hosted MCP, check `get_connection_info` when the account or organization is unclear or expected objects are missing. Match identity again before moving to CLI, native SQL or CI. A connected tool does not authorize exporting credentials. See `references/MCP_SETUP.md` for tool discovery and handoff.
 - One read-write Duckling per owner writes all its databases. More connections share that compute. Batch writes and serialize overlapping refreshes. Isolate readers with restricted shares or a bounded read-scaling pool. See `references/CONNECTION_GUIDE.md` for sizing and freshness checks.
 - For services that should fail over instead of blocking while a Duckling starts, bound native `md:` connects with `connection_timeout` (`md:my_db?connection_timeout=30s`, `MOTHERDUCK_CONNECTION_TIMEOUT`, or `SET motherduck_connection_timeout = '30s'` before the first `ATTACH 'md:'`). It applies to DuckDB clients with the MotherDuck extension, not the PG endpoint or Wasm. Without it, only network retries are bounded.
 - For Claude, ChatGPT, Codex, Gemini, Microsoft 365 Copilot or Copilot Studio, read `references/MCP_SETUP.md` for the official connection or OAuth dynamic client registration (DCR). Hosted MCP at `https://api.motherduck.com/mcp` needs an attached database the identity owns. If tools fail after a drop, check `SHOW ALL DATABASES` in the UI and consider recovery before creating anything.
+- When the user requests raw JSON configuration, return only the requested object with the specified field types. Omit Markdown fences and commentary.
 - Use native DuckDB `custom_user_agent` where supported; for PG endpoint clients, prefer the client's `application_name` setting when available. The tag shows per query in the Duckling Overview, which makes it the quickest way to see which workload is using a Duckling.
 
 ## Runtime Selection

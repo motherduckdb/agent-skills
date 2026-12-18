@@ -323,9 +323,15 @@ const db = await DuckDBInstance.create(
 
 ## Attach Modes
 
-- `md:` or `md:my_database` uses workspace mode and persists attachment changes across sessions.
-- `md:my_database?attach_mode=single` uses single mode and keeps the session scoped to one database.
-- For services, APIs, and BI clients, prefer single mode unless persistent multi-database workspace state is intentional.
+The first MotherDuck connection fixes the [attach mode](https://motherduck.com/docs/key-tasks/authenticating-and-connecting-to-motherduck/attach-modes/) for the session.
+
+| First connection | Default |
+| --- | --- |
+| Open `md:` or `md:my_database` directly | Workspace. Naming a database selects it. Other workspace sessions and the UI see attachment changes. |
+| In local DuckDB, run `ATTACH 'md:my_database'` first | Single. Only the named database starts attached. |
+| In local DuckDB, run `ATTACH 'md:'` first | Workspace. |
+
+For a service or BI client that needs isolated catalog state, open `md:my_database?attach_mode=single`. Supply the initial database name. Subsequent authorized attachments, including shares, are session-local. Permissions still come from the connected identity.
 
 ## Key Rules
 

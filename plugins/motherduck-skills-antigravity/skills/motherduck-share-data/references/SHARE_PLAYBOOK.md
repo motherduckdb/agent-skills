@@ -12,6 +12,7 @@ Reference for creating, operating, and consuming MotherDuck shares safely.
 | SQL Workflow Template | Copyable end-to-end owner and consumer SQL |
 | Create a Share | `CREATE SHARE` options |
 | Table-Level Security | `INCLUDE_PATTERN`, preview, alter, and limitations |
+| Copy a filtered share | Physical copies of visible data |
 | Secure Views | Row filters, hidden columns, masking, identity functions, session context, limits |
 | Access Levels | ORGANIZATION vs RESTRICTED vs UNRESTRICTED |
 | Role Grants | Governed user and role access |
@@ -135,9 +136,20 @@ Read the stored value from `LIST SHARES` or `MD_INFORMATION_SCHEMA.OWNED_SHARES`
 Limitations:
 
 - Filtered shares require native MotherDuck storage or a fully managed DuckLake. DuckLake databases with their own `DATA_PATH` can be shared only unfiltered; Iceberg catalogs cannot be shared.
-- A filtered share cannot be the source of `CREATE DATABASE ... FROM` or a wholesale `COPY DATABASE`. Copy its visible tables with `COPY FROM DATABASE` instead.
+- Filtering a DuckLake share also blocks consumer time travel, metadata attachment and metadata functions. Widening a pattern cannot grant access to functions.
 - Patterns select tables and views only. Macros, sequences, and types follow schema visibility; objects in the default schema may remain visible.
 - Visible view or macro definitions can name hidden objects even though the hidden data remains unreadable.
+
+### Copy a filtered share
+
+A zero-copy clone carries a storage snapshot. Both `CREATE DATABASE ... FROM` and `COPY FROM DATABASE ... (OVERWRITE)` reject filtered shares even by URL. To copy the visible data, use a native client with the authorized share already attached. Check the target name is unused and that an independent copy is permitted.
+
+```sql
+CREATE DATABASE analysis_copy;
+COPY FROM DATABASE curated_share TO analysis_copy;
+```
+
+This [physical copy](https://motherduck.com/docs/sql-reference/motherduck-sql-reference/copy-database/) consumes storage and no longer follows the share. Verify object visibility and totals as the intended reader. Review access and retention on the new database separately.
 
 ## Secure Views
 

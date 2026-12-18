@@ -135,12 +135,18 @@ uv run python pipeline/cleanup.py
   - workflow skills can depend only on utility skills
   - use-case skills can depend only on utility and workflow skills
 
+## Evals
+
+Add a [routing regression](docs/evals.md) for a skill-selection change. For an answer or action failure, add a [paired case](docs/paired-evals.md#add-a-harder-case) that can be solved from the supplied inputs. Keep confidential examples, holdout prompts and model responses out of pull requests. The [public fixtures](evals/paired/examples/) illustrate all five graders.
+
 ## Validation
 
 Run these when changing skills, catalogs, manifests, or docs:
 
 ```bash
 uv run scripts/validate_skills.py
+uv run scripts/behavior_eval.py --dataset evals/paired/examples validate
+uv run tests/test_behavior_eval.py
 claude plugin validate ./.claude-plugin/marketplace.json
 claude plugin validate ./plugins/motherduck-skills-claude
 uv run scripts/sync_all_plugins.py

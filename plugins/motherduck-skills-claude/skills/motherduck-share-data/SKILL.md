@@ -1,6 +1,6 @@
 ---
 name: motherduck-share-data
-description: Create, consume, or manage MotherDuck data shares, including audience grants, table filters, and refresh policy.
+description: Create, grant, refresh or copy MotherDuck shares. Diagnose filtered shares, secure views and consumer access.
 argument-hint: [database-and-audience]
 license: MIT
 ---
@@ -27,11 +27,12 @@ A working connection, the source database, and the intended audience. Reuse thes
 - Prefer `ACCESS RESTRICTED` plus `GRANT READ ON SHARE ... TO ROLE ...` for governed internal distribution. Use `ACCESS ORGANIZATION` only when the caller deliberately wants its legacy organization-wide behavior.
 - Use `INCLUDE_PATTERN` when every recipient of one share should see the same table/view subset. Create separate shares when audiences need different table subsets; when they differ only by rows, columns, or masked values, one share with secure views can serve them all.
 - The UI's **Filtered** tag tells owners and organization Admins that an include pattern (even empty) or secure view applies. Inspect the share's filters to see which. Recipients can lack the tag and pattern details, so a missing tag does not prove full access.
-- Use `UPDATE MANUAL` when the recipient needs a stable snapshot or versioned delivery.
+- For a writable copy, check the source first. A share with an include pattern or secure views cannot be cloned by alias or URL. Use plain `COPY FROM DATABASE` into a fresh target for a physical copy of visible data. Budget for storage. See the copy example in `references/SHARE_PLAYBOOK.md`.
+- Use `UPDATE MANUAL` for a stable native snapshot. DuckLake shares require automatic updates.
 - `VISIBILITY HIDDEN` limits discovery only. Use `ACCESS RESTRICTED` to enforce grants. Treat unrestricted share URLs as credentials.
 - Confirm whether the recipient is an internal user, another organization, or public before choosing access and visibility.
 - For write-heavy publishers, verify the DuckDB client version is one MotherDuck supports before relying on checkpoint or concurrent-write behavior during share-update workflows.
-- `INCLUDE_PATTERN` selects whole tables and views; never describe it as row- or column-level security. It works on native MotherDuck and fully managed DuckLake sources.
+- Include patterns work on native MotherDuck and fully managed DuckLake. On filtered DuckLake shares consumers lose time travel and metadata functions including the change feed. If history is required, have the producer publish an approved history table.
 - For row filtering, hidden columns, or masked values, add secure views to the share: `CREATE SHARE ... WITH SECURE VIEW REPLACES <table> AS (SELECT ...)` or `ALTER SHARE ... ADD [OR REPLACE] SECURE VIEW`. Key the policy on `current_email()` for people, `current_user` for service accounts, `is_role_in_session('<role>')`, or `session_context('<key>')` when many tenants connect as one service account and a server-minted token context (or embed session `context`) carries the tenant. One share with secure views can replace a set of per-audience shares. They are plan-gated, and managing them in SQL needs a recent DuckDB client and a read-write token; check the current secure-views docs for both.
 - Write secure views with explicit column lists. Wildcards, including those with `EXCLUDE` or `REPLACE`, can expose new source columns. When only secured views should be visible use `INCLUDE_PATTERN ''` and verify the consumer catalog. A table the share exposes without a replacing secure view stays fully readable. Combine `INCLUDE_PATTERN` (which tables) with secure views (which rows and columns) and keep macro schemas and mapping tables outside the pattern.
 - MotherDuck secure views are share policies. DuckDB's own `CREATE SECURE VIEW` is only an optimizer barrier and restricts nothing.

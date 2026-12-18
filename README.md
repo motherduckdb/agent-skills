@@ -100,6 +100,19 @@ Browse the [source skills](skills/) or the [machine-readable catalog](skills/cat
 - **Live queries fail:** verify the MCP server or database connection and its credentials. Skills provide guidance, not account access.
 - **PostgreSQL-only syntax:** use `motherduck-duckdb-sql`. PostgreSQL wire compatibility does not change the SQL dialect.
 
+## Evals
+
+Use the [routing suite](docs/evals.md) to check which skills an agent opens. The [paired benchmark](docs/paired-evals.md) measures whether answers improve with the catalog installed or after a skill edit. Both conditions are scored on the same task outcomes.
+
+Run the [public examples](evals/paired/examples/) and grader checks without a login or model calls.
+
+```bash
+uv run scripts/behavior_eval.py --dataset evals/paired/examples validate
+uv run tests/test_behavior_eval.py
+```
+
+CI checks the fixtures and graders. Live comparisons are opt-in. See [how to add a harder case](docs/paired-evals.md#add-a-harder-case).
+
 ## Contributing
 
 Edit source skills under `skills/`; the `plugins/` directories contain generated packages. See [CONTRIBUTING.md](CONTRIBUTING.md) for checks and package synchronization, [skill authoring](docs/skill-authoring.md) for conventions, and [ARCHITECTURE.md](ARCHITECTURE.md) for catalog rules.

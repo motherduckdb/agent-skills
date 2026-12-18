@@ -1,6 +1,6 @@
 ---
 name: motherduck-security-governance
-description: Design or audit MotherDuck roles, share policies, isolation, AI residency, Agent Chat web search and Terraform or Blueprints ownership.
+description: Design or audit MotherDuck permissions, SCIM role changes, tenant isolation, AI residency, Agent Chat web search and Terraform or Blueprints ownership.
 argument-hint: [security-question]
 license: MIT
 ---
@@ -19,7 +19,9 @@ license: MIT
 - Prefer service accounts for production systems, not personal tokens.
 - In Terraform and Blueprints projects, choose one owner per resource and one tool for the full grant set on each object. Two reconcilers can undo each other’s changes. Review both plans for replacements and authoritative revocations. Verify live grants after deployment. See `references/DEPLOYMENT_OWNERSHIP.md` for ownership and offline checks.
 - For MCP agents, restrict the account's data first. For hosted MCP use a reader with an empty owned database attached as its default, curated shares and a read-scaling token for read-only SQL. Review Flight runs, data sharing, token issuance and other mutating tools separately. Client tool permissions complement database permissions.
-- Enterprise organizations on SCIM can make the IdP the source of truth for user roles (Settings → Authentication): each sync sets a user's roles to exactly what the IdP sends, user roles can't be edited in MotherDuck, users with no role lose access, and service account roles stay in MotherDuck. Linked Enterprise organizations share one login, SSO connection, and SCIM provisioning while keeping separate members, data, and billing.
+- Check **Settings → Authentication** before changing roles. When an Enterprise org uses the IdP as its SCIM role source, sync replaces human roles and MotherDuck blocks manual edits. Manage service account roles in MotherDuck.
+- Check ownership before removing the last IdP role. MotherDuck deprovisions resource owners (access blocked, data retained) and deletes users who own nothing. Check even the default database. Restore a valid role in the IdP before reprovisioning.
+- Linked Enterprise organizations share login, SSO and SCIM provisioning but keep separate members, data and billing.
 - Keep credentials in backend-controlled secrets, not browsers or hardcoded notebooks.
 - Only the database owner can write. There is no write grant. For team changes, use a reviewed pipeline or a narrowly scoped Flight owned by the writer. Keep the writer's credentials out of users' hands. Shares give read access only. Pick the archetype in `references/ACCESS_CONTROL_SETUPS.md` before writing grants.
 - For answer or review requests, report the current and proposed access without changing it. For configuration, use the authorized management path. Verify effective grants with `SHOW` statements and test as a real reader. Check inherited roles and unintended access before broadening or revoking grants.

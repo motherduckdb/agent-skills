@@ -1,0 +1,16 @@
+{
+  "astra": {"harness": "codex", "model": "gpt-6.3-astra", "effort": "xhigh"},
+  "fable": {"harness": "claude", "model": "claude-fable-5-2", "effort": "high"},
+  "haiku-low": {"harness": "claude", "model": "claude-haiku-5-5", "effort": "low"},
+  "haiku-medium": {"harness": "claude", "model": "claude-haiku-5-5", "effort": "medium"},
+  "haiku-high": {"harness": "claude", "model": "claude-haiku-5-5", "effort": "high"},
+  "sonnet-low": {"harness": "claude", "model": "claude-sonnet-5-5", "effort": "low"},
+  "sonnet-medium": {"harness": "claude", "model": "claude-sonnet-5-5", "effort": "medium"},
+  "sonnet-high": {"harness": "claude", "model": "claude-sonnet-5-5", "effort": "high"},
+  "sol-low": {"harness": "codex", "model": "gpt-6.2-sol", "effort": "low"},
+  "sol-medium": {"harness": "codex", "model": "gpt-6.2-sol", "effort": "medium"},
+  "sol-high": {"harness": "codex", "model": "gpt-6.2-sol", "effort": "high"},
+  "luna-low": {"harness": "codex", "model": "gpt-6-luna", "effort": "low"},
+  "luna-medium": {"harness": "codex", "model": "gpt-6-luna", "effort": "medium"},
+  "luna-high": {"harness": "codex", "model": "gpt-6-luna", "effort": "high"}
+}

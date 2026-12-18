@@ -19,6 +19,16 @@ def main() -> None:
             INSERT INTO {queue}
             SELECT order_id, payload.event_type::VARCHAR FROM inserted
         """)
+        # A local-file import can preserve the rows while omitting the trigger.
+        # Check the definition as well as the transactional behavior below.
+        definitions = conn.execute(
+            """SELECT sql FROM duckdb_triggers()
+               WHERE database_name = ? AND schema_name = 'main'
+                 AND table_name = 'orders' AND trigger_name = 'enqueue_orders'""",
+            [session.database_name("demo")],
+        ).fetchall()
+        if len(definitions) != 1 or not definitions[0][0]:
+            raise RuntimeError("Missing or ambiguous trigger definition")
 
         # Parse JSON text first. Casting text directly to VARIANT would store a string.
         conn.execute(f"""
