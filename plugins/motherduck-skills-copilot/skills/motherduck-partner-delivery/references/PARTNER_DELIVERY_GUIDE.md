@@ -11,6 +11,7 @@ Use this skill when a consultancy, implementation partner, or multi-client produ
 - Validation Signals (maintainer/reviewer checks)
 - Language focus and starter snippets (TypeScript client config, Python provisioning/validation)
 - Public product anchors (Hypertenancy, read scaling, Dives, shares)
+- Client handover and offboarding
 - Default multi-client pattern
 - What to standardize vs keep client-specific
 - Shares vs Dives vs full apps
@@ -152,6 +153,13 @@ def validate_all_clients(clients: list[dict]) -> list[dict]:
 2. Pick the default architecture.
 3. Standardize provisioning and deployment checklists.
 4. Design the industry-specific data model, schema, and output assets for their use case.
+
+## Client handover and offboarding
+
+- Inventory source ownership, region, refresh jobs, readers, human access and infrastructure state. Agree on acceptance, retention and revocation deadlines. Escalate conflicting deadlines before the cutover.
+- Move the required data, jobs and credentials under client control. A share still depends on the publisher. Validate an independent refresh, dashboard totals and freshness on each reader before switching over.
+- Retire old schedules. Revoke the old tokens, share grants, role memberships and individual grants in scope. Check inherited paths. Verify that retired access fails and replacement readers still work. Restart affected clients because [token and role changes can take time to reach existing sessions](https://motherduck.com/docs/key-tasks/service-accounts-guide/manage-service-accounts-and-tokens/).
+- Review the client-specific Terraform plan against the live inventory. Deleting a service account permanently deletes its data. Preserve required records and obtain deletion approval before removing any owner or database.
 
 ## Default Multi-Client Pattern
 

@@ -15,7 +15,7 @@ Use the active remote MotherDuck MCP server or local MotherDuck server to verify
 
 - native MotherDuck storage first
 - `pg_duckdb` when extending an existing PostgreSQL estate is the least disruptive path
-- validate before cutover
+- before importing a local DuckDB file, capture source definitions with `SELECT database_name, schema_name, table_name, trigger_name, sql FROM duckdb_triggers()`. Import omits triggers. Recreate the intended ones after loading, verify writer compatibility and test a controlled change before cutover
 - port SQL dialect and data types deliberately before performance tuning
 - phased cutover over big-bang replacement
 - remote DuckDB database-file import (`CREATE DATABASE ... FROM 's3://...'`) when the source is already packaged in cloud storage

@@ -1,6 +1,6 @@
 ---
 name: motherduck-explore
-description: Discover MotherDuck databases, shares, tables, columns, grain and join keys when a dataset or workspace is unfamiliar.
+description: Explore unfamiliar MotherDuck tables and shares. Diagnose missing records, duplicate join matches and unexpected row counts.
 argument-hint: [database-or-workspace]
 license: MIT
 ---
@@ -9,7 +9,7 @@ license: MIT
 
 ## Prerequisites
 
-- An established MotherDuck connection (or an active MotherDuck MCP server)
+- Use a live connection for discovery. For a plan or SQL draft, use the supplied schema and state which assumptions still need checking.
 
 ## Default Posture
 
@@ -25,12 +25,14 @@ license: MIT
 
 1. Use `search_catalog` for a business term or `list_tables` with keywords for a known database. For a known table go straight to `list_columns`. When `truncated` is true, narrow the request before concluding an object is absent.
 2. Follow relevant `relatedGuides` by UUID. If expected data is missing check `get_connection_info`, permissions and `list_shares` before assuming the object was deleted. An unattached share requires a separate authorized setup step.
-3. Check types, nullability, comments and join uniqueness. Prefer a small projection or grouped profile over raw sensitive rows. Limit output and bound scan cost separately.
+3. Check types, nullability, comments and key uniqueness. Prefer grouped profiles over raw sensitive rows. Limit output and bound scan cost separately.
+4. For a lookup join, establish one row per base key first. Use a left join and count matches per base row. Within each reporting group, separate missing keys, unmatched non-null keys and multiple matches. Gains and losses can cancel in the total. Confirm effective dates and overlap rules before aggregating.
 
 ## References
 
 Read only the reference sections needed for the current task.
 
+- Run `artifacts/join_coverage.sql` as a read-only DuckDB query for a synthetic example of gaps, overlapping validity windows and duplicated rows. Adapt the inputs and grouping to the actual data.
 - Read `references/EXPLORATION_PLAYBOOK.md` for the full SQL workflow, share discovery patterns, MCP tool guidance, and common exploration mistakes
 
 ## Related Skills

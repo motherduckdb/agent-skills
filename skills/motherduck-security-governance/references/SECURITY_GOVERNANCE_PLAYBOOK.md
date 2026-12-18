@@ -137,7 +137,8 @@ If the user is really asking for a residency guarantee or legal assurance, direc
 - A user's effective permissions are the union of all assigned roles. Revoking one role does not remove access supplied by another.
 - Grant restricted Shares to the lowest role that should receive them. Inheriting roles receive the same grant.
 - A roleless user can sign in but has no data access until a role is assigned.
-- With SCIM role assignment (Enterprise), the IdP is the source of truth for user roles: roles map by name (preset or custom, case-insensitive), each sync replaces a user's roles, a user without any IdP role loses access, and MotherDuck refuses a switch that would leave no active Admin. Service account roles stay managed in MotherDuck. Audit role drift in the IdP, not with `GRANT ROLE`.
+- With [IdP-managed SCIM roles](https://motherduck.com/docs/key-tasks/authenticating-and-connecting-to-motherduck/authenticating-to-motherduck/scim/#users-without-a-role), check role names in each organization. Matching ignores case and skips unknown names. Create missing custom roles before sync. Review the change preview and preserve an active Admin.
+- No matching role means a new user is skipped and a deprovisioned user stays inactive. Losing the last role deprovisions an existing owner (sign-in blocked and tokens revoked, data retained) or deletes a user without resources. Inventory ownership including `my_db`. Correct human mappings in the IdP and verify after sync. Manage service accounts separately in MotherDuck.
 - Public share links sit outside role grants; treat them as a separate exposure path.
 
 Audit the live state before making a governance claim:

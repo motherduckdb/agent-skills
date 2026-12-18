@@ -16,7 +16,7 @@ license: MIT
 - When MotherDuck MCP is available and the SQL answers a business question, call `get_query_guide` first, then read only the relevant Guide topics and validate their claims against the live schema.
 - Write DuckDB SQL, not PostgreSQL SQL, even when using the PG endpoint.
 - Prefer fully qualified `"database"."schema"."table"` names; they are required once more than one database or share is attached.
-- Preserve result grain and check join cardinality before optimizing or materializing a query.
+- Preserve result grain. For independent one-to-many joins, aggregate each child to the parent key before combining totals. For lookups, count matches per base row by reporting group, separating null keys, no match and multiple matches. Keep validity conditions in the left join and confirm date boundaries before reporting.
 - Filter early, aggregate early, and prefer serving tables or summaries for repeated reads. For native `VARIANT` columns, project and cast specific fields early and check scan projections in `EXPLAIN`. Keep the optimizer enabled on MotherDuck.
 - Check for side effects before treating a statement as read-only. Keep data-modifying CTEs at the top level. In a notebook, rerunning a busy cell with Cmd/Ctrl+Enter cancels and restarts it. Earlier statements may already have committed. Verify before replaying writes.
 - Keep SQL obvious, multi-line, and explicit about grain, filters, and output shape.
@@ -24,7 +24,7 @@ license: MIT
 - Check `truncated` and `warning` before interpreting results. Use a SQL aggregate for totals. A returned row count can describe only the preview.
 - Only the database owner's read-write Duckling accepts writes. Keep a transaction on one connection and write one database per transaction. After a timeout check the committed batch before replaying it.
 - Tag long-lived integrations with `custom_user_agent` when the connection path supports it; the tag appears per query in the Duckling Overview and in query history.
-- For classification, scoring, routing, or yes/no judgments over text or images, use `prompt_jev()`: it returns typed probabilities and labels, bills input tokens only, and batches rows. Use `prompt()` for generated text or open extraction with `struct` or `json_schema`. Both are per-row billable calls: test on a small `LIMIT`, store results in a table, and rerun only `NULL` rows.
+- For classification, scoring, routing, or yes/no judgments over text or images, use `prompt_jev()`: it returns typed probabilities and labels, bills input tokens only, and batches rows. Use `prompt()` for generated text or open extraction with `struct` or `json_schema`. Both bill per row. Test on a small `LIMIT`. Cache successful results by input revision and prompt or schema version. Process missing, changed or failed rows and exclude stale outputs.
 
 ## Workflow
 

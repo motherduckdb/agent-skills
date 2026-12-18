@@ -141,6 +141,12 @@ def main() -> None:
                 if events != {"acme": {"search", "checkout"}, "globex": {"signup", "invoice_paid"}}:
                     raise RuntimeError("Tenant fixture routed to the wrong database")
             print(f"Passed standalone example: {target.slug}")
+        coverage = install_artifacts(root, "motherduck-explore") / "join_coverage.sql"
+        with duckdb.connect() as conn:
+            rows = conn.execute(coverage.read_text()).fetchall()
+        if rows != [("existing", 1, 0, 0, 1, 0), ("new", 3, 1, 1, 0, 1)]:
+            raise RuntimeError(f"Incorrect join coverage across effective dates: {rows}")
+        print("Passed join coverage and validity boundary checks")
         check_generated_dive(root, env)
         check_blueprint(root)
 

@@ -163,7 +163,7 @@
   },
   "motherduck-connect": {
     "name": "motherduck-connect",
-    "description": "Set up or troubleshoot MotherDuck clients, MCP connections, authentication, writer concurrency, read scaling and connection pools.",
+    "description": "Configure MotherDuck clients, MCP and authentication. Troubleshoot attach modes, timeouts, writer concurrency, read scaling and pools.",
     "layer": "utility",
     "depends_on": [],
     "references": [
@@ -356,7 +356,9 @@
       "https://motherduck.com/docs/concepts/compute/reads-and-writes/",
       "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/create-trigger/",
       "https://motherduck.com/docs/sql-reference/duckdb-sql-reference/variant/",
-      "https://motherduck.com/docs/about-motherduck/release-notes/"
+      "https://motherduck.com/docs/about-motherduck/release-notes/",
+      "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/copy-database/",
+      "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/create-database/"
     ],
     "needs_live_discovery": false
   },
@@ -384,7 +386,8 @@
       "https://motherduck.com/docs/concepts/compute/reads-and-writes/",
       "https://motherduck.com/docs/about-motherduck/release-notes/",
       "https://motherduck.com/docs/sql-reference/duckdb-sql-reference/variant/",
-      "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/create-trigger/"
+      "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/create-trigger/",
+      "https://motherduck.com/docs/key-tasks/sharing-data/table-level-security/"
     ],
     "needs_live_discovery": false
   },
@@ -421,13 +424,15 @@
   },
   "motherduck-explore": {
     "name": "motherduck-explore",
-    "description": "Discover MotherDuck databases, shares, tables, columns, grain and join keys when a dataset or workspace is unfamiliar.",
+    "description": "Explore unfamiliar MotherDuck tables and shares. Diagnose missing records, duplicate join matches and unexpected row counts.",
     "layer": "utility",
     "depends_on": [],
     "references": [
       "references/EXPLORATION_PLAYBOOK.md"
     ],
-    "artifacts": [],
+    "artifacts": [
+      "artifacts/join_coverage.sql"
+    ],
     "source_docs": [
       "https://motherduck.com/docs/key-tasks/sharing-data/sharing-overview/",
       "https://motherduck.com/docs/sql-reference/duckdb-sql-reference/",
@@ -437,7 +442,7 @@
   },
   "motherduck-load-data": {
     "name": "motherduck-load-data",
-    "description": "Bulk load files, cloud storage, dataframes or external tables into MotherDuck, including repeatable partition imports.",
+    "description": "Import files, whole DuckDB databases, cloud partitions, dataframes or external tables into MotherDuck and validate the load.",
     "layer": "workflow",
     "depends_on": [
       "motherduck-connect",
@@ -459,13 +464,15 @@
       "https://motherduck.com/docs/integrations/cloud-storage/microsoft-fabric-onelake/",
       "https://motherduck.com/docs/concepts/compute/reads-and-writes/",
       "https://motherduck.com/docs/sql-reference/duckdb-sql-reference/variant/",
-      "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/create-trigger/"
+      "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/create-trigger/",
+      "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/copy-database/",
+      "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/create-database/"
     ],
     "needs_live_discovery": false
   },
   "motherduck-manage-guides": {
     "name": "motherduck-manage-guides",
-    "description": "Read, write, version and share MotherDuck Guides for business definitions, join rules and reusable warehouse conventions.",
+    "description": "Create, version, share or audit access to MotherDuck Guides for business definitions, join rules and reusable conventions.",
     "layer": "workflow",
     "depends_on": [
       "motherduck-explore",
@@ -518,7 +525,8 @@
       "https://motherduck.com/docs/about-motherduck/cloud-regions/",
       "https://motherduck.com/docs/key-tasks/guides/",
       "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/create-database/",
-      "https://motherduck.com/docs/key-tasks/authenticating-and-connecting-to-motherduck/read-scaling/"
+      "https://motherduck.com/docs/key-tasks/authenticating-and-connecting-to-motherduck/read-scaling/",
+      "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/create-trigger/"
     ],
     "needs_live_discovery": true
   },
@@ -545,7 +553,7 @@
   },
   "motherduck-partner-delivery": {
     "name": "motherduck-partner-delivery",
-    "description": "Standardize MotherDuck delivery for consultancies and agencies across client engagements with reusable provisioning, isolation, and handoff patterns.",
+    "description": "Plan or implement MotherDuck agency and consultancy deployments, client isolation, handover and offboarding.",
     "layer": "use-case",
     "depends_on": [
       "motherduck-connect",
@@ -576,7 +584,8 @@
       "https://motherduck.com/docs/key-tasks/managing-organizations/managing-roles/",
       "https://motherduck.com/docs/key-tasks/guides/",
       "https://motherduck.com/trust-and-security/",
-      "https://motherduck.com/docs/integrations/dev-tools/terraform/"
+      "https://motherduck.com/docs/integrations/dev-tools/terraform/",
+      "https://motherduck.com/docs/key-tasks/service-accounts-guide/manage-service-accounts-and-tokens/"
     ],
     "needs_live_discovery": true
   },
@@ -661,7 +670,7 @@
   },
   "motherduck-security-governance": {
     "name": "motherduck-security-governance",
-    "description": "Design or audit MotherDuck roles, share policies, isolation, AI residency, Agent Chat web search and Terraform or Blueprints ownership.",
+    "description": "Design or audit MotherDuck permissions, SCIM role changes, tenant isolation, AI residency, Agent Chat web search and Terraform or Blueprints ownership.",
     "layer": "workflow",
     "depends_on": [
       "motherduck-connect",
@@ -695,13 +704,14 @@
       "https://github.com/motherduckdb/terraform-provider-motherduck/blob/main/docs/guides/deployment-model.md",
       "https://github.com/motherduckdb/terraform-provider-motherduck/blob/main/docs/guides/automation.md",
       "https://motherduck.com/docs/about-motherduck/ai-and-your-data/",
-      "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/guides/grant-read-on-guide/"
+      "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/guides/grant-read-on-guide/",
+      "https://motherduck.com/docs/key-tasks/authenticating-and-connecting-to-motherduck/authenticating-to-motherduck/scim/"
     ],
     "needs_live_discovery": false
   },
   "motherduck-share-data": {
     "name": "motherduck-share-data",
-    "description": "Create, consume, or manage MotherDuck data shares, including audience grants, table filters, and refresh policy.",
+    "description": "Create, grant, refresh or copy MotherDuck shares. Diagnose filtered shares, secure views and consumer access.",
     "layer": "workflow",
     "depends_on": [
       "motherduck-connect",
@@ -720,7 +730,10 @@
       "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/update-share/",
       "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/refresh-database/",
       "https://motherduck.com/docs/key-tasks/sharing-data/secure-views/",
-      "https://motherduck.com/docs/key-tasks/sharing-data/session-context/"
+      "https://motherduck.com/docs/key-tasks/sharing-data/session-context/",
+      "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/copy-database/",
+      "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/create-database/",
+      "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/copy-database-overwrite/"
     ],
     "needs_live_discovery": false
   }

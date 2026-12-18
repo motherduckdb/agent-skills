@@ -225,7 +225,7 @@ LIMIT 20;
 ## Key Rules
 
 - Explore top-down: databases, then tables, then columns.
-- Run `SUMMARIZE` before writing analytical queries.
+- Use `SUMMARIZE` when a column profile is needed. Its approximate distinct count cannot establish key uniqueness.
 - Use fully qualified table names.
 - Check shared databases before concluding data is unavailable.
 - Read table and column comments.
