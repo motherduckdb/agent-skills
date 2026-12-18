@@ -2,6 +2,39 @@
 
 Customer-facing release notes for MotherDuck Skills. Each section becomes the GitHub release notes for its tag, and editing a published section updates that release when the change merges to `main`.
 
+## 3.8.0
+
+### Highlights
+
+- **Check access before removing the last SCIM role.** When your identity provider manages roles, MotherDuck blocks an owner's access and retains their data. It deletes users who own no resources. The skills now prompt agents to check ownership first, including the default database. [#79](https://github.com/motherduckdb/agent-skills/pull/79)
+- **Catch missing and duplicated rows even when totals look right.** Run the new [join coverage example](https://github.com/motherduckdb/agent-skills/blob/v3.8.0/skills/motherduck-explore/artifacts/join_coverage.sql) to distinguish missing keys, gaps and overlapping price windows by reporting group. [#79](https://github.com/motherduckdb/agent-skills/pull/79)
+
+### Features
+
+- Compare answers with and without MotherDuck skills or test an edit against a second checkout. The [paired evals](https://github.com/motherduckdb/agent-skills/blob/v3.8.0/docs/paired-evals.md) show which tasks improved, which regressed and where critical errors occurred. [#79](https://github.com/motherduckdb/agent-skills/pull/79)
+
+### Bug Fixes
+
+- Copy the visible data from a filtered share with plain `COPY FROM DATABASE`. The updated guidance explains why a zero-copy clone fails even when you use a share URL, and when a filtered DuckLake share hides history. [#79](https://github.com/motherduckdb/agent-skills/pull/79)
+- Check trigger definitions before and after a local DuckDB file import. The rows can arrive without their triggers. Recreate the intended triggers and test a write before cutover. [#79](https://github.com/motherduckdb/agent-skills/pull/79)
+- Open an isolated job with `md:<db>?attach_mode=single`. Opening `md:<db>` directly still loads the saved workspace, where attachment changes can affect other sessions. [#79](https://github.com/motherduckdb/agent-skills/pull/79)
+
+### Maintenance
+
+- Agents now check inherited Guide access, distinguish Dive access from permission to read the data or run a Flight, and verify that a client can refresh its data before retiring agency credentials. [#79](https://github.com/motherduckdb/agent-skills/pull/79)
+
+### Tooling and Release
+
+- Seven [public examples](https://github.com/motherduckdb/agent-skills/tree/v3.8.0/evals/paired/examples) cover SQL, structured answers, simulated actions, advice and unrelated questions. CI checks the examples and graders offline. Live model comparisons are opt-in. [#79](https://github.com/motherduckdb/agent-skills/pull/79)
+
+### Compatibility
+
+- All 24 skill names and layers are unchanged. The eval harness runs from a repository checkout and adds no dependencies to installed skills. See the [upgrade notes for your agent](https://github.com/motherduckdb/agent-skills/blob/v3.8.0/docs/install-matrix.md#updates). [#79](https://github.com/motherduckdb/agent-skills/pull/79)
+
+### Verification
+
+- The [catalog and plugin checks](https://github.com/motherduckdb/agent-skills/actions/runs/50308813275) passed, including the offline eval tests, runnable examples and Gemini extension build. [#79](https://github.com/motherduckdb/agent-skills/pull/79)
+
 ## 3.7.0
 
 ### Highlights
