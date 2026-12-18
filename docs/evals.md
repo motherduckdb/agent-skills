@@ -1,5 +1,14 @@
 # Skill Evals
 
+| Question | What to run |
+|---|---|
+| Did the agent open an expected skill and follow its guidance? | The [routing regression suite](../evals/golden_tasks.json) below |
+| Is the answer better with skills installed? | The [paired behavior benchmark](paired-evals.md) |
+| Does an edit help compared with another checkout? | The [catalog comparison](paired-evals.md#compare-two-catalogs) |
+| How do we cover a new failure? | [Add a harder case](paired-evals.md#add-a-harder-case) and validate the [public fixtures](../evals/paired/examples/) |
+
+Routing is required to pass the public regression suite. A paired benchmark instead scores answers identically in both conditions and records skill use separately. Keep the two scores separate.
+
 The golden eval set checks the catalog end to end on real agent harnesses. Each task is a realistic request with:
 
 - `expect_skills`: the skills an agent may load to handle it (routing passes if it loads any of them)
@@ -37,4 +46,4 @@ Compare against an earlier report with `--baseline <report.json>`. The `flips` b
 - When adding a skill or a launch to the catalog, add at least one task that routes to it and checks its key contract.
 - Across model families before a release: at least Claude Code plus one of Codex or Gemini CLI.
 
-Runs cost model usage (a full Claude run of 20 tasks × 2 is a few dollars) and are not part of CI.
+Live routing trials consume provider usage and run outside CI. CI validates the task definitions and exercises the paired graders offline.

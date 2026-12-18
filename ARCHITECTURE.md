@@ -112,6 +112,8 @@ The repo-level machine-readable index is `skills/catalog.json`, which maps skill
 - `plugins/motherduck-skills-claude/skills`
 - the Claude-specific `argument-hint` augmentation applied during sync
 
+`scripts/behavior_eval.py` runs [paired outcome evaluations](docs/paired-evals.md). The runner stages only the selected skill tree, supplies identical public task inputs, and keeps expected outcomes and grading outside the agent workspace. CI exercises `evals/paired/examples/` and `tests/test_behavior_eval.py` without model calls. Neither benchmark fixtures nor trial records ship with skills.
+
 `scripts/test_codex_use_cases.py` is the runtime structure layer for:
 
 - full use-case generation through the installed Codex plugin

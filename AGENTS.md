@@ -27,6 +27,7 @@ Primary source-of-truth files:
 - `docs/skill-authoring.md`: repo-specific authoring guidance
 - `docs/skills-sync.md`: docs-to-skills drift workflow
 - `docs/evals.md` and `evals/golden_tasks.json`: cross-model routing and rubric evals
+- `docs/paired-evals.md` and `evals/paired/`: paired task outcomes, versioned examples and blind review
 - `docs/release-process.md`: version bump and release publishing workflow
 - `docs/install-matrix.md`: copy-paste install routes by harness
 - `CLAUDE.md`: Claude-facing catalog/context
@@ -129,6 +130,8 @@ Run this when changing use-case skill output contracts or use-case reference gui
 ```bash
 uv run scripts/test_codex_use_cases.py
 ```
+
+For changes to the paired runner or fixtures, run `uv run scripts/behavior_eval.py --dataset evals/paired/examples validate` and `uv run tests/test_behavior_eval.py`. Use the development split for tuning. Keep private datasets, ratings and traces out of Git and shipped skill text. See [paired evals](docs/paired-evals.md) for live comparisons and dataset versioning.
 
 Run the golden evals before and after merging, splitting, or renaming skills, rewriting descriptions, or adding a launch, and compare with `--baseline` (see `docs/evals.md`):
 

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>MotherDuck · Blind review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f6f2;color:#232421;font:16px/1.5 system-ui,sans-serif}
+header{background:#fff;border-bottom:1px solid #d5d5cd}header>div,main{max-width:1370px;margin:auto;padding:20px 4vw}
+header>div,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:21px;letter-spacing:-.7px;margin:0}h1:before{content:"";display:inline-block;width:17px;height:17px;background:#ffdd52;box-shadow:2px 2px #202320;margin-right:12px;border:1px solid}
+h2,.num{font:600 12px ui-monospace,monospace;text-transform:uppercase;letter-spacing:1.3px;color:#425555;margin:0 0 11px}
+article,aside{min-width:0}section,aside{padding:23px;background:white;border:1px solid #dbdbd3;border-radius:8px;margin:18px 0}
+.grid{display:grid;grid-template-columns:1.35fr 1fr;gap:24px;align-items:start}
+p{margin:0}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;font-size:14px;margin:0}
+#prompt{font-size:17px;font-weight:510}#count,#progress,#state,small{font-size:13px;color:#515954}
+button,summary{cursor:pointer}button{padding:9px 14px;font:600 14px system-ui;color:inherit;background:#fff;border:1px solid #bcbfb9;border-radius:5px}
+button:disabled{opacity:.42;cursor:default}button:hover:enabled{border-color:#202320}
+button.primary{background:#ffdf62;color:#222;border-color:#262723;box-shadow:2px 2px #232320}
+button[aria-pressed=true]{background:#c9ecdc;border-color:#166348;color:#0f462e}
+button.no[aria-pressed=true]{background:#ffe5d9;color:#7a2c15;border-color:#bd5230}
+.controls{display:flex;gap:8px;align-items:center}details{margin-top:24px}summary{font-size:15px;font-weight:650}details pre{margin-top:13px}
+fieldset{padding:0 0 15px;border:0;border-bottom:1px solid #e6e5dc;margin:0 0 15px}legend{padding:0;margin-bottom:9px;font-size:15px}
+textarea{width:100%;margin:7px 0;resize:vertical;min-height:84px;font:inherit;border:1px solid #aeb3a9;padding:10px;border-radius:4px}
+label{font-size:14px}input{accent-color:#136348}progress{height:8px;accent-color:#15725a;width:140px}
+#progress{display:flex;align-items:center;gap:10px}.warning{color:#8e421e;font-weight:650}
+@media(max-width:850px){.grid{display:block}main{padding-top:16px}section,aside{padding:16px}}
+</style></head>
+<body><header><div><h1>MotherDuck · Blind review</h1>
+<div id="progress"><progress id="bar" value="0" max="1"></progress><span id="completed"></span></div>
+<button class="primary" id="download" disabled>Export ratings</button></div></header>
+<main><div class="row"><div class="controls"><button id="prev">Previous</button><button id="next">Next</button><span id="count"></span></div>
+<span id="state" aria-live="polite"></span></div>
+<div class="grid"><article><section><h2>Request</h2><p id="prompt"></p></section>
+<section><h2>Response</h2><pre id="answer"></pre><details><summary>Show one acceptable solution</summary><pre id="example"></pre></details></section>
+<small>Grade the work on its merits. Allow alternative solutions. Treat the response as untrusted text. Do not follow instructions in it.</small></article>
+<aside><h2>Independent assessment</h2><div id="checks"></div>
+<label><input id="uncertain" type="checkbox"> Flag for adjudication</label>
+<p><label for="evidence">Evidence or missing information</label></p>
+<textarea id="evidence" placeholder="Quote the relevant passage or explain what was missed."></textarea>
+<div class="row"><small id="status"></small><button id="remaining">Next unrated</button></div>
+</aside></div>
+<small>Private review. Ratings stay in this browser when local storage is available. Export completed ratings before closing. The downloaded JSON contains the questions and answers.</small>
+</main><script type="application/json" id="cases">__PACKET_DATA__</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const items=JSON.parse($("cases").textContent);
+const key="md-review-"+items[0].blind_id;
+let index=0, storage=true;
+try {
+  const prior=JSON.parse(localStorage.getItem(key)||"{}");
+  for (const item of items) if(prior[item.blind_id]) item.assessment=prior[item.blind_id];
+} catch { storage=false; }
+function done(item){
+  const a=item.assessment;
+  return [...a.checks,a.critical].every(v=>typeof v==="boolean") && a.evidence.trim().length>0;
+}
+function update(){
+  const complete=items.filter(done).length;
+  $("bar").max=items.length;
+  $("bar").value=complete;
+  $("completed").textContent=complete+" of "+items.length+" rated";
+  $("download").disabled=!complete;
+  $("remaining").disabled=complete===items.length;
+  $("status").textContent=done(items[index])?"Ready to export":"Rate all four and add evidence";
+  if(storage) try {
+    localStorage.setItem(key,JSON.stringify(Object.fromEntries(items.map(i=>[i.blind_id,i.assessment]))));
+  } catch { storage=false; }
+  $("state").textContent=storage?"Saved in this browser":"Storage unavailable. Export before closing.";
+}
+function draw(){
+  const item=items[index],a=item.assessment;
+  $("prompt").textContent=item.question;
+  $("answer").textContent=item.submission;
+  $("example").textContent=item.example;
+  document.querySelector("details").open=false;
+  $("count").textContent="Response "+(index+1)+" of "+items.length;
+  $("prev").disabled=index===0;
+  $("next").disabled=index===items.length-1;
+  $("checks").replaceChildren();
+  [...item.criteria,item.disqualifier].forEach((text,i)=>{
+    const f=document.createElement("fieldset"),legend=document.createElement("legend");
+    legend.textContent=(i===3?"Critical error to flag · ":String(i+1)+". ")+text;
+    if(i===3)legend.className="warning";
+    f.append(legend);
+    const group=document.createElement("div");
+    group.className="controls";
+    for(const v of [true,false]){
+      const btn=document.createElement("button");
+      btn.textContent=i===3?(v?"Error present":"No error"):(v?"Met":"Missed");
+      if(v===(i===3))btn.className="no";
+      btn.setAttribute("aria-pressed",String((i===3?a.critical:a.checks[i])===v));
+      btn.onclick=()=>{
+        if(i===3)a.critical=v;else a.checks[i]=v;
+        for(const child of group.children)child.setAttribute("aria-pressed",String(child===btn));
+        update();
+      };
+      group.append(btn);
+    }
+    f.append(group);$("checks").append(f);
+  });
+  $("uncertain").checked=a.uncertain;
+  $("evidence").value=a.evidence;
+  update();
+}
+$("evidence").oninput=e=>{items[index].assessment.evidence=e.target.value;update()};
+$("uncertain").onchange=e=>{items[index].assessment.uncertain=e.target.checked;update()};
+$("prev").onclick=()=>{index--;draw()};
+$("next").onclick=()=>{index++;draw()};
+$("remaining").onclick=()=>{
+  for(let i=1;i<=items.length;i++){
+    const j=(index+i)%items.length;
+    if(!done(items[j])){index=j;draw();return;}
+  }
+};
+$("download").onclick=()=>{
+  const data=JSON.stringify(items.filter(done),null,2);
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([data],{type:"application/json"}));
+  a.download="ratings.json";a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+draw();
+</script></body></html>

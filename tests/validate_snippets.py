@@ -358,6 +358,7 @@ def discover_markdown_files() -> list[Path]:
         path
         for path in sorted(ROOT.rglob("*.md"))
         if not any(part.startswith(".") for part in path.relative_to(ROOT).parts)
+        and path.relative_to(ROOT).parts[:2] not in {("evals", "private"), ("evals", "runs")}
         and "node_modules" not in path.parts
     ]
 
