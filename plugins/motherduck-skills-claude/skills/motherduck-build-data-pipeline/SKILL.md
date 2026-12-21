@@ -24,7 +24,7 @@ Use the active remote MotherDuck MCP server or local MotherDuck server to verify
 - MotherDuck CLI for Flight source and large file-shaped output when the agent has a shell; MCP for chat-only operation
 - a `flights` Guide for reusable scheduling, naming, secret, and ingestion conventions when the organization has them
 - Flights sized to their Python work (`F4` when the job mostly sends SQL) and instrumented for the Flight Explainer so each run shows step status and the failing step
-- AI enrichment (classification with `prompt_jev()`, extraction with `prompt()`) as an incremental transform step that writes results to a table, never recomputed at read time
+- Materialize AI enrichment in the pipeline. Classify with `prompt_jev()` or extract with `prompt()`. Reuse a success only for the same row key, input revision and extraction version (prompt, schema and any chosen model or labels). Process missing, changed and failed rows in bounded batches. Serve only current matches. See [the offline cache example](artifacts/enrichment_cache.sql).
 
 ## Workflow
 
@@ -51,7 +51,7 @@ For a full engagement, cover the following as relevant to the request:
 - the serving tables or views
 - the validation checks
 
-For explicit structured JSON requests, read [the output contract](references/EXECUTION_REFERENCE.md#structured-output). Otherwise use the format that fits the requested deliverable.
+For explicit JSON requests, return raw JSON in the requested schema. Use the [default JSON contract](references/EXECUTION_REFERENCE.md#structured-output) for a full plan when no schema was supplied.
 
 ## References
 

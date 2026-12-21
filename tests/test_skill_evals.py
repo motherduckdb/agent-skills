@@ -40,6 +40,21 @@ class CodexReadsTest(unittest.TestCase):
                 self.assertEqual(_codex_reads(command, self.known), set())
 
 
+class FlightStatusTest(unittest.TestCase):
+    def test_only_the_callers_specific_run(self):
+        task = next(t for t in load_tasks()["tasks"] if t["id"] == "flight-caller-status")
+
+        def passes(sql):
+            answer = f"Run 37. {sql} Ask the owner to check delivery. RUN excludes MD_LIST_FLIGHT_RUNS()."
+            return grade(task, 1, RunOutput(answer, ["motherduck-create-flight"], 1, 0)).passed
+
+        query = "SELECT status FROM MD_GET_FLIGHT_RUN(flight_id := '<uuid>', run_number := 37);"
+        self.assertTrue(passes(query))
+        self.assertFalse(passes(query.replace("37", "38")))
+        self.assertFalse(passes("SELECT * FROM MD_LIST_FLIGHT_RUNS('<uuid>');"))
+        self.assertFalse(passes(query + " SELECT * FROM MD_GET_FLIGHT_LOGS('<uuid>', 37);"))
+
+
 class WriterPolicyTest(unittest.TestCase):
     def test_reject_grants_but_allow_explaining_unsupported_syntax(self):
         task = next(t for t in load_tasks()["tasks"] if t["id"] == "who-can-write")

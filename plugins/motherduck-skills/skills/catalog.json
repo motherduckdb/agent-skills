@@ -91,7 +91,8 @@
     "artifacts": [
       "artifacts/pipeline_stage_example.py",
       "artifacts/pipeline_stage_example.ts",
-      "artifacts/_md_example.py"
+      "artifacts/_md_example.py",
+      "artifacts/enrichment_cache.sql"
     ],
     "source_docs": [
       "https://motherduck.com/docs/key-tasks/loading-data-into-motherduck/",
@@ -100,7 +101,9 @@
       "https://motherduck.com/docs/key-tasks/flights/",
       "https://motherduck.com/docs/key-tasks/guides/",
       "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/create-secret/",
-      "https://motherduck.com/docs/concepts/compute/reads-and-writes/"
+      "https://motherduck.com/docs/concepts/compute/reads-and-writes/",
+      "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/ai-functions/prompt/",
+      "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/ai-functions/prompt-jev/"
     ],
     "needs_live_discovery": true
   },
@@ -234,7 +237,8 @@
       "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/dives/use-flight-run/",
       "https://motherduck.com/docs/key-tasks/ai-and-motherduck/ai-in-the-ui/agent-chat/",
       "https://motherduck.com/product/dives/",
-      "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/dives/grant-read-on-dive/"
+      "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/dives/grant-read-on-dive/",
+      "https://motherduck.com/docs/key-tasks/sharing-data/session-context/"
     ],
     "needs_live_discovery": false
   },
@@ -267,7 +271,9 @@
       "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/flights/grant-run-on-flight/",
       "https://motherduck.com/docs/key-tasks/flights/observability/explain-flight-runs/",
       "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/create-trigger/",
-      "https://motherduck.com/docs/key-tasks/flights/managing-flights-as-code/"
+      "https://motherduck.com/docs/key-tasks/flights/managing-flights-as-code/",
+      "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/flights/md-get-flight-run/",
+      "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/flights/md-cancel-flight-run/"
     ],
     "needs_live_discovery": false
   },

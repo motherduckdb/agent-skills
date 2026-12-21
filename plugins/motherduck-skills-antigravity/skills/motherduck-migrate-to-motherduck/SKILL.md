@@ -48,7 +48,7 @@ For a full engagement, cover the following as relevant to the request:
 - the rollback path
 - the first cutover slice
 
-For explicit structured JSON requests, read [the output contract](references/EXECUTION_REFERENCE.md#structured-output). Otherwise use the format that fits the requested deliverable.
+For explicit JSON requests, return raw JSON in the requested schema. Use the [default JSON contract](references/EXECUTION_REFERENCE.md#structured-output) for a full plan when no schema was supplied.
 
 ## References
 

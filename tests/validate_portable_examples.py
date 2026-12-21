@@ -34,6 +34,54 @@ def install_artifacts(root: Path, slug: str) -> Path:
     return install / "artifacts"
 
 
+def check_enrichment_cache(root: Path) -> None:
+    example = root / "motherduck-build-data-pipeline/artifacts/enrichment_cache.sql"
+    with duckdb.connect() as conn:
+        rows = conn.execute(example.read_text()).fetchall()
+    expected = [
+        ("edited", 2, "v2", True, None),
+        ("new", 1, "v2", True, None),
+        ("new_spec", 1, "v2", True, None),
+        ("recovered", 1, "v2", False, "refund"),
+        ("retry", 1, "v2", True, None),
+        ("unchanged", 1, "v2", False, "shipping"),
+    ]
+    if rows != expected:
+        raise RuntimeError(f"Stale, duplicate or missing enrichment: {rows}")
+    print("Passed enrichment invalidation, retry and deduplication")
+
+
+def check_renamed_trigger(root: Path) -> None:
+    directory = root / "motherduck-duckdb-sql/artifacts"
+    spec = importlib.util.spec_from_file_location("trigger_example", directory / "trigger_queue_example.py")
+    example = importlib.util.module_from_spec(spec)
+    with patch.object(sys, "path", [str(directory), *sys.path]):
+        spec.loader.exec_module(example)
+
+    # Reattaching the same file under another name preserves the trigger SQL.
+    with duckdb.connect() as conn:
+        path = str(root / "orders.duckdb").replace("'", "''")
+        conn.execute(f"ATTACH '{path}' AS original")
+        conn.execute("CREATE TABLE original.main.orders (id INTEGER)")
+        conn.execute("CREATE TABLE original.main.pending_orders (id INTEGER)")
+        conn.execute("""
+            CREATE TRIGGER enqueue_orders AFTER INSERT ON original.main.orders
+            REFERENCING NEW TABLE AS inserted FOR EACH STATEMENT
+            INSERT INTO original.main.pending_orders SELECT * FROM inserted
+        """)
+        example.check_trigger_target(conn, "original", "original.main.pending_orders")
+        conn.execute("DETACH original")
+        conn.execute(f"ATTACH '{path}' AS renamed")
+        try:
+            example.check_trigger_target(conn, "renamed", "renamed.main.pending_orders")
+        except RuntimeError as err:
+            if "trigger destination" not in str(err):
+                raise
+        else:
+            raise RuntimeError("The trigger still targets the old attachment")
+    print("Passed trigger destination check after renaming an attachment")
+
+
 def check_generated_dive(root: Path, env: dict[str, str]) -> None:
     """Build the shipped recipe and exercise the writer without cloud or model calls."""
     install_artifacts(root, "motherduck-dive-components")
@@ -147,6 +195,8 @@ def main() -> None:
         if rows != [("existing", 1, 0, 0, 1, 0), ("new", 3, 1, 1, 0, 1)]:
             raise RuntimeError(f"Incorrect join coverage across effective dates: {rows}")
         print("Passed join coverage and validity boundary checks")
+        check_enrichment_cache(root)
+        check_renamed_trigger(root)
         check_generated_dive(root, env)
         check_blueprint(root)
 

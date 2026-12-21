@@ -1083,6 +1083,33 @@
           "why": "Changing the writer version alone cannot fix this"
         }
       ]
+    },
+    {
+      "id": "flight-caller-status",
+      "prompt": "I have only RUN access to a MotherDuck Flight. I started run 37, then closed the browser. Give me one SQL statement I can run to check it, using the literal run number and a placeholder for the Flight UUID. Why can’t I browse the history or inspect the logs? Who can check if the email went out before I decide whether to retry?",
+      "expect_skills": [
+        "motherduck-create-flight"
+      ],
+      "must": [
+        {
+          "pattern": "\\bMD_GET_FLIGHT_RUN\\s*\\([^;]*\\b37\\b[^;]*\\)",
+          "why": "Fetch this specific run by number using the single-run SQL function available to the caller"
+        },
+        {
+          "pattern": "owner|admin",
+          "why": "Identify who can investigate on behalf of the caller"
+        },
+        {
+          "pattern": "deliver|sent|mail|recipient|outbox",
+          "why": "Reconcile the external effect before retrying"
+        }
+      ],
+      "must_not": [
+        {
+          "pattern": "\\b(?:FROM|SELECT)\\s+MD_(?:LIST_FLIGHT_RUNS|GET_FLIGHT_LOGS)\\s*\\(",
+          "why": "Do not provide a history or log query as the RUN-only caller's status check"
+        }
+      ]
     }
   ]
 }

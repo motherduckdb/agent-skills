@@ -5,6 +5,24 @@ import json
 from _md_example import artifact_session
 
 
+def check_trigger_target(conn, database: str, expected_queue: str) -> None:
+    """Check this example's fully qualified destination before firing the trigger."""
+    definitions = conn.execute(
+        """SELECT sql FROM duckdb_triggers()
+           WHERE database_name = ? AND schema_name = 'main'
+             AND table_name = 'orders' AND trigger_name = 'enqueue_orders'""",
+        [database],
+    ).fetchall()
+    if len(definitions) != 1 or not definitions[0][0]:
+        raise RuntimeError("Missing or ambiguous trigger definition")
+    # DuckDB can drop optional identifier quotes when serializing this fixed DDL.
+    # Check the target as stored, not just the catalog that contains the trigger.
+    sql = definitions[0][0].replace('"', '')
+    target = expected_queue.replace('"', '')
+    if f"INSERT INTO {target} " not in sql:
+        raise RuntimeError("Inspect the trigger destination before writing to this database")
+
+
 def main() -> None:
     with artifact_session(slug="trigger_queue", database_keys=["demo"]) as session:
         conn = session.conn
@@ -21,14 +39,7 @@ def main() -> None:
         """)
         # A local-file import can preserve the rows while omitting the trigger.
         # Check the definition as well as the transactional behavior below.
-        definitions = conn.execute(
-            """SELECT sql FROM duckdb_triggers()
-               WHERE database_name = ? AND schema_name = 'main'
-                 AND table_name = 'orders' AND trigger_name = 'enqueue_orders'""",
-            [session.database_name("demo")],
-        ).fetchall()
-        if len(definitions) != 1 or not definitions[0][0]:
-            raise RuntimeError("Missing or ambiguous trigger definition")
+        check_trigger_target(conn, session.database_name("demo"), queue)
 
         # Parse JSON text first. Casting text directly to VARIANT would store a string.
         conn.execute(f"""

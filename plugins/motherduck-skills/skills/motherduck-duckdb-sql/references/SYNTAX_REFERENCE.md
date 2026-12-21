@@ -54,7 +54,8 @@ Check every writer for DuckDB 2.0.1 or later before adding a [trigger](https://m
 - Use one `INSERT`, `UPDATE`, `DELETE` or `MERGE` as the body. Keep referenced objects in the same database. Temporary tables and other databases are rejected.
 - For batches, use `FOR EACH STATEMENT` and read the changed rows through `REFERENCING OLD TABLE` or `NEW TABLE` as appropriate. The statement trigger fires even for zero rows. Selecting from the transition table then queues nothing.
 - Trigger writes commit or roll back with the original statement. External effects such as starting a Flight can survive rollback. See the queue example in this skill.
-- Inventory the source with `SELECT database_name, schema_name, table_name, trigger_name, sql FROM duckdb_triggers()` and compare against the target before allowing writes. Native zero-copy database clones preserve triggers. `COPY FROM DATABASE`, exports and local-file imports omit them. Read-only shares never fire triggers and shares with include patterns or secure views omit them.
+- Inventory the source with `SELECT database_name, schema_name, table_name, trigger_name, sql FROM duckdb_triggers()` and compare against the target before allowing writes. Plain `COPY FROM DATABASE`, exports and local-file imports omit triggers. Read-only shares never fire triggers and shares with include patterns or secure views omit them.
+- Zero-copy `CREATE DATABASE ... FROM` on a native database preserves triggers. A clone or attachment under a new name can leave a body such as `INSERT INTO original.main.audit` pointing at the old name. Review the stored SQL before testing a write. Recreate affected triggers with the correct target in the same database and check where the test row lands. See [trigger limitations](https://motherduck.com/docs/sql-reference/motherduck-sql-reference/create-trigger/#limitations).
 
 ### Querying VARIANT
 

@@ -159,7 +159,7 @@ def validate_all_clients(clients: list[dict]) -> list[dict]:
 - Inventory source ownership, region, refresh jobs, readers, human access and infrastructure state. Agree on acceptance, retention and revocation deadlines. Escalate conflicting deadlines before the cutover.
 - Move the required data, jobs and credentials under client control. A share still depends on the publisher. Validate an independent refresh, dashboard totals and freshness on each reader before switching over.
 - Retire old schedules. Revoke the old tokens, share grants, role memberships and individual grants in scope. Check inherited paths. Verify that retired access fails and replacement readers still work. Restart affected clients because [token and role changes can take time to reach existing sessions](https://motherduck.com/docs/key-tasks/service-accounts-guide/manage-service-accounts-and-tokens/).
-- Review the client-specific Terraform plan against the live inventory. Deleting a service account permanently deletes its data. Preserve required records and obtain deletion approval before removing any owner or database.
+- Review the client-specific Terraform plan against the live inventory. Deleting a service account immediately revokes its tokens and permanently deletes its data. Preserve required records and obtain deletion approval before removing any owner or database.
 
 ## Default Multi-Client Pattern
 

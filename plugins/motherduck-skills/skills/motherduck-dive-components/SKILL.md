@@ -29,6 +29,7 @@ When MotherDuck MCP is available, call `get_dive_guide` before writing Dive code
 | `artifacts/kit/treemap.tsx` | Part-to-whole, grouped, click to zoom |
 | `artifacts/kit/timeline.tsx` | Events in order |
 | `artifacts/kit/datepicker.tsx` | Single date and range picker with presets (an input, not a block) |
+| `artifacts/kit/field.tsx` | Form fields, labels, validation and choice controls |
 | `artifacts/examples/funnel.tsx` | A custom component to copy |
 | `artifacts/assemble.py` | Concatenates the kit, custom files, and your Dive into one `index.tsx` |
 
@@ -80,7 +81,10 @@ For any input, use the form fields in `kit/field.tsx`, modelled on shadcn/ui Fie
 
 A `questions` block asks viewers about a date or a segment the data can't explain. Each answer is a note: `{ kind: 'date' | 'topic', x, grain?, dimension?, value?, category, note }`. Pass a `nav` with `annotate` and `noteFor` to take answers. `withNotes(block, notes)` pins notes to every block that shows that date or value, as markers on line and area charts. `<NotesLine>` lists them under a block, and `<NoteForm>`, built on the form fields, adds one from any chart.
 
-Formats are `count`, `currency`, `pct` (a fraction), `number`, `delta_pct`, `text`, and `row` (read `_format` per row). Set `good: 'down'` on measures where lower is better, so deltas colour by meaning rather than direction.
+Formats are `count`, `currency`, `pct`, `number`, `delta_pct`, `text`, and `row` (read `_format` per row).
+
+- Both `pct` and `delta_pct` multiply by 100. Convert percent units to fractions once, for both current and prior values. A fall from 5% to 4% is a relative change of −20% (`delta_pct` input `-0.20`), or −1 percentage point.
+- For a lower-is-better KPI, use `{ key: 'churn', label: 'Churn', value: 0.04, prior: 0.05, format: 'pct', good: 'down' }` in `items`. Keep the actual sign. The arrow shows direction and the colour shows whether the change is favorable.
 
 Assemble and preview with the MotherDuck CLI:
 
