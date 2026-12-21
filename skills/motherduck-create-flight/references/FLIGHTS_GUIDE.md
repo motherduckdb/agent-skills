@@ -111,7 +111,7 @@ For work that must follow a committed batch, use a [statement trigger](https://m
 
 Have a scheduled Flight read a bounded batch of committed entries. Use stable event IDs for idempotent downstream effects, serialize consumers or claim work atomically, and mark only successful entries done. Reconcile interrupted attempts before retrying. Keep the Flight from writing back to its own triggering table.
 
-If immediate launch is necessary, the trigger body can insert the result of `MD_RUN_FLIGHT` into a launch log. Each firing statement can start a run, even for zero rows. The writer needs Flight run permission. Launch failure can abort the write. A successful launch can race the commit and survives rollback even if the log entry disappears. Reconcile with `MD_LIST_FLIGHT_RUNS` before retrying.
+If immediate launch is necessary, the trigger body can insert the result of `MD_RUN_FLIGHT` into a launch log. Each firing statement can start a run, even for zero rows. The writer needs Flight run permission. Launch failure can abort the write. A successful launch can race the commit and survives rollback even if the log entry disappears. Have the owner or an Admin reconcile `MD_LIST_FLIGHT_RUNS` and downstream effects before retrying.
 
 ## Versioning and Update Semantics
 
@@ -127,7 +127,10 @@ Only consider `MD_CREATE_FLIGHT_FROM_GITHUB` or `MD_UPDATE_FLIGHT_FROM_GITHUB` i
 
 ## Runs, Logs, and Cancellation
 
-Run lifecycle: `PENDING` → `RUNNING` → terminal `SUCCEEDED` | `FAILED` | `CANCELLED` (SQL surface prefixes these with `RUN_STATUS_`). `run_flight` returns immediately with the new run (sequential per-flight `run_number`); poll `get_flight_run` for that exact run when available, otherwise use `list_flight_runs` (newest first). `exit_code` is 0 on success and NULL while in progress. Runs may overlap. Bound parallel extraction, coordinate scheduled and manual writes to the same target, and check the last run and batch watermark before retrying an ambiguous trigger.
+Runs progress from `PENDING` to `RUNNING` and then `SUCCEEDED`, `FAILED` or `CANCELLED`. SQL prefixes these with `RUN_STATUS_`. The exit code is NULL while running and zero on success. A successful submission is asynchronous.
+
+- With the Flight ID and returned `run_number`, poll that specific run via `get_flight_run` or [MD_GET_FLIGHT_RUN](https://motherduck.com/docs/sql-reference/motherduck-sql-reference/flights/md-get-flight-run/). A `RUN` grantee looking up another caller's run can get a not-found error. That does not prove nothing ran.
+- If the response was lost, the owner or an Admin can consult `list_flight_runs`. Match caller, time, effective config and any existing batch key. Runs can overlap, so the newest run alone is insufficient. Reconcile the destination before retrying, including for failed or cancelled runs. If delivery remains uncertain, report that and stop.
 
 - `run_flight(id, config?)` — the optional `config` is a per-run override merged over the stored config (provided keys win, only keys already defined on the flight can be set); the flight itself is unchanged. Use it for backfill dates or one-off parameter changes. Non-secret values only.
 - `get_flight_logs(id, run_number, max_bytes?)` — combined stdout/stderr plus the full run record (status, exit_code, timing) in one call; truncation keeps the tail (`max_bytes` minimum 1024). Logs are available while `RUNNING` and after any terminal status.
@@ -149,7 +152,7 @@ REVOKE RUN ON FLIGHT '<flight_id>' FROM USER "ops-bot";
 - Find roles with `SELECT role_name, role_type FROM md_list_roles()` and a username from an email with `SELECT member_name FROM md_list_role_members('<role>') WHERE email = '<email>'` (non-admins only see roles they belong to). Never guess a username; ask, or grant to a role.
 - Removing someone's access to a Dive does not remove their `run` grant; revoke it separately.
 - Every run uses the owner's token, secrets, and database permissions, whoever starts it. Treat per-run config from grantees as untrusted: validate it in `main()` and bind values as parameters. Config values appear in run history, so keep sensitive values in secrets.
-- Grantees can start runs (including from a Dive) and read the status of runs they started with `MD_GET_FLIGHT_RUN` / `get_flight_run`. They cannot list all runs, read source or logs, use `view_flight_run`, cancel, edit, or delete. Restricted members cannot run Flights even with a grant.
+- [RUN grantees](https://motherduck.com/docs/sql-reference/motherduck-sql-reference/flights/grant-run-on-flight/) can start runs (including from a Dive) and look up their own by number. The grant does not allow listing runs, reading source or logs, using `view_flight_run`, cancelling, editing or deleting. Restricted members cannot run Flights even with a grant.
 - Only the owner can add `RUN` grants. Admins can list and revoke them. Users with no roles, and read-scaling tokens, cannot run Flights even with a grant.
 - `MD_LIST_FLIGHT_RUNS` records who started each run (`started_by_name`), visible to the owner and Admins. `md_list_flight_grantees('<flight_id>'::UUID)` returns grants as a joinable table; cast the id to `UUID` or the function doesn't match. `SHOW GRANTS ON FLIGHT '<flight_id>'` shows the same grants.
 - The UI manages the same grants: **Access** on the Flight's page, or **Manage access** in the Flights list (which has a **Can run** column).
@@ -269,7 +272,7 @@ Avoid: `executemany()` (row-by-row under the hood), many small `INSERT` round-tr
 
 | Symptom | Likely cause |
 | --- | --- |
-| Run `FAILED`, non-zero `exit_code` | Python exception in `main()` — read `get_flight_logs` for the traceback. |
+| Run `FAILED`, non-zero `exit_code` | Check the traceback with `get_flight_logs` when authorized. A caller with only `RUN` should give the run number to the owner for diagnosis. |
 | `ImportError` / `ModuleNotFoundError` | Package missing from `requirements_txt` or version mismatch; fix and `update_flight`. |
 | Fails at `duckdb.connect("md:")` with a version error | Unpinned or unsupported `duckdb`; pin the version `get_flight_guide` names, or the one `https://api.motherduck.com/latest_supported_duckdb_version.txt` returns. |
 | `KeyError` on a secret env var | The secret was not included in `flight_secret_names`, the parameter name differs from the expected uppercase key, or the code chose the wrong namespaced alias. |

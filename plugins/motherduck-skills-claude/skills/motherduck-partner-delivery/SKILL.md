@@ -32,7 +32,8 @@ Use the active remote MotherDuck MCP server or local MotherDuck server to verify
 5. Define the repeatable validation pack for every client environment.
 6. When Guide maintenance is in scope, create or update referenced Guides for standard conventions and client-specific exceptions.
 7. Audit effective grants and region. Test client A's allowed query and client B's exclusion using their reader identities. Record the writer owner, replica cap, freshness target and measured spend per client. Check revocation separately from database deletion.
-8. For handover, prove the client can refresh its own data and run every reader without agency credentials. Obtain acceptance. Revoke obsolete writer and reader tokens, share grants and staff access. Test denial from fresh sessions and recheck client access. Treat deletion as a separate decision subject to retention, explicit authority and a scoped plan.
+8. For handover, map databases, shares, Flights and Dives to their owners. Deleting a service account immediately revokes its tokens and permanently deletes its data. A share still depends on the publisher. Before teardown, reconcile any required independent copies and check the client-specific Terraform plan for unintended deletions.
+9. Prove the client can refresh and read its data without agency credentials. Obtain acceptance. Revoke obsolete writer and reader tokens, share grants and staff access. Test denial from fresh sessions and recheck client access. Treat deletion as a separate decision subject to retention, explicit authority and a scoped plan.
 
 Match execution to the request: answer, review, or planning work returns the requested delivery artifacts; build or change work creates the requested in-scope templates or client assets and validates them. Ask before provisioning additional client environments, destructive changes, or external writes not already authorized.
 
@@ -47,7 +48,7 @@ For a full engagement, cover the following as relevant to the request:
 - the region and isolation posture
 - the client-specific exceptions
 
-For explicit structured JSON requests, read [the output contract](references/EXECUTION_REFERENCE.md#structured-output). Otherwise use the format that fits the requested deliverable.
+For explicit JSON requests, return raw JSON in the requested schema. Use the [default JSON contract](references/EXECUTION_REFERENCE.md#structured-output) for a full plan when no schema was supplied.
 
 ## References
 

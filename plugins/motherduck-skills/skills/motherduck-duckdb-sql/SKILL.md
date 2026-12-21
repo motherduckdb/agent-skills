@@ -22,6 +22,7 @@ license: MIT
 - Native MotherDuck supports `CREATE TRIGGER` and shredded `VARIANT`. Check every writer for a supported DuckDB 2.0.1+ client before adding triggers. Parse JSON text as `::JSON::VARIANT` and use `EXPLAIN` to verify field projections. DuckLake reads the full column. Nested schemas and Quack remain unsupported.
 - A 2.0 database can still reject `NEAREST BY` in views or macros during catalog serialization. Run it inline or materialize the result. Keep data-modifying CTEs at the top level. See the version-sensitive section in `references/SYNTAX_REFERENCE.md`.
 - For trigger side effects, queue work in the same database for a scheduled Flight. A direct `MD_RUN_FLIGHT` call can start before commit and survives rollback. DuckLake 1.1 catalogs migrate automatically and do not support triggers.
+- Before a copy or rename, inspect `SELECT database_name, schema_name, table_name, trigger_name, sql FROM duckdb_triggers()`. Plain `COPY FROM DATABASE` and local file imports omit triggers. A native zero-copy clone keeps them, including old database names in trigger bodies. Recreate affected triggers against the intended target and test a write before cutover.
 - Check whether the statement depends on local files, extension install/load, temporary-table behavior, or other client-only features before claiming it will work in MotherDuck.
 - Treat snapshot, restore, and `UNDROP DATABASE` statements as operational SQL with plan-specific retention behavior, not ordinary analytical syntax.
 - One transaction can read across attached databases but write only one database. Keep dependent writes on one connection. Use a checked handoff between databases instead of promising atomic cross-database publication.
@@ -37,6 +38,7 @@ license: MIT
 2. Write or repair the statement in DuckDB SQL first.
 3. Verify any MotherDuck-only command or server-mode limitation against the current docs.
 4. If the user needs exact syntax or function details, open `references/SYNTAX_REFERENCE.md`.
+5. For SQL-only or JSON-only output, return the requested statement or value directly. Markdown fences and explanatory text break machine consumers.
 
 ## References
 

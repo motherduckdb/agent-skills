@@ -27,7 +27,7 @@ Use the active remote MotherDuck MCP server or local MotherDuck server to verify
 - A filtered Share exposes a curated table/view subset. Secure views on a Share add row filters, hidden columns, and masking keyed on the consumer's identity (`current_user` for a per-customer service account), which can serve a modest number of customers from one database. Keep a database per customer as the default when tenants need independent data lifecycles or contractual isolation. Databases owned by one writer share its compute.
 - Set native `connection_timeout` and bound in-flight queries across all workers. Reuse pools only within the same account, tenant and policy context. Evict idle pools and invalidate them on revocation or credential change. Cap read-scaling replicas by measured p95, queue time and cost. Verify a fresh batch and denied cross-tenant access as actual readers.
 - Embedded Dives are read-only and cannot run Flights; in-app actions go through the backend API. Share the Dive with the embed's target service account first (`GRANT READ ON DIVE`); new Dives are private.
-- For embedded Dives, validate `postMessage` origin/type/payload, use `initial_state` only for JSON-serializable UI state, and keep navigation, export, and persistence policy in the host application.
+- Validate `postMessage` origin, type and payload. Treat `initial_state` and viewer edits as JSON-serializable UI preferences. For a tenant switch, reauthorize on the backend and mint a new embed session scoped to that tenant. Verify that changing a client-side filter alone cannot expose another tenant. Keep navigation, export and persistence policy in the host app.
 
 ## Workflow
 
@@ -58,7 +58,7 @@ For a full engagement, cover the following as relevant to the request:
 - the first implementation slice
 - the validation and rollout plan
 
-For explicit structured JSON requests, read [the output contract](references/EXECUTION_REFERENCE.md#structured-output). Otherwise use the format that fits the requested deliverable.
+For explicit JSON requests, return raw JSON in the requested schema. Use the [default JSON contract](references/EXECUTION_REFERENCE.md#structured-output) for a full plan when no schema was supplied.
 
 ## References
 

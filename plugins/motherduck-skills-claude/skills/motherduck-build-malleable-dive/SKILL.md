@@ -92,7 +92,7 @@ When this skill produces a native DuckDB (`md:`) connection, watermark it with `
 
 ## Output
 
-For a full engagement, show the recipe (sources, marts, catalog, daily plan), how a viewer question starts the Flight via `useRunFlight`, the validated numbers, the saved IDs and URLs, and any unconfirmed grants. For explicit structured JSON requests, read [the output contract](references/EXECUTION_REFERENCE.md#structured-output).
+For a full engagement, show the recipe (sources, marts, catalog, daily plan), how a viewer question starts the Flight via `useRunFlight`, the validated numbers, the saved IDs and URLs, and any unconfirmed grants. For explicit JSON requests, return raw JSON in the requested schema. Use the [default JSON contract](references/EXECUTION_REFERENCE.md#structured-output) for a full plan when no schema was supplied.
 
 ## References
 

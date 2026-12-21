@@ -4,10 +4,7 @@ Read this to run the bundled example, deploy a recipe, or answer an explicit str
 
 ## Structured Output
 
-If the caller explicitly asks for structured JSON, return raw JSON only with no Markdown fences or prose before/after it.
-This is mainly for automated tests, regression checks, or downstream tooling that needs a stable machine-readable shape. Normal human-facing use of the skill can stay in prose unless JSON is explicitly requested.
-
-Use this exact top-level shape when JSON is requested:
+For explicit JSON requests, omit Markdown fences and commentary. A caller-supplied schema takes precedence. For a full use-case plan requested as JSON without a custom schema, use these five top-level keys.
 
 ```json
 {
