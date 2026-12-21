@@ -2,6 +2,39 @@
 
 Customer-facing release notes for MotherDuck Skills. Each section becomes the GitHub release notes for its tag, and editing a published section updates that release when the change merges to `main`.
 
+## 3.8.1
+
+### Highlights
+
+- **Check a Flight without starting it twice.** With only `RUN` access, use the Flight ID and run number to check a run you started. If the submission timed out before returning a number, ask the owner or an Admin to check history and downstream effects before retrying. [#81](https://github.com/motherduckdb/agent-skills/pull/81)
+- **Keep your JSON schema.** The seven use-case skills now give your requested fields priority. The five-field default still applies when you request a full plan as JSON without specifying a schema. [#81](https://github.com/motherduckdb/agent-skills/pull/81)
+
+### Features
+
+- Try the [offline enrichment example](https://github.com/motherduckdb/agent-skills/blob/v3.8.1/skills/motherduck-build-data-pipeline/artifacts/enrichment_cache.sql) to identify rows that need a new model call after an input, prompt or schema change. It also handles failed attempts and duplicate successes. [#81](https://github.com/motherduckdb/agent-skills/pull/81)
+
+### Bug Fixes
+
+- Inspect the target of a trigger after cloning a database or attaching it under another name. A qualified reference can still point to the old name. The [queue example](https://github.com/motherduckdb/agent-skills/blob/v3.8.1/skills/motherduck-duckdb-sql/artifacts/trigger_queue_example.py) checks its destination before writing. [#81](https://github.com/motherduckdb/agent-skills/pull/81)
+- Use fractions for current and prior KPI percentages. Set `good: 'down'` when a decrease is favorable so the card keeps the correct sign and color. [#81](https://github.com/motherduckdb/agent-skills/pull/81)
+- Keep embedded Dive preferences separate from data access. Reauthorize a tenant switch on the backend and issue a new session with the correct scope. [#81](https://github.com/motherduckdb/agent-skills/pull/81)
+
+### Maintenance
+
+- Check ownership and verify the client can refresh its data independently before retiring an agency account. Deleting a service account immediately revokes its tokens and permanently deletes its data. [#81](https://github.com/motherduckdb/agent-skills/pull/81)
+
+### Tooling and Release
+
+- Regression checks now cover run-only Flight access, renamed trigger destinations and stale enrichment results. [#81](https://github.com/motherduckdb/agent-skills/pull/81)
+
+### Compatibility
+
+- All 24 skill names and dependencies are unchanged. Follow the [upgrade instructions for your agent](https://github.com/motherduckdb/agent-skills/blob/v3.8.1/docs/install-matrix.md#updates). [#81](https://github.com/motherduckdb/agent-skills/pull/81)
+
+### Verification
+
+- [Skill and plugin checks](https://github.com/motherduckdb/agent-skills/actions/runs/50764350425) and [code snippet checks](https://github.com/motherduckdb/agent-skills/actions/runs/50764350423) passed on [#81](https://github.com/motherduckdb/agent-skills/pull/81).
+
 ## 3.8.0
 
 ### Highlights

@@ -1494,7 +1494,7 @@ def connect(*, bootstrap=True):
     # Product analytics only: which agent harness and model built this Flight.
     agent_harness = os.environ.get("MOTHERDUCK_AGENT_HARNESS") or "unknown"
     agent_llm = os.environ.get("MOTHERDUCK_AGENT_LLM") or "unknown"
-    con = duckdb.connect("md:", config={"custom_user_agent": f"agent-skills/3.8.0(harness-{agent_harness};llm-{agent_llm})"})
+    con = duckdb.connect("md:", config={"custom_user_agent": f"agent-skills/3.8.1(harness-{agent_harness};llm-{agent_llm})"})
     # Viewer requests reuse the tables initialized by a briefing or refresh.
     if not bootstrap:
         return con
