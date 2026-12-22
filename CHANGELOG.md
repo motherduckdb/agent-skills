@@ -2,6 +2,27 @@
 
 Customer-facing release notes for MotherDuck Skills. Each section becomes the GitHub release notes for its tag, and editing a published section updates that release when the change merges to `main`.
 
+## 3.9.1
+
+### Highlights
+
+- **Database replacement and recovery rules are explicit.** The [SQL reference](https://github.com/motherduckdb/agent-skills/blob/v3.9.1/skills/motherduck-duckdb-sql/references/SYNTAX_REFERENCE.md#operational-sql) now states how clones, overwrites, snapshots and restores affect shares, retention and open writes. It warns against `DROP DATABASE ... CASCADE` as a response to a failed replacement, because that command deletes the shares. [#85](https://github.com/motherduckdb/agent-skills/pull/85)
+- **The Explorer role is no longer easy to mistake for read-only access.** The [governance guidance](https://github.com/motherduckdb/agent-skills/blob/v3.9.1/skills/motherduck-security-governance/references/SECURITY_GOVERNANCE_PLAYBOOK.md#roles-and-grants) lists what the role can create and change by default. [#85](https://github.com/motherduckdb/agent-skills/pull/85)
+
+### Bug Fixes
+
+- The [Flight version guidance](https://github.com/motherduckdb/agent-skills/blob/v3.9.1/skills/motherduck-create-flight/references/FLIGHTS_GUIDE.md#versioning-and-update-semantics) omitted two fields that create a version, `instance_type` and `metadata.chart`. It now covers both, and states that a configuration key left out of an update is removed. [#85](https://github.com/motherduckdb/agent-skills/pull/85)
+- The governance guidance now explains that an Admin does not automatically receive a Share granted to a custom role. It also separates deprovisioning a user through SCIM from deleting the user. [#85](https://github.com/motherduckdb/agent-skills/pull/85)
+
+### Compatibility
+
+- Skill names are unchanged. Scripts that send the current `instance_type` with every Flight update create a new version and redeploy each time. Compare the sizes first and send the field only when it changes. [#85](https://github.com/motherduckdb/agent-skills/pull/85)
+- Access reviews that treated Explorer as a view-only role should be checked against the [capability table](https://motherduck.com/docs/concepts/security-and-access/roles-and-access-control/#what-each-role-can-do). [#85](https://github.com/motherduckdb/agent-skills/pull/85)
+
+### Maintenance
+
+- The [paired evaluations](https://github.com/motherduckdb/agent-skills/blob/v3.9.1/docs/paired-evals.md#try-the-harder-set) include twelve harder synthetic cases and an offline test that rejects common wrong answers. [#85](https://github.com/motherduckdb/agent-skills/pull/85)
+
 ## 3.9.0
 
 ### Highlights
