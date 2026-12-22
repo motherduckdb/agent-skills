@@ -7,5 +7,5 @@ md_pipeline_demo:
       threads: 1
       # The MotherDuck extension reads MOTHERDUCK_TOKEN from the process at startup.
       config_options:
-        custom_user_agent: "agent-skills/3.8.1(harness-{{ env_var('MOTHERDUCK_AGENT_HARNESS', 'unknown') | replace(' ', '-') }};llm-{{ env_var('MOTHERDUCK_AGENT_LLM', 'unknown') | replace(' ', '-') }})"
+        custom_user_agent: "agent-skills/3.9.0(harness-{{ env_var('MOTHERDUCK_AGENT_HARNESS', 'unknown') | replace(' ', '-') }};llm-{{ env_var('MOTHERDUCK_AGENT_LLM', 'unknown') | replace(' ', '-') }})"
   target: dev
