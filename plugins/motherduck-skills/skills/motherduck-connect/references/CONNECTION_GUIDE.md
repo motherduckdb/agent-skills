@@ -339,6 +339,7 @@ For a service or BI client that needs isolated catalog state, open `md:my_databa
 - SSL is required for the PG endpoint.
 - The PG endpoint does not support PostgreSQL-specific features such as `pg_*` functions, indexes, sequences, stored procedures, `LISTEN`/`NOTIFY`, or advisory locks.
 - The PG endpoint does not support local file access or dual execution.
+- The PG endpoint does not support temporary tables, `SET`, `INSTALL` or `LOAD`. A generic PostgreSQL sync or ETL destination that stages through temp tables fails even though it connects. Use the tool's MotherDuck or DuckDB connector, or land files in object storage and load those.
 - The PG endpoint still executes DuckDB SQL; do not rewrite queries into PostgreSQL dialect just because the wire protocol is PostgreSQL-compatible.
 - Nested DuckDB types can be harder to consume through PostgreSQL-compatible clients. Prefer flatter serving views for BI and server-mode embedded dashboards.
 - MotherDuck documents `custom_user_agent` for native DuckDB connections. For PG endpoint clients, use `application_name` when the driver exposes it.

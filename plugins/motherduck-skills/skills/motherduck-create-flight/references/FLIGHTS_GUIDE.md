@@ -284,4 +284,6 @@ Avoid: `executemany()` (row-by-row under the hood), many small `INSERT` round-tr
 | `ModuleNotFoundError: No module named 'motherduck'` | There is no `motherduck` package; use `import duckdb` and `duckdb.connect("md:")`. |
 | Slow startup on every run | Connect with `md:<db>?attach_mode=single` instead of attaching the whole workspace. |
 | `You can only run or modify Flights that you own` | Ask the owner (`owner_name`) to act or grant `run`, or copy the source into a new Flight you own. |
+| Run rejected because a config key is not defined on the Flight | Add the key to the stored `config` with a default (send the full map, since updates replace it), then rerun with the override. |
+| Connect timeout to a source database or API | The source firewall must allow the Flight egress IPs for the organization's region. Find the region with `SELECT region FROM md_user_info();` and the IPs under [connecting to external systems](https://motherduck.com/docs/concepts/compute/flights/#connecting-to-external-systems). Private-only endpoints are not reachable. |
 | Older flight reports empty `config` on runs | Flight predates per-run config overrides; one `update_flight` redeploys it. |

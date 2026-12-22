@@ -18,7 +18,8 @@ license: MIT
 
 - Write DuckDB SQL, not PostgreSQL SQL, even when the client connects through the Postgres endpoint.
 - Prefer fully qualified `"database"."schema"."table"` names; they are required once more than one database or share is attached.
-- Prefer DuckDB-native constructs when they simplify the query: `GROUP BY ALL`, `QUALIFY`, `UNION BY NAME`, `arg_max`, `EXCLUDE`, and `REPLACE`.
+- Prefer DuckDB-native constructs when they simplify the query: `GROUP BY ALL`, `QUALIFY`, `UNION BY NAME`, `arg_max`, `EXCLUDE`, and `REPLACE`. `QUALIFY` does not combine with `GROUP BY ALL`; list the grouping keys.
+- Write `AS` before every column alias. Bare keyword aliases such as `days`, `month`, `any`, `both` and `at` are syntax errors. Read [Common Rejected Syntax](references/SYNTAX_REFERENCE.md#common-rejected-syntax) before retrying a parser or binder error.
 - When porting SQL from another engine, translate functions, date arithmetic, identifier quoting, and type casts explicitly instead of assuming compatibility.
 - Native MotherDuck supports `CREATE TRIGGER` and shredded `VARIANT`. Check every writer for a supported DuckDB 2.0.1+ client before adding triggers. Parse JSON text as `::JSON::VARIANT` and use `EXPLAIN` to verify field projections. DuckLake reads the full column. Nested schemas and Quack remain unsupported.
 - A 2.0 database can still reject `NEAREST BY` in views or macros during catalog serialization. Run it inline or materialize the result. Keep data-modifying CTEs at the top level. See the version-sensitive section in `references/SYNTAX_REFERENCE.md`.

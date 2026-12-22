@@ -9,6 +9,7 @@ Diagnose before tuning: decide whether a slow query is limited by compute, by da
 | Read the Plan | `EXPLAIN`, `EXPLAIN ANALYZE`, warning signs |
 | Use Query History | Columns that explain slowness |
 | Fix the Query | Filters, joins, columns, types, sort order |
+| Rewrite Nested-Loop Joins | `OR`, `CASE`, `LIKE` and mixed-column join conditions |
 | Reduce Data Transfer | Local versus cloud work |
 | Size the Duckling | When a bigger instance is the fix |
 | Concurrency | Writes, read scaling |
@@ -49,6 +50,7 @@ LIMIT 20;
 
 - Keep single-table predicates simple so they push down into the scan; a predicate spanning two tables cannot be pushed down.
 - Filter or pre-aggregate the large side in a subquery before joining.
+- Look for `BLOCKWISE_NL_JOIN` or `NESTED_LOOP_JOIN` in the plan (text plans print `Blockwise Nl Join`). They compare every pair of rows, and a larger Duckling only hides that. See [Rewrite Nested-Loop Joins](#rewrite-nested-loop-joins).
 - Join on keys that are unique on at least one side; deduplicate first when they are not.
 - Select only the columns you need; storage is columnar.
 - Store numbers and timestamps as native types, not text.
@@ -56,6 +58,29 @@ LIMIT 20;
 - Use `LIMIT` or `USING SAMPLE` while exploring.
 - Prefer Parquet for external files so scans prune columns and push down predicates.
 - Materialize expensive results that many readers repeat into a serving table.
+
+## Rewrite Nested-Loop Joins
+
+A hash join needs at least one plain equality between an expression on the left and one on the right. These conditions have none:
+
+- `a.x = b.x OR a.y = b.y`
+- `CASE WHEN ... THEN a.x = b.x ELSE ... END`
+- `a.name LIKE '%' || b.name || '%'`
+- one expression that mixes columns from both sides, such as `a.x - b.x = 0`
+
+Split an `OR` into one equality join per branch. `UNION` keeps each matching pair once:
+
+```sql
+SELECT o.order_id, c.customer_id
+FROM "analytics"."main"."orders" AS o
+JOIN "analytics"."main"."customers" AS c ON o.email = c.email
+UNION
+SELECT o.order_id, c.customer_id
+FROM "analytics"."main"."orders" AS o
+JOIN "analytics"."main"."customers" AS c ON o.phone = c.phone;
+```
+
+Select the unique key of both sides, because `UNION` also removes real duplicate rows. For a left join, add the unmatched left rows after the union. For other conditions, precompute a normalized key on each side or add a selective equality such as tenant or date. `IS NOT DISTINCT FROM` and `coalesce(a.x, '') = coalesce(b.x, '')` still use a hash join. Confirm a hash join in the new plan and compare row counts with the original on a small sample.
 
 ## Reduce Data Transfer
 

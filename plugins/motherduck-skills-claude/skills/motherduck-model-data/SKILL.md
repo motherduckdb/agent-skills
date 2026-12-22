@@ -24,6 +24,7 @@ Use the known source schema and connection. Discover missing types, grain, and j
 - Use `NOT NULL` aggressively; do not assume primary keys or foreign keys are enforced.
 - Reuse an existing dbt, SQLMesh, or repo-local modeling convention when one is already present; create the lightweight scaffold only when there is no established project shape.
 - Separate `raw`, `staging`, and `analytics` lifecycle stages when the project is non-trivial.
+- Default to a full CTAS or dbt `table` build. Move a model to incremental only when measured rebuild time or cost requires it, and state how it handles updated and late rows. In `dbt-duckdb`, replace whole days with `delete+insert` and the date as `unique_key`.
 - Put heavy models that overwrite the same target in one ordered job. Threads share the owner's Duckling. Deduplicate incoming keys before a merge, replay the same partition to check idempotency, and publish only after validation. For separate stage owners read the upstream share and write a physical mart in the downstream owner's database.
 
 ## Workflow

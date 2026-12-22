@@ -1,6 +1,6 @@
 ---
 name: motherduck-query
-description: Write a MotherDuck query in DuckDB SQL, calculate metrics, troubleshoot slow queries or classify data with prompt_jev.
+description: Write, fix or speed up any SQL query on MotherDuck, even a simple one, and classify data with prompt_jev. Use before writing SQL, because MotherDuck rejects some common patterns.
 license: MIT
 ---
 
@@ -21,6 +21,8 @@ license: MIT
 - Check for side effects before treating a statement as read-only. Keep data-modifying CTEs at the top level. In a notebook, rerunning a busy cell with Cmd/Ctrl+Enter cancels and restarts it. Earlier statements may already have committed. Verify before replaying writes.
 - Keep SQL obvious, multi-line, and explicit about grain, filters, and output shape.
 - Use hosted MCP `query` for reads. DDL, DML, `ATTACH`, `DETACH`, snapshot, restore and `SHUTDOWN` operations change state. For `query_rw`, specify the exact change, require write authorization and follow the active tool's confirmation rules. Supply `database` for table operations. Never switch tools to bypass a denial.
+- Hosted MCP `query` and `query_rw` stop at 55 seconds and return at most 2,048 rows or 50,000 characters. Aggregate and filter in SQL. After a timeout reduce the scan or fix the plan instead of resending the same statement. Run longer work from a DuckDB client or a Flight.
+- Write `AS` before every alias, since bare keyword aliases such as `days` or `any` fail. Use explicit `GROUP BY` keys with `QUALIFY`, which rejects `GROUP BY ALL`. Parenthesize a cast before slicing it: `(x::VARCHAR)[1:7]`.
 - Check `truncated` and `warning` before interpreting results. Use a SQL aggregate for totals. A returned row count can describe only the preview.
 - Only the database owner's read-write Duckling accepts writes. Keep a transaction on one connection and write one database per transaction. After a timeout check the committed batch before replaying it.
 - Tag long-lived integrations with `custom_user_agent` when the connection path supports it; the tag appears per query in the Duckling Overview and in query history.

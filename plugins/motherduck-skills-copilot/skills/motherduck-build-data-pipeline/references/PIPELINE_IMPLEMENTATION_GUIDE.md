@@ -398,22 +398,21 @@ Before sharing, make sure the serving tables are curated and documented. Shares 
 Full refreshes work for small-to-medium datasets. For large or frequently updated datasets, use incremental patterns.
 
 ```sql
--- Append new data only
-INSERT INTO "raw"."main"."orders_landing"
-SELECT * FROM read_parquet('s3://bucket/orders/date=2024-03-24/*.parquet')
-WHERE order_date > (SELECT MAX(order_date) FROM "raw"."main"."orders_landing");
+-- Changed rows: keep the latest version per key, then merge.
+-- Safe to replay. Catches status changes and late rows.
+MERGE INTO "raw"."main"."orders_landing" AS t
+USING (
+    SELECT *
+    FROM read_parquet('s3://bucket/orders/latest/*.parquet')
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY order_id ORDER BY updated_at DESC) = 1
+) AS s
+ON t.order_id = s.order_id
+WHEN MATCHED AND s.updated_at > t.updated_at THEN UPDATE
+WHEN NOT MATCHED THEN INSERT;
 
--- Upsert: load into temp table, delete old rows, insert new
-CREATE OR REPLACE TEMP TABLE new_orders AS
-SELECT * FROM read_parquet('s3://bucket/orders/latest/*.parquet');
+-- Incremental aggregation: rebuild the trailing window in one transaction
+BEGIN TRANSACTION;
 
-DELETE FROM "raw"."main"."orders_landing"
-WHERE order_id IN (SELECT order_id FROM new_orders);
-
-INSERT INTO "raw"."main"."orders_landing"
-SELECT * FROM new_orders;
-
--- Incremental aggregation: rebuild only affected date range
 DELETE FROM "analytics"."main"."daily_revenue"
 WHERE order_date >= (SELECT MAX(order_date) - INTERVAL 3 DAY FROM "raw"."main"."orders_landing");
 
@@ -424,7 +423,13 @@ SELECT order_date, region, product_category,
 FROM "analytics"."main"."orders"
 WHERE order_date >= (SELECT MAX(order_date) - INTERVAL 3 DAY FROM "raw"."main"."orders_landing")
 GROUP BY ALL;
+
+COMMIT;
 ```
+
+- Extract by `updated_at` with an overlap window. Filtering on `order_date > max(order_date)` misses later status changes and late rows for a date already loaded.
+- A fixed trailing window misses a change to an older order, such as a refund after a month. Rebuild the distinct `order_date` values touched by the batch, or schedule a periodic full rebuild.
+- In dbt, `insert_overwrite` is not available in `dbt-duckdb`. Replace whole days with `incremental_strategy='delete+insert'` and the date as `unique_key`. Time it against a full `table` build first. A merge that scans the whole target can cost more than a rebuild.
 
 ---
 
