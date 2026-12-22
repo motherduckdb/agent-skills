@@ -12,7 +12,7 @@ def example_user_agent() -> str:
         return re.sub(r"[^A-Za-z0-9._-]+", "-", value).strip("-._") or "unknown"
 
     harness, llm = label("HARNESS"), label("LLM")
-    return f"agent-skills/3.8.1(harness-{harness};llm-{llm})"
+    return f"agent-skills/3.9.0(harness-{harness};llm-{llm})"
 
 
 DEFAULT_DATABASE = "md_skills_pipeline_demo"

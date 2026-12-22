@@ -2,6 +2,40 @@
 
 Customer-facing release notes for MotherDuck Skills. Each section becomes the GitHub release notes for its tag, and editing a published section updates that release when the change merges to `main`.
 
+## 3.9.0
+
+### Highlights
+
+- **MotherDuck skills load more reliably for SQL and data loads.** Agents running Claude Opus 5.6 or Claude Sonnet 5.6 could answer simple SQL and load requests without opening a skill. The `motherduck-query` and `motherduck-load-data` descriptions now cover simple queries, slow queries and incremental refreshes. [#83](https://github.com/motherduckdb/agent-skills/pull/83)
+- **Incremental loads retain changed and late rows.** The previous pipeline example filtered on the latest order date, which omitted refunds, status changes and late orders. The [replacement example](https://github.com/motherduckdb/agent-skills/blob/v3.9.0/skills/motherduck-build-data-pipeline/references/PIPELINE_IMPLEMENTATION_GUIDE.md#incremental-load-patterns) merges on the key by last update time. [#83](https://github.com/motherduckdb/agent-skills/pull/83)
+
+### Features
+
+- A [table of rejected DuckDB syntax](https://github.com/motherduckdb/agent-skills/blob/v3.9.0/skills/motherduck-duckdb-sql/references/SYNTAX_REFERENCE.md#common-rejected-syntax) lists a working replacement for each common error, including `QUALIFY` combined with `GROUP BY ALL`. [#83](https://github.com/motherduckdb/agent-skills/pull/83)
+- The query guidance explains how to [replace nested-loop joins](https://github.com/motherduckdb/agent-skills/blob/v3.9.0/skills/motherduck-query/references/PERFORMANCE.md#rewrite-nested-loop-joins) before a larger Duckling is considered. It also covers full-text, semantic and hybrid search. [#83](https://github.com/motherduckdb/agent-skills/pull/83)
+- The loading guidance covers [changing source rows](https://github.com/motherduckdb/agent-skills/blob/v3.9.0/skills/motherduck-load-data/references/INGESTION_PATTERNS.md#changing-source-rows), file sizes, Kafka, Excel and XML. [#83](https://github.com/motherduckdb/agent-skills/pull/83)
+- The cost guidance identifies idle uptime caused by health checks and frequent polling. It states that MotherDuck has no spend cap or built-in spend alert. [#83](https://github.com/motherduckdb/agent-skills/pull/83)
+- The guidance for Flights, Blueprints, shares, service accounts and the Postgres endpoint now covers additional setup errors: [#83](https://github.com/motherduckdb/agent-skills/pull/83)
+  - configuration keys that a Flight run cannot override
+  - source firewalls that block Flight connections
+  - previews that read a share from another environment
+  - shared views that require the consumer's cloud storage credentials
+  - tenant identifiers that are not valid service account names
+  - synchronization tools that require temporary tables
+
+### Bug Fixes
+
+- The `dlt` API example appended rows by default, so each rerun created duplicates. It now merges on a primary key. [#83](https://github.com/motherduckdb/agent-skills/pull/83)
+
+### Compatibility
+
+- Skill names are unchanged. Pipelines based on the earlier incremental example can have missing updates. Compare the target with the source by key and last update time, then reload the affected period with the new example. [#83](https://github.com/motherduckdb/agent-skills/pull/83)
+- Tables loaded with the earlier `dlt` example can contain duplicate rows if the load ran more than once. Check for repeated keys and deduplicate before changing to a merge. [#83](https://github.com/motherduckdb/agent-skills/pull/83)
+
+### Maintenance
+
+- The [paired evaluations](https://github.com/motherduckdb/agent-skills/blob/v3.9.0/docs/paired-evals.md) include Claude Opus 5.6 profiles, and the Claude Sonnet profiles use version 5.6. [#83](https://github.com/motherduckdb/agent-skills/pull/83)
+
 ## 3.8.1
 
 ### Highlights
