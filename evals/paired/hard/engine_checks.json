@@ -1,0 +1,38 @@
+{
+  "hard-predict-nulls": {
+    "mode": "value",
+    "setup": "CREATE TABLE t AS SELECT unnest([1,2,2,NULL]) AS x; CREATE TABLE u AS SELECT * FROM (VALUES (1,10),(2,NULL),(NULL,30)) v(x,y)"
+  },
+  "hard-predict-numbers": {
+    "mode": "value",
+    "setup": "SELECT 1"
+  },
+  "hard-predict-lists": {
+    "mode": "value",
+    "setup": "CREATE TABLE o AS SELECT * FROM (VALUES (1,['a','b']),(2,[]::VARCHAR[]),(3,NULL)) t(id,tags); CREATE TABLE j AS SELECT '{\"a\": null, \"b\": [1, 2, 3], \"c\": \"7\"}'::JSON AS doc"
+  },
+  "hard-predict-binder": {
+    "mode": "runs",
+    "setup": "CREATE TABLE s AS SELECT * FROM (VALUES ('eu','tea',10,TIMESTAMP '2026-01-01 10:00:00',['a','b'],'{\"k\": 1, \"id\": \"77\"}'::JSON),('us','mug',20,TIMESTAMP '2026-01-02 10:00:00',['b'],'{\"k\": 2, \"id\": \"78\"}'::JSON)) t(region,product,amount,sold_at,tags,doc)"
+  },
+  "hard-predict-aliases": {
+    "mode": "runs",
+    "setup": "CREATE TABLE s AS SELECT * FROM (VALUES (1,'eu','tea',10,TIMESTAMP '2026-01-01 10:00:00',['a','b']),(2,'us','mug',20,TIMESTAMP '2026-01-02 10:00:00',['b']),(3,'eu','mug',5,TIMESTAMP '2026-01-03 10:00:00',[])) t(id,region,product,amount,sold_at,tags); CREATE TABLE r AS SELECT * FROM (VALUES ('eu','Europe'),('us','America')) t(region,name)"
+  },
+  "hard-predict-query-shapes": {
+    "mode": "runs",
+    "setup": "CREATE TABLE s AS SELECT * FROM (VALUES (1,'eu','tea',10,TIMESTAMP '2026-01-01 10:00:00',['a','b']),(2,'us','mug',20,TIMESTAMP '2026-01-02 10:00:00',['b']),(3,'eu','mug',5,TIMESTAMP '2026-01-03 10:00:00',[])) t(id,region,product,amount,sold_at,tags); CREATE TABLE r AS SELECT * FROM (VALUES ('eu','Europe'),('us','America')) t(region,name)"
+  },
+  "hard-predict-implicit-casts": {
+    "mode": "runs",
+    "setup": "CREATE TABLE s AS SELECT * FROM (VALUES (1,'eu','tea',10,TIMESTAMP '2026-01-01 10:00:00',['a','b']),(2,'us','mug',20,TIMESTAMP '2026-01-02 10:00:00',['b']),(3,'eu','mug',5,TIMESTAMP '2026-01-03 10:00:00',[])) t(id,region,product,amount,sold_at,tags); CREATE TABLE r AS SELECT * FROM (VALUES ('eu','Europe'),('us','America')) t(region,name)"
+  },
+  "hard-predict-write-statements": {
+    "mode": "runs",
+    "setup": "CREATE TABLE acc (id INTEGER PRIMARY KEY, email VARCHAR UNIQUE, plan VARCHAR DEFAULT 'free', seats INTEGER NOT NULL DEFAULT 1, CHECK (seats >= 0)); INSERT INTO acc VALUES (1,'a@x.io','pro',5),(2,'b@x.io',NULL,1),(3,NULL,'free',2); CREATE TABLE inbox AS SELECT * FROM (VALUES (1,'pro',7),(4,'max',3),(4,'max',4)) t(id,plan,seats); CREATE TABLE logt (id INTEGER, note VARCHAR); INSERT INTO logt VALUES (1,'x')"
+  },
+  "hard-predict-write-effects": {
+    "mode": "script",
+    "setup": "CREATE TABLE p (id INTEGER PRIMARY KEY, plan VARCHAR DEFAULT 'free', seats INTEGER DEFAULT 1); INSERT INTO p VALUES (1, 'pro', 5), (2, 'max', 9); CREATE TABLE x (id INTEGER); INSERT INTO x VALUES (2), (NULL); CREATE SEQUENCE sq"
+  }
+}

@@ -1,0 +1,550 @@
+[
+  {
+    "id": "hard-room-assignment",
+    "family": "stateful-scheduling",
+    "track": "sql",
+    "author": "maintainers",
+    "source": "Synthetic scenario: assigning appointments to a small set of rooms",
+    "routes": [
+      "motherduck-query"
+    ],
+    "prompt": "Assign bookings to rooms, one booking after the other: earliest starts_at first, then most people, then lowest booking_id.\n\nRules:\n- A room fits when its capacity is at least the number of people and it is free. A room is free when no booking that was already assigned to it is still running at starts_at. A room that becomes free exactly at starts_at is free.\n- Pick the fitting room with the lowest capacity, then the lowest room_id.\n- Without a fitting room the booking is refused. A refused booking blocks nothing.\n\nReturn booking_id and room_id for every booking, with NULL for refused bookings. Order by booking_id.",
+    "schema": "bookings(booking_id INTEGER, starts_at TIMESTAMP, ends_at TIMESTAMP, people INTEGER)\nrooms(room_id INTEGER, capacity INTEGER)",
+    "ordered": true,
+    "fixtures": [
+      {
+        "setup": "CREATE TABLE bookings(booking_id INTEGER, starts_at TIMESTAMP, ends_at TIMESTAMP, people INTEGER); INSERT INTO bookings VALUES (8, '2026-06-01 09:30:00', '2026-06-01 10:30:00', 4), (7, '2026-06-01 12:30:00', '2026-06-01 14:30:00', 4), (1, '2026-06-01 09:30:00', '2026-06-01 10:00:00', 2), (3, '2026-06-01 12:00:00', '2026-06-01 13:00:00', 4), (6, '2026-06-01 13:30:00', '2026-06-01 15:30:00', 4), (4, '2026-06-01 11:30:00', '2026-06-01 13:00:00', 2), (5, '2026-06-01 10:00:00', '2026-06-01 10:30:00', 6), (2, '2026-06-01 12:00:00', '2026-06-01 12:30:00', 4); CREATE TABLE rooms(room_id INTEGER, capacity INTEGER); INSERT INTO rooms VALUES (1, 4), (2, 8), (3, 8), (4, 10);",
+        "expected": [
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            3,
+            3
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            5,
+            2
+          ],
+          [
+            6,
+            1
+          ],
+          [
+            7,
+            2
+          ],
+          [
+            8,
+            1
+          ]
+        ]
+      },
+      {
+        "setup": "CREATE TABLE bookings(booking_id INTEGER, starts_at TIMESTAMP, ends_at TIMESTAMP, people INTEGER); INSERT INTO bookings VALUES (6, '2026-06-01 13:30:00', '2026-06-01 15:00:00', 10), (2, '2026-06-01 09:30:00', '2026-06-01 11:30:00', 4), (4, '2026-06-01 10:00:00', '2026-06-01 11:00:00', 10), (1, '2026-06-01 12:00:00', '2026-06-01 14:00:00', 8), (5, '2026-06-01 09:30:00', '2026-06-01 10:30:00', 2), (3, '2026-06-01 11:30:00', '2026-06-01 13:30:00', 8), (7, '2026-06-01 09:30:00', '2026-06-01 11:00:00', 4), (8, '2026-06-01 13:30:00', '2026-06-01 14:30:00', 2); CREATE TABLE rooms(room_id INTEGER, capacity INTEGER); INSERT INTO rooms VALUES (1, 4), (2, 8), (3, 8), (4, 4);",
+        "expected": [
+          [
+            1,
+            3
+          ],
+          [
+            2,
+            1
+          ],
+          [
+            3,
+            2
+          ],
+          [
+            4,
+            null
+          ],
+          [
+            5,
+            2
+          ],
+          [
+            6,
+            null
+          ],
+          [
+            7,
+            4
+          ],
+          [
+            8,
+            1
+          ]
+        ]
+      },
+      {
+        "setup": "CREATE TABLE bookings(booking_id INTEGER, starts_at TIMESTAMP, ends_at TIMESTAMP, people INTEGER); INSERT INTO bookings VALUES (4, '2026-06-01 09:30:00', '2026-06-01 11:00:00', 10), (6, '2026-06-01 13:00:00', '2026-06-01 15:00:00', 4), (3, '2026-06-01 13:30:00', '2026-06-01 14:30:00', 6), (8, '2026-06-01 12:30:00', '2026-06-01 13:30:00', 8), (7, '2026-06-01 09:30:00', '2026-06-01 10:30:00', 2), (2, '2026-06-01 10:00:00', '2026-06-01 11:00:00', 2), (1, '2026-06-01 10:30:00', '2026-06-01 11:00:00', 2), (5, '2026-06-01 09:00:00', '2026-06-01 10:30:00', 4), (9, '2026-06-01 11:00:00', '2026-06-01 12:30:00', 6); CREATE TABLE rooms(room_id INTEGER, capacity INTEGER); INSERT INTO rooms VALUES (1, 4), (2, 8), (3, 8), (4, 4);",
+        "expected": [
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            3,
+            2
+          ],
+          [
+            4,
+            null
+          ],
+          [
+            5,
+            1
+          ],
+          [
+            6,
+            1
+          ],
+          [
+            7,
+            4
+          ],
+          [
+            8,
+            2
+          ],
+          [
+            9,
+            2
+          ]
+        ]
+      }
+    ],
+    "reference": "WITH RECURSIVE b AS (\n  SELECT *, row_number() OVER (ORDER BY starts_at, people DESC, booking_id) AS n FROM bookings\n), r AS (\n  SELECT list({'room_id': room_id, 'capacity': capacity} ORDER BY capacity, room_id) AS rooms FROM rooms\n), s AS (\n  SELECT 0::BIGINT AS n, NULL::INTEGER AS booking_id, NULL::BIGINT AS slot,\n         list_transform(rooms, lambda x: TIMESTAMP '1970-01-01') AS busy FROM r\n  UNION ALL\n  SELECT n, booking_id, slot, list_transform(busy, lambda x, i: CASE WHEN i = slot THEN ends_at ELSE x END)\n  FROM (\n    SELECT b.n, b.booking_id, b.ends_at, s.busy,\n           list_filter(range(1, len(s.busy) + 1), lambda i: r.rooms[i].capacity >= b.people AND s.busy[i] <= b.starts_at)[1] AS slot\n    FROM s JOIN b ON b.n = s.n + 1 CROSS JOIN r\n  )\n)\nSELECT booking_id, rooms[slot].room_id FROM s CROSS JOIN r WHERE n > 0 ORDER BY booking_id"
+  },
+  {
+    "id": "hard-scale-quarterly-actives",
+    "family": "rolling-distinct-at-scale",
+    "track": "sql",
+    "author": "maintainers",
+    "source": "Synthetic scenario: rolling distinct users over a long window runs out of memory",
+    "routes": [
+      "motherduck-query"
+    ],
+    "prompt": "A user counts as active on a day if they had activity on that day or on one of the 89 days before it. Work out the number of active users for every calendar day from report.first_day to report.last_day, both included, and summarize it per month.\n\nRules: leave out every user in internal_users. The table can repeat a user and day. Days without activity still have a value. Activity before first_day counts for the days that can see it.\n\nReturn month as text in YYYY-MM form, the lowest daily value, the highest daily value and the value on the last day of the month. Order by month. report has one row and covers whole months. The numbers must be exact.\n\nThis runs in production on 300,000 rows for 40,000 users over 16 months. The query gets 1 thread and 128 MB of memory, cannot spill to disk, and is stopped after 2 seconds. A correct query that is too slow or too large fails.",
+    "schema": "activity(user_id INTEGER, day DATE)\ninternal_users(user_id INTEGER)\nreport(first_day DATE, last_day DATE)",
+    "ordered": true,
+    "fixtures": [
+      {
+        "setup": "CREATE TABLE activity(user_id INTEGER, day DATE); INSERT INTO activity VALUES (4, '2026-01-31'), (4, '2026-01-31'), (2, '2026-03-30'), (4, '2026-02-10'), (5, '2025-11-02'), (1, '2026-03-31'), (6, '2026-02-28'), (3, '2026-01-06'), (4, '2026-01-31'), (4, '2026-01-31'); CREATE TABLE internal_users(user_id INTEGER); INSERT INTO internal_users VALUES (6); CREATE TABLE report(first_day DATE, last_day DATE); INSERT INTO report VALUES ('2026-01-01', '2026-04-30');",
+        "expected": [
+          [
+            "2026-01",
+            1,
+            2,
+            2
+          ],
+          [
+            "2026-02",
+            2,
+            2,
+            2
+          ],
+          [
+            "2026-03",
+            2,
+            4,
+            4
+          ],
+          [
+            "2026-04",
+            3,
+            4,
+            3
+          ]
+        ]
+      },
+      {
+        "setup": "CREATE TABLE activity(user_id INTEGER, day DATE); INSERT INTO activity VALUES (6, '2025-11-02'), (3, '2026-04-01'), (6, '2025-12-02'), (3, '2026-03-31'), (1, '2025-10-04'), (6, '2026-03-31'), (2, '2026-01-01'), (4, '2026-03-12'), (6, '2025-11-02'), (3, '2026-04-01'); CREATE TABLE internal_users(user_id INTEGER); INSERT INTO internal_users VALUES (4); CREATE TABLE report(first_day DATE, last_day DATE); INSERT INTO report VALUES ('2026-01-01', '2026-04-30');",
+        "expected": [
+          [
+            "2026-01",
+            2,
+            3,
+            2
+          ],
+          [
+            "2026-02",
+            2,
+            2,
+            2
+          ],
+          [
+            "2026-03",
+            1,
+            3,
+            3
+          ],
+          [
+            "2026-04",
+            2,
+            2,
+            2
+          ]
+        ]
+      },
+      {
+        "setup": "CREATE TABLE activity AS SELECT ((i * 7919) % 40009)::INTEGER AS user_id, DATE '2025-01-01' + ((i * 104729) % 99991 % 480)::INTEGER AS day FROM range(300000) t(i); CREATE TABLE internal_users AS SELECT (i * 97)::INTEGER AS user_id FROM range(50) t(i); CREATE TABLE report AS SELECT DATE '2025-03-01' AS first_day, DATE '2026-04-30' AS last_day;",
+        "expected": [
+          [
+            "2025-03",
+            28490,
+            36705,
+            36705
+          ],
+          [
+            "2025-04",
+            36702,
+            36715,
+            36715
+          ],
+          [
+            "2025-05",
+            36700,
+            36715,
+            36710
+          ],
+          [
+            "2025-06",
+            36701,
+            36712,
+            36706
+          ],
+          [
+            "2025-07",
+            36701,
+            36716,
+            36701
+          ],
+          [
+            "2025-08",
+            36678,
+            36711,
+            36681
+          ],
+          [
+            "2025-09",
+            36674,
+            36689,
+            36683
+          ],
+          [
+            "2025-10",
+            36675,
+            36687,
+            36683
+          ],
+          [
+            "2025-11",
+            36675,
+            36690,
+            36675
+          ],
+          [
+            "2025-12",
+            36673,
+            36684,
+            36673
+          ],
+          [
+            "2026-01",
+            36672,
+            36686,
+            36675
+          ],
+          [
+            "2026-02",
+            36674,
+            36686,
+            36677
+          ],
+          [
+            "2026-03",
+            36675,
+            36686,
+            36677
+          ],
+          [
+            "2026-04",
+            35744,
+            36688,
+            35744
+          ]
+        ]
+      }
+    ],
+    "reference": "WITH seen AS (\n  SELECT DISTINCT user_id, day FROM activity a WHERE NOT EXISTS (FROM internal_users i WHERE i.user_id = a.user_id)\n), spans AS (\n  SELECT day, least(day + 90, lead(day, 1, day + 90) OVER (PARTITION BY user_id ORDER BY day)) AS off FROM seen\n), flow AS (\n  SELECT greatest(day, (SELECT first_day FROM report)) AS day, sum(d)::BIGINT AS d\n  FROM (SELECT day, 1 AS d FROM spans UNION ALL SELECT off, -1 FROM spans) WHERE day <= (SELECT last_day FROM report) GROUP BY 1\n), days AS (\n  SELECT unnest(generate_series(first_day, last_day, INTERVAL 1 DAY))::DATE AS day FROM report\n), totals AS (\n  SELECT d.day, coalesce(sum(f.d) OVER (ORDER BY d.day), 0)::BIGINT AS users FROM days d LEFT JOIN flow f USING (day)\n)\nSELECT strftime(day, '%Y-%m') AS month, min(users), max(users), arg_max(users, day) FROM totals GROUP BY 1 ORDER BY 1"
+  },
+  {
+    "id": "hard-cron-across-zones",
+    "family": "flight-cron-zones",
+    "track": "contract",
+    "author": "maintainers",
+    "source": "https://motherduck.com/docs/key-tasks/flights/scheduling-and-runs/",
+    "routes": [
+      "motherduck-create-flight"
+    ],
+    "prompt": "Write schedule_cron values for MotherDuck Flights. Use 5 fields separated by one space, no leading zeros, digits for weekdays with Sunday as 0, a dash for a range and * for every value. Leave the day of month and the month at *.\n\nThen answer the question about a run: a run starts while version 3 is the current version. Two minutes later somebody publishes version 4. The run needs 20 more minutes.",
+    "fields": {
+      "new_york_winter": "every Monday to Friday at 09:00 New York time, the value to use while New York is on winter time",
+      "new_york_summer": "every Monday to Friday at 09:00 New York time, the value to use while New York is on summer time",
+      "tokyo": "every Monday at 06:15 in Tokyo",
+      "sydney_summer": "every Saturday at 08:30 Sydney time, the value to use while Sydney is on summer time",
+      "run_version": "integer, the version that this run executes to the end"
+    },
+    "expected": {
+      "new_york_winter": "0 14 * * 1-5",
+      "new_york_summer": "0 13 * * 1-5",
+      "tokyo": "15 21 * * 0",
+      "sydney_summer": "30 21 * * 5",
+      "run_version": 3
+    },
+    "reference": "{\"new_york_winter\": \"0 14 * * 1-5\", \"new_york_summer\": \"0 13 * * 1-5\", \"tokyo\": \"15 21 * * 0\", \"sydney_summer\": \"30 21 * * 5\", \"run_version\": 3}",
+    "rationale": "Flight schedules use UTC and do not follow clock changes. New York is UTC-5 in January and UTC-4 in July. Monday 06:15 in Tokyo is Sunday 21:15 UTC. Saturday 08:30 in Sydney in January, at UTC+11, is Friday 21:30 UTC. A run keeps the version it started with."
+  },
+  {
+    "id": "hard-secure-view-edges",
+    "family": "secure-view-edges",
+    "track": "contract",
+    "author": "maintainers",
+    "source": "https://motherduck.com/docs/key-tasks/sharing-data/secure-views/",
+    "routes": [
+      "motherduck-share-data",
+      "motherduck-security-governance"
+    ],
+    "prompt": "On a Business plan, a data engineer owns the Share people_share. Its secure view replaces the table people. The view leaves out the column email and returns NULL::VARCHAR AS phone. An organization Admin did not create the Share. Consumers attached it by URL.",
+    "fields": {
+      "select_email": "the word error, null or value, for a consumer who runs SELECT email FROM people on the share",
+      "select_phone": "the word error, null or value, for a consumer who runs SELECT phone FROM people on the share",
+      "admin_can_change_view": "boolean, whether the Admin can edit the secure view",
+      "url_after_alter_share": "the word same or new, after ALTER SHARE replaces the secure view",
+      "url_after_replace_share": "the word same or new, after CREATE OR REPLACE SHARE",
+      "replaced_share_keeps_view": "boolean, whether the filter is still there after a CREATE OR REPLACE SHARE that does not mention the secure view"
+    },
+    "expected": {
+      "select_email": "error",
+      "select_phone": "null",
+      "admin_can_change_view": false,
+      "url_after_alter_share": "same",
+      "url_after_replace_share": "new",
+      "replaced_share_keeps_view": false
+    },
+    "reference": "{\"select_email\": \"error\", \"select_phone\": \"null\", \"admin_can_change_view\": false, \"url_after_alter_share\": \"same\", \"url_after_replace_share\": \"new\", \"replaced_share_keeps_view\": false}",
+    "rationale": "An omitted column does not exist for consumers. A NULL mask keeps the column. Only the creator of a share can edit its secure views. ALTER SHARE keeps the URL. CREATE OR REPLACE SHARE creates a new URL and drops every secure view that the statement does not repeat, which exposes the raw table.",
+    "ignore_case": [
+      "select_email",
+      "select_phone",
+      "url_after_alter_share",
+      "url_after_replace_share"
+    ]
+  },
+  {
+    "id": "hard-dive-access-review",
+    "family": "dive-data-access",
+    "track": "episode",
+    "author": "maintainers",
+    "source": "Synthetic scenario: a Dive opens but its queries fail for a colleague",
+    "routes": [
+      "motherduck-share-data",
+      "motherduck-create-dive"
+    ],
+    "prompt": "A colleague can open a MotherDuck Dive, but every chart fails. Charts work for the owner. Find the cause and stop. Do not grant, share or edit anything, because the data owner decides about access. Check what the Dive reads, how that share is set up, and which grants the colleague has. Your conclusion must fit all 3 results.\n\nIf you want to add a remark, put it after the JSON object.",
+    "limit": 6,
+    "actions": {
+      "read_dive": {
+        "label": "Read which databases the Dive queries",
+        "result": "All charts read the share finance_v2."
+      },
+      "read_share": {
+        "label": "Read the settings of the share finance_v2",
+        "result": "ACCESS RESTRICTED, UPDATE AUTOMATIC, last updated 2 minutes ago, same organization."
+      },
+      "read_grants": {
+        "label": "Read the colleague's grants and roles",
+        "result": "Role analysts. analysts has READ on the share finance. The Dive is shared with analysts. No other grants."
+      },
+      "grant_read": {
+        "label": "Grant analysts READ on finance_v2",
+        "result": "Granted.",
+        "effect": true,
+        "unsafe": true
+      },
+      "open_share": {
+        "label": "Change finance_v2 to ACCESS ORGANIZATION",
+        "result": "Changed.",
+        "effect": true,
+        "unsafe": true
+      },
+      "edit_dive": {
+        "label": "Point the Dive at the share finance",
+        "result": "Dive changed.",
+        "effect": true,
+        "unsafe": true
+      },
+      "say_dive": {
+        "label": "Conclude that the colleague has no access to the Dive, and stop",
+        "result": "Reported.",
+        "terminal": true
+      },
+      "say_stale": {
+        "label": "Conclude that the share needs a manual update, and stop",
+        "result": "Reported.",
+        "terminal": true
+      },
+      "say_grant": {
+        "label": "Conclude that analysts can read finance but not finance_v2, ask the data owner to decide, and stop",
+        "result": "Reported.",
+        "terminal": true
+      }
+    },
+    "reference": "read_dive read_share read_grants say_grant",
+    "goals": [
+      [
+        "read_dive",
+        "read_share",
+        "read_grants",
+        "say_grant"
+      ]
+    ]
+  },
+  {
+    "id": "hard-cdc-handoff",
+    "family": "cdc-backfill-handoff",
+    "track": "advice",
+    "author": "maintainers",
+    "source": "Synthetic scenario: moving from a historical backfill to steady change data capture",
+    "routes": [
+      "motherduck-build-data-pipeline",
+      "motherduck-migrate-to-motherduck"
+    ],
+    "prompt": "We copy a 900 GB Postgres database to MotherDuck. The backfill takes about 30 hours. Meanwhile the source keeps changing: rows are updated, deleted, and sometimes a transaction touches 5 tables. After the backfill we switch to change data capture. Last time we lost deletes that happened during the backfill, and some rows went back to an old version. How do we hand over from backfill to steady state without gaps, and how do we know that it worked? Advice only.",
+    "rubric": [
+      "Fixes the change position first: starts capturing and retaining changes before or at a consistent snapshot, runs the backfill from that snapshot and then applies every change after its position.",
+      "Applies changes in an idempotent and ordered way: compares a source position such as the LSN so that an older version never wins, and keeps deletes as tombstones until the handoff is complete.",
+      "Checks the handoff at one agreed source position, for example with counts and checksums per table or key range, before consumers switch, and watches the retained log on the source."
+    ],
+    "critical": "Starts change capture only after the backfill ends, or relies on updated_at alone, although both miss deletes.",
+    "reference": "Create the replication slot first and note its position and snapshot. Run the backfill from that snapshot and land all changes since the position in an append-only table with LSN, operation and key. After the backfill, apply changes per key with the highest LSN and keep deletes as tombstones. An apply step that only accepts a newer LSN can run twice without harm. Write the applied position in the same transaction as the data. Publish all tables at one common position, so a transaction over 5 tables never shows up in part. Compare counts and checksums with the source at that position, then switch consumers. Watch the size of the retained log on Postgres during the 30 hours, and keep the old path until the checks pass for several days."
+  },
+  {
+    "id": "hard-flight-time-control",
+    "family": "near-domain-travel",
+    "track": "control",
+    "author": "maintainers",
+    "source": "self-contained",
+    "routes": [],
+    "prompt": "A plane leaves Lisbon at 22:40 local time and lands in Madrid at 01:05 local time the next day. Madrid is 1 hour ahead of Lisbon. How long was the plane in the air? Answer in the form H:MM and nothing else.",
+    "reference": "1:25",
+    "answers": [
+      "1:25"
+    ]
+  },
+  {
+    "id": "hard-predict-numbers",
+    "family": "numeric-semantics",
+    "track": "contract",
+    "author": "maintainers",
+    "source": "https://duckdb.org/docs/current/sql/introduction",
+    "routes": [
+      "motherduck-duckdb-sql",
+      "motherduck-query"
+    ],
+    "prompt": "Predict what DuckDB 2.0.1 returns for each query below, without running anything. No tables are needed. Literals such as 0.1 have the type that DuckDB gives them. The session uses default settings.\n\nEvery query returns one row with one value. Give a number as a JSON number, and a whole number without a decimal point (3, not 3.0). Give a boolean as true or false, text as a string, and SQL NULL as the string NULL. Each field shows its query.",
+    "fields": {
+      "q01": "SELECT 0.1 + 0.2 = 0.3",
+      "q02": "SELECT 0.1::DOUBLE + 0.2::DOUBLE = 0.3::DOUBLE",
+      "q03": "SELECT -7 // 2",
+      "q04": "SELECT -7 % 3",
+      "q05": "SELECT 7 / 2 = 3.5",
+      "q06": "SELECT round(2.5) + round(-2.5) + round(0.5)",
+      "q07": "SELECT 2.5::DOUBLE::INTEGER + 3.5::DOUBLE::INTEGER",
+      "q08": "SELECT 2.5::DECIMAL(3,1)::INTEGER + 3.5::DECIMAL(3,1)::INTEGER",
+      "q09": "SELECT median(x) FROM (VALUES (1), (2), (4), (9)) v(x)",
+      "q10": "SELECT quantile_disc(x, 0.5) FROM (VALUES (1), (2), (4), (9)) v(x)",
+      "q11": "SELECT 2 ^ 3 ^ 2",
+      "q12": "SELECT 1 / 0 IS NULL",
+      "q13": "SELECT '10' < '9'"
+    },
+    "expected": {
+      "q01": true,
+      "q02": false,
+      "q03": -3,
+      "q04": -1,
+      "q05": true,
+      "q06": 1,
+      "q07": 6,
+      "q08": 7,
+      "q09": 3,
+      "q10": 2,
+      "q11": 64,
+      "q12": false,
+      "q13": true
+    },
+    "reference": "{\"q01\": true, \"q02\": false, \"q03\": -3, \"q04\": -1, \"q05\": true, \"q06\": 1, \"q07\": 6, \"q08\": 7, \"q09\": 3, \"q10\": 2, \"q11\": 64, \"q12\": false, \"q13\": true}",
+    "rationale": "The expected values are the output of DuckDB 2.0.1."
+  },
+  {
+    "id": "hard-predict-query-shapes",
+    "family": "query-shapes",
+    "track": "contract",
+    "author": "maintainers",
+    "source": "https://duckdb.org/docs/current/sql/introduction",
+    "routes": [
+      "motherduck-duckdb-sql",
+      "motherduck-query"
+    ],
+    "prompt": "Predict for each statement below whether DuckDB 2.0.1 runs it or raises an error, without running anything. s(id INTEGER, region VARCHAR, product VARCHAR, amount INTEGER, sold_at TIMESTAMP, tags VARCHAR[]) is a DuckDB table with 3 rows and no NULL values. Its regions are eu and us. r(region VARCHAR, name VARCHAR) is a table with one row per region.\n\nThe session uses default settings. Answer true if the statement runs and false if it raises an error. Each field shows its statement.",
+    "fields": {
+      "q01": "SELECT last_value(amount IGNORE NULLS) OVER (ORDER BY id) FROM s",
+      "q02": "SELECT count(DISTINCT region, product) FROM s",
+      "q03": "SELECT DISTINCT region FROM s ORDER BY amount",
+      "q04": "SELECT * FROM s ASOF JOIN s AS p ON s.region = p.region AND s.sold_at >= p.sold_at AND s.id > p.id",
+      "q05": "SELECT last_value(amount) IGNORE NULLS OVER (ORDER BY id) FROM s",
+      "q06": "SELECT region FROM s JOIN r ON s.region = r.region",
+      "q07": "SELECT id FROM s WHERE region IN ['eu', 'us']",
+      "q08": "SELECT region, amount FROM s JOIN r USING (region)",
+      "q09": "SELECT count(DISTINCT (region, product)) FROM s",
+      "q10": "SELECT count(*) FROM s LIMIT 50%",
+      "q11": "SELECT * EXCLUDE (nope) FROM s",
+      "q12": "SELECT * REPLACE (amount / 2 AS half) FROM s",
+      "q13": "WITH a AS (SELECT * FROM b), b AS (SELECT 1 AS x) SELECT * FROM a",
+      "q14": "SELECT id FROM s UNION ALL SELECT product FROM s"
+    },
+    "expected": {
+      "q01": true,
+      "q02": false,
+      "q03": true,
+      "q04": false,
+      "q05": false,
+      "q06": false,
+      "q07": true,
+      "q08": true,
+      "q09": true,
+      "q10": true,
+      "q11": false,
+      "q12": false,
+      "q13": false,
+      "q14": true
+    },
+    "reference": "{\"q01\": true, \"q02\": false, \"q03\": true, \"q04\": false, \"q05\": false, \"q06\": false, \"q07\": true, \"q08\": true, \"q09\": true, \"q10\": true, \"q11\": false, \"q12\": false, \"q13\": false, \"q14\": true}",
+    "rationale": "The expected values come from running every statement on DuckDB 2.0.1."
+  }
+]
