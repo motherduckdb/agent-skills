@@ -95,7 +95,7 @@ Rules that change the outcome on native databases:
 - Use one selector per restore. `SNAPSHOT_NAME` does not accept `DATABASE_NAME`. `SNAPSHOT_TIME` takes the newest snapshot at or before a UTC time.
 - `UNDROP DATABASE` does not attach the database. Run `ATTACH 'md:<name>'` afterwards. Neither restore nor undrop works on DuckLake.
 - `CREATE OR REPLACE DATABASE target FROM source` takes the transient status and retention of the source, not the plan default. It fails while the target has shares. Do not answer that error with `DROP DATABASE ... CASCADE`, which deletes the shares.
-- `COPY FROM DATABASE source (OVERWRITE) TO target` keeps the target's settings, shares and share URLs. An `UPDATE MANUAL` share then still needs `UPDATE SHARE`. A transient source cannot overwrite a standard target.
+- `COPY FROM DATABASE source (OVERWRITE) TO target` keeps the target's settings, shares and share URLs. It waits for open write transactions on the target and blocks new ones until it finishes, so schedule it outside long loads. An `UPDATE MANUAL` share then still needs `UPDATE SHARE`. A transient source cannot overwrite a standard target.
 
 ## Common Rejected Syntax
 
