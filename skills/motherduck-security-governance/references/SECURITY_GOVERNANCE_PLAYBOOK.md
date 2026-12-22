@@ -133,6 +133,8 @@ If the user is really asking for a residency guarantee or legal assurance, direc
 ## Roles and Grants
 
 - Preset roles are concentric: `explorer` capabilities are included by `builder`, which is included by `admin`.
+- `explorer` is not read-only. By default it can create databases, shares, secrets, Dives and Flights and change its own Duckling sizes. It cannot manage service accounts, users, roles or billing, or view query history. Check the [capability table](https://motherduck.com/docs/concepts/security-and-access/roles-and-access-control/#what-each-role-can-do) before describing a role as view-only.
+- Grants flow only to roles that inherit the grantee. An Admin does not receive a Share granted to a custom role unless `admin` holds that role, and an Admin cannot edit another user's Share.
 - A custom role inherits platform permissions from one or more roles and can receive Share grants directly. Platform permissions are inherited as a unit; do not claim they can be individually assembled unless current docs say so.
 - A user's effective permissions are the union of all assigned roles. Revoking one role does not remove access supplied by another.
 - Grant restricted Shares to the lowest role that should receive them. Inheriting roles receive the same grant.
@@ -189,7 +191,8 @@ Governance as code: the official Terraform provider (`motherduckdb/motherduck`, 
 - Treat recovery posture as a governance requirement when the user asks about rollback, deletion recovery, audit readiness, or operational resilience.
 - Verify the plan-specific retention window before promising a recovery target; do not carry a plan name or day count forward from this reference.
 - Use named snapshots for explicit restore points that should survive automatic snapshot garbage collection.
-- `UNDROP DATABASE` can recover dropped databases only within the documented recovery window.
+- `UNDROP DATABASE` can recover dropped databases only within the documented recovery window. Raising the retention later does not bring back expired snapshots.
+- Include the clone and restore rules in a runbook: snapshot names are unique per user across databases, and `CREATE OR REPLACE DATABASE` fails on a target with shares and takes the retention of its source.
 
 ## What Not To Overstate
 

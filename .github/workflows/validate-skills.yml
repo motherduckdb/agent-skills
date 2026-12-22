@@ -102,6 +102,7 @@ jobs:
       - name: Check paired evals without model calls
         run: |
           uv run scripts/behavior_eval.py --dataset evals/paired/examples validate
+          uv run scripts/behavior_eval.py --dataset evals/paired/hard validate
           uv run tests/test_behavior_eval.py
 
       - name: Verify version surfaces and watermarks match package.json

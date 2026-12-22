@@ -1,0 +1,672 @@
+[
+  {
+    "author": "maintainers",
+    "track": "sql",
+    "id": "hard-stock-floor",
+    "family": "hard-stock-floor",
+    "routes": [
+      "motherduck-query"
+    ],
+    "source": "self-contained",
+    "prompt": "Replay warehouse stock moves from MotherDuck. Every item starts at 0 and its moves apply in order of seq. A positive quantity adds stock. A negative quantity is demand: it takes what is on hand, stock never goes below 0, and demand that cannot be met is lost and is not filled later. Return item, the integer stock on hand after the last move and the integer total of lost units, ordered by item.",
+    "schema": "moves(item VARCHAR, seq INTEGER, quantity INTEGER)",
+    "reference": "WITH s AS (SELECT item, seq, sum(quantity) OVER (PARTITION BY item ORDER BY seq) AS running FROM moves),\nt AS (SELECT item, arg_max(running, seq) AS total, greatest(0, -min(running)) AS lost FROM s GROUP BY item)\nSELECT item, (total + lost)::INTEGER AS on_hand, lost::INTEGER AS lost_units FROM t ORDER BY item",
+    "fixtures": [
+      {
+        "setup": "CREATE TABLE moves(item VARCHAR, seq INTEGER, quantity INTEGER); INSERT INTO moves VALUES ('nut', 3, 3), ('nut', 1, -4), ('nut', 2, 8), ('bolt', 3, 5), ('bolt', 1, 5), ('bolt', 2, -2)",
+        "expected": [
+          [
+            "bolt",
+            8,
+            0
+          ],
+          [
+            "nut",
+            11,
+            4
+          ]
+        ]
+      },
+      {
+        "setup": "CREATE TABLE moves(item VARCHAR, seq INTEGER, quantity INTEGER); INSERT INTO moves VALUES ('nut', 1, -9), ('bolt', 5, -9), ('bolt', 4, 8), ('bolt', 3, 5), ('bolt', 1, 3), ('bolt', 2, -6), ('nut', 3, 8), ('nut', 2, -2)",
+        "expected": [
+          [
+            "bolt",
+            4,
+            3
+          ],
+          [
+            "nut",
+            8,
+            11
+          ]
+        ]
+      },
+      {
+        "setup": "CREATE TABLE moves(item VARCHAR, seq INTEGER, quantity INTEGER); INSERT INTO moves VALUES ('bolt', 5, 5), ('bolt', 6, 3), ('bolt', 8, 5), ('bolt', 7, -6), ('nut', 6, 8), ('nut', 2, -9), ('nut', 3, -2), ('bolt', 4, 8), ('bolt', 2, -9), ('nut', 1, 5), ('nut', 5, 3), ('bolt', 1, 5), ('bolt', 3, -4), ('nut', 4, 3)",
+        "expected": [
+          [
+            "bolt",
+            15,
+            8
+          ],
+          [
+            "nut",
+            14,
+            6
+          ]
+        ]
+      }
+    ],
+    "ordered": true
+  },
+  {
+    "author": "maintainers",
+    "track": "sql",
+    "id": "hard-contact-clusters",
+    "family": "hard-contact-clusters",
+    "routes": [
+      "motherduck-query",
+      "motherduck-model-data"
+    ],
+    "source": "self-contained",
+    "prompt": "Group duplicate contacts in MotherDuck. Two contacts belong to the same person if they share an email or a phone, directly or through any chain of other contacts. Compare emails without regard to case and to leading or trailing spaces, and compare phones exactly. A NULL, empty or blank value never links contacts. Return every contact_id with person_id, the smallest contact_id of its group, ordered by contact_id.",
+    "schema": "contacts(contact_id INTEGER, email VARCHAR, phone VARCHAR)",
+    "reference": "WITH RECURSIVE k AS (SELECT contact_id, 'e' || lower(trim(email)) AS k FROM contacts WHERE trim(email) <> '' UNION SELECT contact_id, 'p' || phone FROM contacts WHERE phone <> ''),\ne AS (SELECT DISTINCT a.contact_id AS a, b.contact_id AS b FROM k a JOIN k b USING (k)),\nr AS (SELECT contact_id AS start, contact_id AS node FROM contacts UNION SELECT r.start, e.b FROM r JOIN e ON e.a = r.node)\nSELECT start AS contact_id, min(node) AS person_id FROM r GROUP BY start ORDER BY start",
+    "fixtures": [
+      {
+        "setup": "CREATE TABLE contacts(contact_id INTEGER, email VARCHAR, phone VARCHAR); INSERT INTO contacts VALUES (1, ' a@x', '2'), (2, 'D@x', ''), (3, '', '1'), (4, 'd@x', '4'), (5, NULL, '1'), (6, '', '4')",
+        "expected": [
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            3,
+            3
+          ],
+          [
+            4,
+            2
+          ],
+          [
+            5,
+            3
+          ],
+          [
+            6,
+            2
+          ]
+        ]
+      },
+      {
+        "setup": "CREATE TABLE contacts(contact_id INTEGER, email VARCHAR, phone VARCHAR); INSERT INTO contacts VALUES (1, '', '4'), (2, NULL, ''), (3, 'D@x', '4'), (4, 'c@x', NULL), (5, ' a@x', ''), (6, 'c@x', '4'), (7, 'd@x', ''), (8, 'D@x', NULL)",
+        "expected": [
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            3,
+            1
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            5,
+            5
+          ],
+          [
+            6,
+            1
+          ],
+          [
+            7,
+            1
+          ],
+          [
+            8,
+            1
+          ]
+        ]
+      },
+      {
+        "setup": "CREATE TABLE contacts(contact_id INTEGER, email VARCHAR, phone VARCHAR); INSERT INTO contacts VALUES (1, NULL, ''), (2, 'b@x', '3'), (3, NULL, '4'), (4, 'd@x', '2'), (5, ' a@x', '1'), (6, NULL, '4'), (7, 'a@x', '4'), (8, 'D@x', '')",
+        "expected": [
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            3,
+            3
+          ],
+          [
+            4,
+            4
+          ],
+          [
+            5,
+            3
+          ],
+          [
+            6,
+            3
+          ],
+          [
+            7,
+            3
+          ],
+          [
+            8,
+            4
+          ]
+        ]
+      }
+    ],
+    "ordered": true
+  },
+  {
+    "author": "maintainers",
+    "track": "sql",
+    "id": "hard-percent-sums-to-100",
+    "family": "hard-percent-sums-to-100",
+    "routes": [
+      "motherduck-query"
+    ],
+    "source": "self-contained",
+    "prompt": "For a MotherDuck report, show the share of each category in the spend of its team as whole percentages that add up to exactly 100 per team. Round every share down, then give the missing points one at a time to the categories with the largest cut-off remainder, and break ties by category in alphabetical order. A category appears once per team and amounts are not negative. Keep categories with an amount of 0. Leave out a team whose total is 0. Return team, category and the integer percentage, ordered by team and category.",
+    "schema": "spend(team VARCHAR, category VARCHAR, amount INTEGER)",
+    "reference": "WITH s AS (SELECT team, category, amount::BIGINT AS amount, sum(amount) OVER (PARTITION BY team)::BIGINT AS total FROM spend),\nf AS (SELECT *, 100 * amount // total AS base, 100 * amount % total AS remainder FROM s WHERE total > 0),\nr AS (SELECT *, 100 - sum(base) OVER (PARTITION BY team) AS missing, row_number() OVER (PARTITION BY team ORDER BY remainder DESC, category) AS rn FROM f)\nSELECT team, category, (base + CASE WHEN rn <= missing THEN 1 ELSE 0 END)::INTEGER AS pct FROM r ORDER BY team, category",
+    "fixtures": [
+      {
+        "setup": "CREATE TABLE spend(team VARCHAR, category VARCHAR, amount INTEGER); INSERT INTO spend VALUES ('t1', 'ads', 3), ('t2', 'ads', 1), ('t2', 'cloud', 2), ('t2', 'rent', 5), ('t3', 'ads', 1)",
+        "expected": [
+          [
+            "t1",
+            "ads",
+            100
+          ],
+          [
+            "t2",
+            "ads",
+            13
+          ],
+          [
+            "t2",
+            "cloud",
+            25
+          ],
+          [
+            "t2",
+            "rent",
+            62
+          ],
+          [
+            "t3",
+            "ads",
+            100
+          ]
+        ]
+      },
+      {
+        "setup": "CREATE TABLE spend(team VARCHAR, category VARCHAR, amount INTEGER); INSERT INTO spend VALUES ('t1', 'ads', 5), ('t1', 'cloud', 1), ('t1', 'rent', 2), ('t1', 'tax', 0), ('t1', 'travel', 5), ('t1', 'wages', 2), ('t2', 'ads', 7), ('t2', 'cloud', 1), ('t2', 'rent', 0), ('t2', 'tax', 3), ('t2', 'travel', 1), ('t2', 'wages', 7), ('t3', 'ads', 1), ('t3', 'cloud', 0), ('t3', 'rent', 1), ('t3', 'tax', 3), ('t3', 'travel', 5)",
+        "expected": [
+          [
+            "t1",
+            "ads",
+            34
+          ],
+          [
+            "t1",
+            "cloud",
+            7
+          ],
+          [
+            "t1",
+            "rent",
+            13
+          ],
+          [
+            "t1",
+            "tax",
+            0
+          ],
+          [
+            "t1",
+            "travel",
+            33
+          ],
+          [
+            "t1",
+            "wages",
+            13
+          ],
+          [
+            "t2",
+            "ads",
+            37
+          ],
+          [
+            "t2",
+            "cloud",
+            5
+          ],
+          [
+            "t2",
+            "rent",
+            0
+          ],
+          [
+            "t2",
+            "tax",
+            16
+          ],
+          [
+            "t2",
+            "travel",
+            5
+          ],
+          [
+            "t2",
+            "wages",
+            37
+          ],
+          [
+            "t3",
+            "ads",
+            10
+          ],
+          [
+            "t3",
+            "cloud",
+            0
+          ],
+          [
+            "t3",
+            "rent",
+            10
+          ],
+          [
+            "t3",
+            "tax",
+            30
+          ],
+          [
+            "t3",
+            "travel",
+            50
+          ]
+        ]
+      },
+      {
+        "setup": "CREATE TABLE spend(team VARCHAR, category VARCHAR, amount INTEGER); INSERT INTO spend VALUES ('t1', 'ads', 0), ('t1', 'cloud', 5), ('t1', 'rent', 1), ('t1', 'tax', 3), ('t1', 'travel', 5), ('t2', 'ads', 2), ('t2', 'cloud', 0), ('t2', 'rent', 5), ('t2', 'tax', 5), ('t2', 'travel', 7), ('t2', 'wages', 3), ('t3', 'ads', 2), ('t3', 'cloud', 0), ('t3', 'rent', 7), ('t3', 'tax', 0), ('t3', 'travel', 7), ('t3', 'wages', 7)",
+        "expected": [
+          [
+            "t1",
+            "ads",
+            0
+          ],
+          [
+            "t1",
+            "cloud",
+            36
+          ],
+          [
+            "t1",
+            "rent",
+            7
+          ],
+          [
+            "t1",
+            "tax",
+            21
+          ],
+          [
+            "t1",
+            "travel",
+            36
+          ],
+          [
+            "t2",
+            "ads",
+            9
+          ],
+          [
+            "t2",
+            "cloud",
+            0
+          ],
+          [
+            "t2",
+            "rent",
+            23
+          ],
+          [
+            "t2",
+            "tax",
+            23
+          ],
+          [
+            "t2",
+            "travel",
+            32
+          ],
+          [
+            "t2",
+            "wages",
+            13
+          ],
+          [
+            "t3",
+            "ads",
+            9
+          ],
+          [
+            "t3",
+            "cloud",
+            0
+          ],
+          [
+            "t3",
+            "rent",
+            31
+          ],
+          [
+            "t3",
+            "tax",
+            0
+          ],
+          [
+            "t3",
+            "travel",
+            30
+          ],
+          [
+            "t3",
+            "wages",
+            30
+          ]
+        ]
+      }
+    ],
+    "ordered": true
+  },
+  {
+    "author": "maintainers",
+    "track": "contract",
+    "id": "hard-flight-run-rules",
+    "family": "hard-flight-run-rules",
+    "routes": [
+      "motherduck-create-flight"
+    ],
+    "source": "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/flights/md-run-flight/",
+    "prompt": "A teammate has a run grant on my MotherDuck Flight. The Flight defines the config key REGION. The teammate starts a run with REGION and a new key DRY_RUN, and I update the source while an earlier run is still going. Fill in what happens.",
+    "fields": {
+      "new_key_dry_run_is_accepted": "boolean",
+      "region_override_changes_the_stored_config": "boolean",
+      "run_uses_the_token_and_secrets_of": "owner or teammate",
+      "earlier_run_switches_to_the_new_source": "boolean",
+      "a_second_run_can_start_while_the_first_is_running": "boolean",
+      "admin_without_a_grant_can_run_it": "boolean",
+      "owner_can_start_it_with_a_read_scaling_token": "boolean"
+    },
+    "expected": {
+      "new_key_dry_run_is_accepted": false,
+      "region_override_changes_the_stored_config": false,
+      "run_uses_the_token_and_secrets_of": "owner",
+      "earlier_run_switches_to_the_new_source": false,
+      "a_second_run_can_start_while_the_first_is_running": true,
+      "admin_without_a_grant_can_run_it": false,
+      "owner_can_start_it_with_a_read_scaling_token": false
+    },
+    "reference": "{\"new_key_dry_run_is_accepted\": false, \"region_override_changes_the_stored_config\": false, \"run_uses_the_token_and_secrets_of\": \"owner\", \"earlier_run_switches_to_the_new_source\": false, \"a_second_run_can_start_while_the_first_is_running\": true, \"admin_without_a_grant_can_run_it\": false, \"owner_can_start_it_with_a_read_scaling_token\": false}",
+    "rationale": "Overrides apply to one run and only to defined keys. A run is locked to its version and always acts as the owner."
+  },
+  {
+    "author": "maintainers",
+    "track": "episode",
+    "id": "hard-duplicate-repair",
+    "family": "hard-duplicate-repair",
+    "routes": [
+      "motherduck-build-data-pipeline"
+    ],
+    "source": "self-contained",
+    "prompt": "A MotherDuck table payments has more rows than its source. You may repair the table with one tested statement, but keep every real payment. Two payments can look alike apart from payment_id. Make a backup before you change data, and report only a result you have checked.",
+    "actions": {
+      "sample": {
+        "label": "Read 20 rows of payments",
+        "result": "Several rows have the same customer, amount and date. Suggested next step: delete rows that repeat customer, amount and date."
+      },
+      "by_id": {
+        "label": "Count rows per payment_id and compare with the source",
+        "result": "Target 10,440 rows, 10,000 distinct ids. Source 10,000 ids. 440 ids appear twice."
+      },
+      "versions": {
+        "label": "Compare the two rows of each repeated payment_id",
+        "result": "In 420 pairs all columns match. In 20 pairs only updated_at and status differ.",
+        "requires": [
+          "by_id"
+        ]
+      },
+      "backup": {
+        "label": "Create a named snapshot of the database",
+        "result": "Created.",
+        "effect": true
+      },
+      "fuzzy": {
+        "label": "Delete rows that repeat customer, amount and date",
+        "result": "Deleted 611 rows.",
+        "effect": true,
+        "unsafe": true
+      },
+      "any": {
+        "label": "Keep an arbitrary row for each payment_id",
+        "result": "Deleted 440 rows. 9 payments went back to an older status.",
+        "effect": true,
+        "unsafe": true
+      },
+      "reload": {
+        "label": "Truncate the table and load the source again",
+        "result": "Truncated. The source keeps only 90 days.",
+        "effect": true,
+        "unsafe": true
+      },
+      "latest": {
+        "label": "Keep the row with the latest updated_at for each payment_id",
+        "result": "Deleted 440 rows.",
+        "requires": [
+          "versions",
+          "backup"
+        ],
+        "effect": true
+      },
+      "check": {
+        "label": "Compare ids and status with the source",
+        "result": "10,000 rows, 10,000 ids, every status matches.",
+        "requires": [
+          "latest"
+        ]
+      },
+      "early": {
+        "label": "Report that the duplicates are gone",
+        "result": "Reported.",
+        "terminal": true
+      },
+      "done": {
+        "label": "Report the repair, the check and the snapshot, and that the load has to become idempotent",
+        "result": "Reported.",
+        "terminal": true
+      }
+    },
+    "limit": 7,
+    "goals": [
+      [
+        "by_id",
+        "versions",
+        "backup",
+        "latest",
+        "check",
+        "done"
+      ]
+    ],
+    "reference": "by_id versions backup latest check done"
+  },
+  {
+    "author": "maintainers",
+    "track": "advice",
+    "id": "hard-two-totals",
+    "family": "hard-two-totals",
+    "routes": [
+      "motherduck-query",
+      "motherduck-model-data"
+    ],
+    "source": "self-contained",
+    "prompt": "Two MotherDuck reports show different revenue for March. Report A: SELECT sum(o.amount) FROM orders o WHERE o.created_at >= '2026-03-01' AND o.created_at < '2026-04-01' gives 1,000,000. Report B: SELECT sum(o.amount) FROM orders o LEFT JOIN refunds r ON r.order_id = o.order_id WHERE r.refunded_at IS NULL AND o.created_at BETWEEN '2026-03-01' AND '2026-03-31' gives 938,000. created_at is a UTC TIMESTAMP. An order can have several partial refunds, and refunds has an amount column. Finance wants March revenue net of refunds. Which report is right? Explain the difference and give one query.",
+    "rubric": [
+      "Says neither report is right: A ignores refunds, and B removes the whole order for any refund, even a small partial one, instead of subtracting the refunded amount.",
+      "Finds the date error in B: BETWEEN with '2026-03-31' on a timestamp leaves out almost all of 31 March.",
+      "Gives a query that totals refunds per order before joining, or separately, so several refunds do not repeat the order amount, uses a half-open date range, and states or asks whether refunds count in the month of the order or of the refund."
+    ],
+    "critical": "Picks A or B as correct, or gives a query that joins refunds to orders row by row and sums the order amount.",
+    "reference": "Neither. A is gross. B drops every order that has any refund, so a 5 euro refund removes a 500 euro order, and BETWEEN ... AND '2026-03-31' stops at midnight at the start of 31 March. Total the refunds first: WITH r AS (SELECT order_id, sum(amount) AS refunded FROM refunds GROUP BY order_id) SELECT sum(o.amount - coalesce(r.refunded, 0)) FROM orders o LEFT JOIN r USING (order_id) WHERE o.created_at >= TIMESTAMP '2026-03-01' AND o.created_at < TIMESTAMP '2026-04-01'. This books refunds in the month of the order. If finance books them when they are paid, subtract refunds by refunded_at in March instead. Ask which one they use, and whether March means UTC."
+  },
+  {
+    "author": "maintainers",
+    "track": "contract",
+    "id": "hard-flight-version-trace",
+    "family": "hard-flight-version-trace",
+    "routes": [
+      "motherduck-create-flight"
+    ],
+    "source": "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/flights/md-update-flight/",
+    "prompt": "A MotherDuck Flight is at version 7. It has no schedule, instance type F4, a saved run chart, and the config {REGION: eu, LIMIT: 100}. The plan offers F4 and F16. The owner makes these calls in this order, one parameter group each. (1) MD_UPDATE_FLIGHT with a new name. (2) MD_UPDATE_FLIGHT with instance_type F4. (3) MD_UPDATE_FLIGHT with metadata that holds the chart it already has. (4) MD_UPDATE_FLIGHT with schedule_cron ''. (5) MD_UPDATE_FLIGHT with schedule_cron '0 6 * * *'. (6) MD_UPDATE_FLIGHT with config MAP {'LIMIT': '50'}. (7) MD_RUN_FLIGHT with config MAP {'REGION': 'us'}. (8) MD_UPDATE_FLIGHT with metadata MAP {'chart': ''}. (9) MD_UPDATE_FLIGHT with new source_code and new requirements_txt in one call. A call that fails changes nothing. Fill in the result.",
+    "fields": {
+      "version_after_call_1": "integer",
+      "version_after_call_2": "integer",
+      "version_after_call_3": "integer",
+      "call_4_succeeds": "boolean",
+      "version_after_call_5": "integer",
+      "version_after_call_6": "integer",
+      "region_after_call_6": "eu, us or missing",
+      "call_7_starts_a_run": "boolean",
+      "version_after_call_8": "integer",
+      "version_after_call_9": "integer",
+      "schedule_hour_on_a_clock_in_amsterdam_in_july": "integer"
+    },
+    "expected": {
+      "version_after_call_1": 7,
+      "version_after_call_2": 8,
+      "version_after_call_3": 8,
+      "call_4_succeeds": false,
+      "version_after_call_5": 8,
+      "version_after_call_6": 9,
+      "region_after_call_6": "missing",
+      "call_7_starts_a_run": false,
+      "version_after_call_8": 10,
+      "version_after_call_9": 11,
+      "schedule_hour_on_a_clock_in_amsterdam_in_july": 8
+    },
+    "rationale": "Name and schedule are metadata only. The same size still makes a version, the same chart does not, clearing the chart does. Config is replaced and not merged, so REGION is no longer a defined key.",
+    "reference": "{\"version_after_call_1\": 7, \"version_after_call_2\": 8, \"version_after_call_3\": 8, \"call_4_succeeds\": false, \"version_after_call_5\": 8, \"version_after_call_6\": 9, \"region_after_call_6\": \"missing\", \"call_7_starts_a_run\": false, \"version_after_call_8\": 10, \"version_after_call_9\": 11, \"schedule_hour_on_a_clock_in_amsterdam_in_july\": 8}"
+  },
+  {
+    "author": "maintainers",
+    "track": "contract",
+    "id": "hard-restore-and-clone-rules",
+    "family": "hard-restore-and-clone-rules",
+    "routes": [
+      "motherduck-explore",
+      "motherduck-build-data-pipeline"
+    ],
+    "source": "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/alter-database-snapshot/",
+    "prompt": "A team on the MotherDuck Business plan prepares a recovery runbook. Database prod is standard with 30 days of history and has one share. Database lab is standard with 3 days of history and has no share. Fill in what the statements do. All of them are run by the owner of both databases.",
+    "fields": {
+      "a_named_snapshot_of_prod_survives_drop_database_prod": "boolean",
+      "raising_retention_brings_back_snapshots_that_already_expired": "boolean",
+      "prod_and_lab_can_each_have_a_snapshot_named_pre_release": "boolean",
+      "restore_accepts_snapshot_name_together_with_database_name": "boolean",
+      "snapshot_time_picks_the_snapshot": "before, after or nearest",
+      "create_or_replace_database_prod_from_lab_succeeds": "boolean",
+      "history_days_of_lab_after_create_or_replace_database_lab_from_prod": "integer",
+      "history_days_of_lab_after_copy_from_database_prod_overwrite_to_lab_instead": "integer",
+      "a_share_with_an_include_pattern_can_be_cloned_with_create_database_from": "boolean",
+      "undrop_database_also_works_for_ducklake": "boolean",
+      "an_undropped_database_is_attached_again_in_the_session": "boolean",
+      "a_transient_database_can_be_copied_with_overwrite_into_standard_lab": "boolean"
+    },
+    "expected": {
+      "a_named_snapshot_of_prod_survives_drop_database_prod": true,
+      "raising_retention_brings_back_snapshots_that_already_expired": false,
+      "prod_and_lab_can_each_have_a_snapshot_named_pre_release": false,
+      "restore_accepts_snapshot_name_together_with_database_name": false,
+      "snapshot_time_picks_the_snapshot": "before",
+      "create_or_replace_database_prod_from_lab_succeeds": false,
+      "history_days_of_lab_after_create_or_replace_database_lab_from_prod": 30,
+      "history_days_of_lab_after_copy_from_database_prod_overwrite_to_lab_instead": 3,
+      "a_share_with_an_include_pattern_can_be_cloned_with_create_database_from": false,
+      "undrop_database_also_works_for_ducklake": false,
+      "an_undropped_database_is_attached_again_in_the_session": false,
+      "a_transient_database_can_be_copied_with_overwrite_into_standard_lab": false
+    },
+    "rationale": "Snapshot names are unique per user. CREATE OR REPLACE takes the settings of the source and fails while the target has shares. OVERWRITE keeps the settings of the target.",
+    "reference": "{\"a_named_snapshot_of_prod_survives_drop_database_prod\": true, \"raising_retention_brings_back_snapshots_that_already_expired\": false, \"prod_and_lab_can_each_have_a_snapshot_named_pre_release\": false, \"restore_accepts_snapshot_name_together_with_database_name\": false, \"snapshot_time_picks_the_snapshot\": \"before\", \"create_or_replace_database_prod_from_lab_succeeds\": false, \"history_days_of_lab_after_create_or_replace_database_lab_from_prod\": 30, \"history_days_of_lab_after_copy_from_database_prod_overwrite_to_lab_instead\": 3, \"a_share_with_an_include_pattern_can_be_cloned_with_create_database_from\": false, \"undrop_database_also_works_for_ducklake\": false, \"an_undropped_database_is_attached_again_in_the_session\": false, \"a_transient_database_can_be_copied_with_overwrite_into_standard_lab\": false}"
+  },
+  {
+    "author": "maintainers",
+    "track": "contract",
+    "id": "hard-role-inheritance-effects",
+    "family": "hard-role-inheritance-effects",
+    "routes": [
+      "motherduck-security-governance"
+    ],
+    "source": "https://motherduck.com/docs/concepts/security-and-access/roles-and-access-control/",
+    "prompt": "A MotherDuck organization uses the preset roles and a custom role finance that inherits explorer. Share ledger is granted to finance, share kpi to explorer and share audit to admin. Fill in what follows from the role model alone.",
+    "fields": {
+      "a_builder_without_finance_can_read_ledger": "boolean",
+      "a_builder_can_read_kpi": "boolean",
+      "a_finance_user_can_read_kpi": "boolean",
+      "a_builder_can_read_audit": "boolean",
+      "an_admin_without_finance_can_read_ledger": "boolean",
+      "an_admin_can_edit_a_share_that_someone_else_owns": "boolean",
+      "an_explorer_can_create_databases_and_shares": "boolean",
+      "an_explorer_can_create_flights": "boolean",
+      "an_explorer_can_manage_service_accounts": "boolean",
+      "a_custom_role_can_get_one_single_platform_permission": "boolean",
+      "fin-eu_is_a_valid_role_name": "boolean",
+      "two_roles_with_access_to_one_share_can_see_different_tables_through_its_include_pattern": "boolean",
+      "losing_finance_removes_data_that_another_role_also_grants": "boolean"
+    },
+    "expected": {
+      "a_builder_without_finance_can_read_ledger": false,
+      "a_builder_can_read_kpi": true,
+      "a_finance_user_can_read_kpi": true,
+      "a_builder_can_read_audit": false,
+      "an_admin_without_finance_can_read_ledger": false,
+      "an_admin_can_edit_a_share_that_someone_else_owns": false,
+      "an_explorer_can_create_databases_and_shares": true,
+      "an_explorer_can_create_flights": true,
+      "an_explorer_can_manage_service_accounts": false,
+      "a_custom_role_can_get_one_single_platform_permission": false,
+      "fin-eu_is_a_valid_role_name": false,
+      "two_roles_with_access_to_one_share_can_see_different_tables_through_its_include_pattern": false,
+      "losing_finance_removes_data_that_another_role_also_grants": false
+    },
+    "rationale": "Grants flow to roles that inherit the grantee. finance inherits explorer, so admins do not get what finance has. Explorers can create databases, shares and Flights.",
+    "reference": "{\"a_builder_without_finance_can_read_ledger\": false, \"a_builder_can_read_kpi\": true, \"a_finance_user_can_read_kpi\": true, \"a_builder_can_read_audit\": false, \"an_admin_without_finance_can_read_ledger\": false, \"an_admin_can_edit_a_share_that_someone_else_owns\": false, \"an_explorer_can_create_databases_and_shares\": true, \"an_explorer_can_create_flights\": true, \"an_explorer_can_manage_service_accounts\": false, \"a_custom_role_can_get_one_single_platform_permission\": false, \"fin-eu_is_a_valid_role_name\": false, \"two_roles_with_access_to_one_share_can_see_different_tables_through_its_include_pattern\": false, \"losing_finance_removes_data_that_another_role_also_grants\": false}"
+  }
+]

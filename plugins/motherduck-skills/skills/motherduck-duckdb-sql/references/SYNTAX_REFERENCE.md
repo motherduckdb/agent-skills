@@ -89,6 +89,14 @@ ALTER DATABASE my_database SET SNAPSHOT TO (
 UNDROP DATABASE dropped_database;
 ```
 
+Rules that change the outcome on native databases:
+
+- Named snapshots need the Business plan. They survive retention and `DROP DATABASE`. The name is unique per user across all databases, so put the database name in it.
+- Use one selector per restore. `SNAPSHOT_NAME` does not accept `DATABASE_NAME`. `SNAPSHOT_TIME` takes the newest snapshot at or before a UTC time.
+- `UNDROP DATABASE` does not attach the database. Run `ATTACH 'md:<name>'` afterwards. Neither restore nor undrop works on DuckLake.
+- `CREATE OR REPLACE DATABASE target FROM source` takes the transient status and retention of the source, not the plan default. It fails while the target has shares. Do not answer that error with `DROP DATABASE ... CASCADE`, which deletes the shares.
+- `COPY FROM DATABASE source (OVERWRITE) TO target` keeps the target's settings, shares and share URLs. An `UPDATE MANUAL` share then still needs `UPDATE SHARE`. A transient source cannot overwrite a standard target.
+
 ## Common Rejected Syntax
 
 Checked on DuckDB 2.0.1. Fix the statement from this table instead of retrying variants.
