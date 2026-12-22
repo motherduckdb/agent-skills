@@ -115,9 +115,10 @@ If immediate launch is necessary, the trigger body can insert the result of `MD_
 
 ## Versioning and Update Semantics
 
-- Content fields — `source_code`, `requirements_txt`, `config`, `flight_secret_names`, `access_token_name`, `max_runtime_sec` — are immutable per version. Any change to them creates a new 1-indexed FlightVersion.
-- `name` and `schedule_cron` changes do not create a version.
-- `update_flight` is a PATCH: omitted fields are unchanged, and when you touch any content field the others are carried forward — send only what changes. But `config` and `flight_secret_names` are full replacements when sent, never merges.
+- Content fields — `source_code`, `requirements_txt`, `config`, `flight_secret_names`, `access_token_name`, `max_runtime_sec`, `instance_type` and `metadata.chart` — are immutable per version. An update that sends any of them creates one new 1-indexed FlightVersion, however many fields it sends.
+- Sending the current `instance_type` again still creates a version and redeploys, so compare sizes first in reconciliation scripts. Sending the current chart again creates none. Clearing the chart with an empty string creates one.
+- `name` and `schedule_cron` changes do not create a version. Clearing the schedule of a Flight that has none returns an error.
+- `update_flight` is a PATCH: omitted fields are unchanged, and when you touch any content field the others are carried forward — send only what changes. But `config` and `flight_secret_names` are full replacements when sent, never merges. A config key left out of the new map is gone, and later runs can no longer override it.
 - A run locks to the version current when it started; a mid-run update only affects the next run.
 - Inspect history with `list_flight_versions` or `get_flight(id, version)` — use the run record's `flight_version` to read the exact source a failing run executed.
 

@@ -104,10 +104,11 @@ Browse the [source skills](skills/) or the [machine-readable catalog](skills/cat
 
 Use the [routing suite](docs/evals.md) to check which skills an agent opens. The [paired benchmark](docs/paired-evals.md) measures whether answers improve with the catalog installed or after a skill edit. Both conditions are scored on the same task outcomes.
 
-Run the [public examples](evals/paired/examples/) and grader checks without a login or model calls.
+Run the [public examples](evals/paired/examples/), the [harder set](evals/paired/hard/) and the grader checks without a login or model calls.
 
 ```bash
 uv run scripts/behavior_eval.py --dataset evals/paired/examples validate
+uv run scripts/behavior_eval.py --dataset evals/paired/hard validate
 uv run tests/test_behavior_eval.py
 ```
 

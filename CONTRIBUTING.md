@@ -146,6 +146,7 @@ Run these when changing skills, catalogs, manifests, or docs:
 ```bash
 uv run scripts/validate_skills.py
 uv run scripts/behavior_eval.py --dataset evals/paired/examples validate
+uv run scripts/behavior_eval.py --dataset evals/paired/hard validate
 uv run tests/test_behavior_eval.py
 claude plugin validate ./.claude-plugin/marketplace.json
 claude plugin validate ./plugins/motherduck-skills-claude

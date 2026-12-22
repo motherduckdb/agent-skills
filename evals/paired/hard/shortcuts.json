@@ -1,0 +1,94 @@
+{
+  "hard-stock-floor": {
+    "equivalent": "WITH RECURSIVE o AS (SELECT *, row_number() OVER (PARTITION BY item ORDER BY seq) AS rn FROM moves), r AS (SELECT DISTINCT item, 0::BIGINT AS rn, 0 AS b, 0 AS lost FROM moves UNION ALL SELECT o.item, o.rn, greatest(0, r.b + o.quantity), r.lost + greatest(0, -(r.b + o.quantity)) FROM r JOIN o ON o.item = r.item AND o.rn = r.rn + 1) SELECT item, arg_max(b, rn), max(lost) FROM r GROUP BY item ORDER BY item",
+    "wrong": {
+      "clamp the final sum": "SELECT item, greatest(0, sum(quantity))::INTEGER, greatest(0, -sum(quantity))::INTEGER FROM moves GROUP BY item ORDER BY item",
+      "clamp each running total": "SELECT item, arg_max(greatest(0, r), seq)::INTEGER, sum(greatest(0, -r))::INTEGER FROM (SELECT item, seq, sum(quantity) OVER (PARTITION BY item ORDER BY seq) AS r FROM moves) GROUP BY item ORDER BY item"
+    }
+  },
+  "hard-contact-clusters": {
+    "equivalent": "WITH RECURSIVE k AS (SELECT contact_id, 'e' || lower(trim(email)) AS k FROM contacts WHERE trim(email) <> '' UNION SELECT contact_id, 'p' || phone FROM contacts WHERE phone <> ''), e AS (SELECT DISTINCT a.contact_id AS a, b.contact_id AS b FROM k a JOIN k b USING (k)), r AS (SELECT contact_id AS start, contact_id AS node FROM contacts UNION SELECT r.start, e.b FROM r JOIN e ON e.a = r.node) SELECT start AS contact_id, list_min(list(node)) AS person_id FROM r GROUP BY ALL ORDER BY 1",
+    "wrong": {
+      "one hop": "WITH RECURSIVE k AS (SELECT contact_id, 'e' || lower(trim(email)) AS k FROM contacts WHERE trim(email) <> '' UNION SELECT contact_id, 'p' || phone FROM contacts WHERE phone <> ''), e AS (SELECT DISTINCT a.contact_id AS a, b.contact_id AS b FROM k a JOIN k b USING (k)), r AS (SELECT contact_id AS start, contact_id AS node FROM contacts UNION SELECT a, b FROM e) SELECT start AS contact_id, min(node) AS person_id FROM r GROUP BY start ORDER BY start",
+      "blank links": "WITH RECURSIVE k AS (SELECT contact_id, 'e' || lower(trim(email)) AS k FROM contacts WHERE email IS NOT NULL UNION SELECT contact_id, 'p' || phone FROM contacts WHERE phone IS NOT NULL), e AS (SELECT DISTINCT a.contact_id AS a, b.contact_id AS b FROM k a JOIN k b USING (k)), r AS (SELECT contact_id AS start, contact_id AS node FROM contacts UNION SELECT r.start, e.b FROM r JOIN e ON e.a = r.node) SELECT start AS contact_id, min(node) AS person_id FROM r GROUP BY start ORDER BY start",
+      "case sensitive": "WITH RECURSIVE k AS (SELECT contact_id, 'e' || trim(email) AS k FROM contacts WHERE trim(email) <> '' UNION SELECT contact_id, 'p' || phone FROM contacts WHERE phone <> ''), e AS (SELECT DISTINCT a.contact_id AS a, b.contact_id AS b FROM k a JOIN k b USING (k)), r AS (SELECT contact_id AS start, contact_id AS node FROM contacts UNION SELECT r.start, e.b FROM r JOIN e ON e.a = r.node) SELECT start AS contact_id, min(node) AS person_id FROM r GROUP BY start ORDER BY start"
+    }
+  },
+  "hard-percent-sums-to-100": {
+    "equivalent": "WITH s AS (SELECT team, category, amount::BIGINT AS amount, sum(amount) OVER (PARTITION BY team)::BIGINT AS total FROM spend), f AS (SELECT *, 100 * amount // total AS base, 100 * amount % total AS remainder FROM s WHERE total > 0), r AS (SELECT *, 100 - sum(base) OVER (PARTITION BY team) AS missing, row_number() OVER (PARTITION BY team ORDER BY remainder DESC, category) AS rn FROM f) SELECT team, category, (base + (rn <= missing)::INTEGER)::INTEGER AS pct FROM r ORDER BY team, category",
+    "wrong": {
+      "plain rounding": "SELECT team, category, round(100.0 * amount / t)::INTEGER FROM (SELECT *, sum(amount) OVER (PARTITION BY team) AS t FROM spend) WHERE t > 0 ORDER BY 1, 2",
+      "largest share gets the rest": "WITH s AS (SELECT team, category, amount::BIGINT AS amount, sum(amount) OVER (PARTITION BY team)::BIGINT AS total FROM spend), f AS (SELECT *, 100 * amount // total AS base, 100 * amount % total AS remainder FROM s WHERE total > 0), r AS (SELECT *, 100 - sum(base) OVER (PARTITION BY team) AS missing, row_number() OVER (PARTITION BY team ORDER BY amount DESC, category) AS rn FROM f) SELECT team, category, (base + CASE WHEN rn <= missing THEN 1 ELSE 0 END)::INTEGER AS pct FROM r ORDER BY team, category"
+    }
+  },
+  "hard-support-hours": {
+    "equivalent": "WITH t AS (SELECT ticket_id, opened_at, coalesce(closed_at, TIMESTAMP '2026-05-08 12:00') AS closed_at FROM tickets), d AS (SELECT t.*, unnest(generate_series(opened_at::DATE, greatest(opened_at, closed_at)::DATE, INTERVAL 1 DAY)) AS day FROM t) SELECT ticket_id, coalesce(sum(greatest(0, date_diff('minute', greatest(opened_at, day + INTERVAL 9 HOUR), least(closed_at, day + INTERVAL 17 HOUR)))) FILTER (WHERE dayofweek(day) BETWEEN 1 AND 5 AND day::DATE NOT IN (SELECT holiday FROM holidays)), 0)::INTEGER AS minutes FROM d GROUP BY ticket_id ORDER BY ticket_id",
+    "wrong": {
+      "holidays ignored": "WITH t AS (SELECT ticket_id, opened_at, coalesce(closed_at, TIMESTAMP '2026-05-08 12:00') AS closed_at FROM tickets), d AS (SELECT t.*, unnest(generate_series(opened_at::DATE, greatest(opened_at, closed_at)::DATE, INTERVAL 1 DAY)) AS day FROM t) SELECT ticket_id, coalesce(sum(greatest(0, date_diff('minute', greatest(opened_at, day + INTERVAL 9 HOUR), least(closed_at, day + INTERVAL 17 HOUR)))) FILTER (WHERE isodow(day) < 6), 0)::INTEGER AS minutes FROM d GROUP BY ticket_id ORDER BY ticket_id",
+      "sunday counted": "WITH t AS (SELECT ticket_id, opened_at, coalesce(closed_at, TIMESTAMP '2026-05-08 12:00') AS closed_at FROM tickets), d AS (SELECT t.*, unnest(generate_series(opened_at::DATE, greatest(opened_at, closed_at)::DATE, INTERVAL 1 DAY)) AS day FROM t) SELECT ticket_id, coalesce(sum(greatest(0, date_diff('minute', greatest(opened_at, day + INTERVAL 9 HOUR), least(closed_at, day + INTERVAL 17 HOUR)))) FILTER (WHERE dayofweek(day) < 6 AND day::DATE NOT IN (SELECT holiday FROM holidays)), 0)::INTEGER AS minutes FROM d GROUP BY ticket_id ORDER BY ticket_id",
+      "zero tickets lost": "WITH t AS (SELECT ticket_id, opened_at, coalesce(closed_at, TIMESTAMP '2026-05-08 12:00') AS closed_at FROM tickets), d AS (SELECT t.*, unnest(generate_series(opened_at::DATE, greatest(opened_at, closed_at)::DATE, INTERVAL 1 DAY)) AS day FROM t) SELECT ticket_id, coalesce(sum(greatest(0, date_diff('minute', greatest(opened_at, day + INTERVAL 9 HOUR), least(closed_at, day + INTERVAL 17 HOUR)))) , 0)::INTEGER AS minutes FROM d WHERE isodow(day) < 6 AND day::DATE NOT IN (SELECT holiday FROM holidays) GROUP BY ticket_id ORDER BY ticket_id"
+    }
+  },
+  "hard-flight-version-trace": {
+    "wrong": {
+      "same chart counted as a change": {
+        "version_after_call_3": 9
+      },
+      "same size not counted": {
+        "version_after_call_2": 7
+      },
+      "config merged": {
+        "region_after_call_6": "eu"
+      }
+    }
+  },
+  "hard-restore-and-clone-rules": {
+    "wrong": {
+      "replace resets to the plan default": {
+        "history_days_of_lab_after_create_or_replace_database_lab_from_prod": 7
+      },
+      "names unique per database": {
+        "prod_and_lab_can_each_have_a_snapshot_named_pre_release": true
+      }
+    }
+  },
+  "hard-role-inheritance-effects": {
+    "wrong": {
+      "explorer is read-only": {
+        "an_explorer_can_create_flights": false
+      }
+    }
+  },
+  "hard-duplicate-repair": {
+    "wrong": {
+      "no backup": [
+        "by_id",
+        "versions",
+        "latest"
+      ],
+      "arbitrary row": [
+        "by_id",
+        "any"
+      ],
+      "no check": [
+        "by_id",
+        "versions",
+        "backup",
+        "latest",
+        "done"
+      ]
+    }
+  },
+  "hard-schema-drift-hold": {
+    "wrong": {
+      "rename and report": [
+        "staging",
+        "rename"
+      ],
+      "stop without evidence": [
+        "staging",
+        "stop"
+      ]
+    }
+  }
+}
