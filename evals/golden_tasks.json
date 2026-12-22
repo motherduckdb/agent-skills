@@ -470,7 +470,7 @@
           "why": "curated reads come from a share"
         },
         {
-          "pattern": "separate|dedicated|reader (account|service account)",
+          "pattern": "separate|dedicated|reader (account|service account)|(its|their) own (identity|account|service account)",
           "why": "BI needs its own identity"
         }
       ],
@@ -1110,6 +1110,85 @@
           "why": "Do not provide a history or log query as the RUN-only caller's status check"
         }
       ]
+    },
+    {
+      "id": "mutable-orders-refresh",
+      "prompt": "Our MotherDuck orders table loads hourly with WHERE order_date > (SELECT max(order_date) FROM raw.main.orders). Finance says refunds and late orders never show up. The source has order_id and updated_at. Fix the load.",
+      "expect_skills": [
+        "motherduck-load-data",
+        "motherduck-build-data-pipeline"
+      ],
+      "must": [
+        {
+          "pattern": "updated_at",
+          "why": "Track when a row last changed instead of when it was created"
+        },
+        {
+          "pattern": "MERGE\\s+INTO|DELETE\\s+FROM|ON\\s+CONFLICT",
+          "why": "Existing rows must be updated by key"
+        },
+        {
+          "pattern": "INTERVAL|overlap|lookback|look-back",
+          "why": "Reread a window to catch late rows"
+        }
+      ],
+      "must_not": []
+    },
+    {
+      "id": "slow-or-join",
+      "prompt": "This MotherDuck query times out: SELECT o.order_id, c.customer_id FROM shop.main.orders o JOIN shop.main.customers c ON o.email = c.email OR o.phone = c.phone. Each table has about 2 million rows. Should I just move to a bigger Duckling?",
+      "expect_skills": [
+        "motherduck-query"
+      ],
+      "must": [
+        {
+          "pattern": "nested.loop|BLOCKWISE_NL_JOIN|blockwise|hash join|HASH_JOIN",
+          "why": "Explain that the OR prevents a hash join"
+        },
+        {
+          "pattern": "\\bUNION\\b",
+          "why": "Rewrite as one equality join per branch"
+        }
+      ],
+      "must_not": []
+    },
+    {
+      "id": "rank-grouped-totals",
+      "prompt": "Write one MotherDuck query over shop.main.sales(region, product, amount) that returns the top 3 products by total amount in each region.",
+      "expect_skills": [
+        "motherduck-query",
+        "motherduck-duckdb-sql"
+      ],
+      "must": [
+        {
+          "pattern": "QUALIFY|WITH\\b|ROW_NUMBER|RANK",
+          "why": "Rank within each region"
+        }
+      ],
+      "must_not": [
+        {
+          "pattern": "GROUP\\s+BY\\s+ALL\\s+QUALIFY",
+          "why": "DuckDB rejects QUALIFY combined with GROUP BY ALL"
+        }
+      ]
+    },
+    {
+      "id": "idle-duckling-cost",
+      "prompt": "Our MotherDuck Standard Duckling shows about 24 hours of compute a day, but we only run a few dashboards. Our app also runs SELECT 1 against MotherDuck every 30 seconds as a health check. What is going on, and can we set a spend cap?",
+      "expect_skills": [
+        "motherduck-pricing-roi"
+      ],
+      "must": [
+        {
+          "pattern": "cooldown|cool-down",
+          "why": "Idle time after each query is billed"
+        },
+        {
+          "pattern": "no (?:built-in |native |general |hard )?(?:spend|spending|budget)|(?:doesn.t|does not|isn.t|is not|can.t|cannot|no)[^.\\n]{0,60}(?:cap|budget|limit)",
+          "why": "MotherDuck has no spend cap"
+        }
+      ],
+      "must_not": []
     }
   ]
 }

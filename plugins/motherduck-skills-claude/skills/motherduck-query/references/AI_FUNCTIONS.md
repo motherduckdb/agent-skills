@@ -10,6 +10,7 @@ MotherDuck runs model calls from SQL. Each function call is a billable request p
 | `prompt_jev` | Question types, return shapes, multi-question calls, images, batching |
 | `prompt` | Models, `reasoning_effort`, typed and structured output |
 | `embedding` | Vector output and similarity search |
+| Search Over Text | Full-text, semantic and hybrid ranking |
 | Cost and Reliability Rules | Sampling, materializing, `NULL` reruns, session cap |
 | Data Handling | Where each function sends data and how Admins turn it off |
 
@@ -74,6 +75,15 @@ LIMIT 20;
 ## `embedding`
 
 `embedding(text_input [, model := ...])` returns `FLOAT[512]` with the default `text-embedding-3-small` and `FLOAT[1024]` with `text-embedding-3-large`. Store vectors in a table and rank with `array_cosine_similarity`. Keep the model fixed for a column, since vectors from different models are not comparable.
+
+## Search Over Text
+
+- Keyword ranking: build a BM25 index with `PRAGMA create_fts_index('docs', 'id', 'body')` in a database you can write, then rank with `fts_main_docs.match_bm25(id, 'query')`. The index does not follow table changes. Rebuild it with `overwrite = 1` after each load.
+- Semantic ranking: store `embedding(body)` once and compare with `array_cosine_similarity`. It always returns rows, even when nothing matches. The VSS extension and its HNSW index are not supported server-side.
+- For agent or user search, run both and combine by rank, not raw score: `coalesce(1.0 / (60 + s.rank), 0) + coalesce(1.0 / (60 + k.rank), 0)` over a `FULL OUTER JOIN` of the top 100 from each. Apply tenant and permission filters inside both branches before taking the top rows.
+- Use `prompt_jev()` to rerank only the final candidates.
+
+See [text search in MotherDuck](https://motherduck.com/docs/key-tasks/ai-and-motherduck/ai-in-sql/text-search-in-motherduck/).
 
 ## Cost and Reliability Rules
 

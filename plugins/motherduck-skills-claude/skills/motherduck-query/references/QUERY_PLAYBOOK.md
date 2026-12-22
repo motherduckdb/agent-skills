@@ -169,6 +169,15 @@ FROM "analytics"."main"."products"
 QUALIFY RANK() OVER (PARTITION BY category ORDER BY revenue DESC) <= 3;
 ```
 
+`QUALIFY` cannot be combined with `GROUP BY ALL`. Name the grouping keys when ranking aggregates:
+
+```sql
+SELECT category, product_name, SUM(revenue) AS total_revenue
+FROM "analytics"."main"."products"
+GROUP BY category, product_name
+QUALIFY ROW_NUMBER() OVER (PARTITION BY category ORDER BY SUM(revenue) DESC) <= 3;
+```
+
 ### `EXCLUDE` and `REPLACE`
 
 ```sql
@@ -338,7 +347,7 @@ GROUP BY customer_id;
 - Prefer fully qualified table names; they are required once more than one database or share is attached.
 - Use CTEs for readability and DuckDB-friendly planning.
 - Use `QUALIFY` to filter window-function results.
-- Use `GROUP BY ALL` to avoid duplicated grouping lists.
+- Use `GROUP BY ALL` to avoid duplicated grouping lists, except with `QUALIFY`.
 - Use `arg_max` and `arg_min` for latest/first-value patterns where applicable.
 - Use `FILTER` for conditional aggregation.
 

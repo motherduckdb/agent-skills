@@ -15,6 +15,8 @@ Advanced reference for data ingestion into MotherDuck. Covers format-specific op
 | Delta Lake Ingestion | `delta_scan` patterns |
 | Iceberg Ingestion | `iceberg_scan` patterns, attached Iceberg REST catalogs (OneLake) |
 | Large Dataset Strategies | Filter during load, partitioned loads, column pruning, `COPY` / `COPY TO` |
+| Changing Source Rows | Watermark, overlap, merge, deletes |
+| Other Sources | Kafka and near-real-time feeds, Excel, XML |
 | Database Replication Patterns | PostgreSQL, MySQL, MongoDB, API sources via dlt |
 | Troubleshooting | Common load failures and fixes |
 
@@ -544,6 +546,54 @@ COPY "my_db"."main"."events" TO 's3://bucket/export/events' (
 
 ---
 
+## Changing Source Rows
+
+Use this when a row can change after it was first loaded. Filter on the time the row last changed, reread an overlap and merge on the key:
+
+```sql
+MERGE INTO "raw"."main"."orders" AS t
+USING (
+    SELECT *
+    FROM "raw"."main"."orders_batch"
+    WHERE updated_at >= (
+        SELECT coalesce(max(updated_at), TIMESTAMP '1970-01-01') - INTERVAL 3 DAY
+        FROM "raw"."main"."orders"
+    )
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY order_id ORDER BY updated_at DESC) = 1
+) AS s
+ON t.order_id = s.order_id
+WHEN MATCHED AND s.updated_at > t.updated_at THEN UPDATE
+WHEN NOT MATCHED THEN INSERT;
+```
+
+- Push the same watermark into the source query or API call, so the extract stays small.
+- Size the overlap from the longest delay seen in the source. Running the merge twice must leave the same rows.
+- A merge cannot see hard deletes. Use a deleted flag, a CDC feed or a periodic full key comparison.
+- If the source has no reliable change timestamp, replace a trailing window of whole partitions, or the full table when it is small.
+- For a large backfill, merge one date range at a time to limit memory and keep each transaction short.
+
+## Other Sources
+
+### Kafka and near-real-time feeds
+
+MotherDuck has no Kafka consumer. Batch upstream, then choose one path:
+
+- the Kafka platform writes Iceberg tables, attached as an Iceberg REST catalog
+- a sink connector writes Parquet to object storage for a scheduled load
+- a streaming partner or your own consumer writes batches, never one `INSERT` per message
+
+Expect minutes of latency. Loading every 5-15 minutes balances freshness and file size. Serve sub-second reads from the streaming layer. See [Apache Kafka](https://motherduck.com/docs/integrations/ingestion/apache-kafka/).
+
+### Excel
+
+The UI uploader does not accept `.xlsx`. Use `read_xlsx('file.xlsx', sheet = 'Jan')` from a native DuckDB client with the `excel` extension. It reads one sheet per call, so load each sheet by name and record the sheet in a column. Use `all_varchar = true` when a column mixes types, then cast in staging. If business users keep editing the workbook, the MotherDuck for Excel add-in (preview) can write ranges back.
+
+### XML
+
+DuckDB has no built-in XML reader. Parse in Python or a Flight, write Parquet or newline-delimited JSON, then load that in bulk. Keep the original file path and a load timestamp with each row.
+
+---
+
 ## Database Replication Patterns
 
 ### PostgreSQL to MotherDuck
@@ -615,8 +665,15 @@ pipeline = dlt.pipeline(
 )
 
 data = [{"id": 1, "name": "Alice"}, {"id": 2, "name": "Bob"}]
-pipeline.run(data, table_name="users")
+pipeline.run(
+    data,
+    table_name="users",
+    write_disposition="merge",
+    primary_key="id",
+)
 ```
+
+`dlt` appends by default, so a rerun without `write_disposition="merge"` and a key duplicates rows.
 
 ---
 
@@ -660,7 +717,7 @@ SELECT count(*) AS loaded_rows FROM "my_db"."main"."clean_data";
 
 ### Slow loads from cloud storage
 
-- Prefer Parquet over CSV.
+- Prefer Parquet over CSV, in files of 10-256 MB. Compact many small files before loading.
 - Select only needed columns instead of `SELECT *`.
 - Filter during load with WHERE.
 - Load in batches by partition key for very large datasets.

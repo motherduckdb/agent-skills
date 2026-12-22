@@ -179,6 +179,7 @@ Specific rewrite checks:
 - Postgres-specific SQL and extensions
 - warehouse-specific DDL assumptions
 - dbt macros that assume another engine
+- dbt incremental strategies: `dbt-duckdb` has no `insert_overwrite`, so replace whole partitions with `delete+insert` and the partition column as `unique_key`. Remove warehouse-only configs such as BigQuery `partition_by` and `cluster_by`
 - nested JSON and semi-structured data behavior
 - time travel or snapshot workflows that need a MotherDuck-native equivalent
 

@@ -1,6 +1,6 @@
 ---
 name: motherduck-load-data
-description: Import files, whole DuckDB databases, cloud partitions, dataframes or external tables into MotherDuck and validate the load.
+description: Load or refresh MotherDuck tables from files, DuckDB databases, cloud storage, dataframes or external tables. Use to fix incremental loads that miss changed or late rows or create duplicates.
 argument-hint: [source-and-target]
 license: MIT
 ---
@@ -26,6 +26,8 @@ license: MIT
 - Prefer Parquet when you control the format. Load a file set in one `read_parquet` scan over a glob or file list. For private S3, verify a scoped storage secret is available to the identity performing the read. Keep credentials out of SQL examples and chat.
 - For evolving events on native storage, parse JSON text through `::JSON::VARIANT` with a supported DuckDB 2.0.1+ client. Check the scan projections in `EXPLAIN` for shredded field paths. DuckLake reads the full column. See `motherduck-duckdb-sql` for field and trigger semantics.
 - Before local-file import, export or `COPY FROM DATABASE`, capture trigger definitions from the source with `SELECT database_name, schema_name, table_name, trigger_name, sql FROM duckdb_triggers()`. These paths omit triggers. Recreate intended ones and test their effects with compatible writers before resuming writes.
+- When source rows change after creation (order status, refunds, CRM fields), load by an `updated_at` watermark with an overlap window and merge on the key. A creation-date or `max(id)` watermark silently misses updates and late rows. See the reference's Changing Source Rows section.
+- Aim for Parquet files of 10-256 MB. Many files under 1 MB are slow to list and open, so buffer or compact upstream. For Kafka and near-real-time feeds, batch before MotherDuck. For Excel and XML see Other Sources in the reference.
 - Treat the Postgres endpoint as a thin-client path for server-side remote reads, not for local-file or extension-driven ingestion.
 - Bootstrap the target MotherDuck database first when the ingestion tool does not create it automatically.
 - Verify the owner and destination before creating anything. An unexpected missing database can mean the wrong account. Hosted MCP cannot read local paths. For remote SQL writes follow the active `query_rw` approval rules.

@@ -448,7 +448,7 @@
   },
   "motherduck-load-data": {
     "name": "motherduck-load-data",
-    "description": "Import files, whole DuckDB databases, cloud partitions, dataframes or external tables into MotherDuck and validate the load.",
+    "description": "Load or refresh MotherDuck tables from files, DuckDB databases, cloud storage, dataframes or external tables. Use to fix incremental loads that miss changed or late rows or create duplicates.",
     "layer": "workflow",
     "depends_on": [
       "motherduck-connect",
@@ -472,7 +472,11 @@
       "https://motherduck.com/docs/sql-reference/duckdb-sql-reference/variant/",
       "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/create-trigger/",
       "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/copy-database/",
-      "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/create-database/"
+      "https://motherduck.com/docs/sql-reference/motherduck-sql-reference/create-database/",
+      "https://motherduck.com/docs/integrations/ingestion/apache-kafka/",
+      "https://motherduck.com/docs/key-tasks/cloud-storage/s3-import-best-practices/",
+      "https://motherduck.com/docs/integrations/file-formats/excel/",
+      "https://motherduck.com/docs/integrations/file-formats/apache-iceberg/"
     ],
     "needs_live_discovery": false
   },
@@ -623,7 +627,7 @@
   },
   "motherduck-query": {
     "name": "motherduck-query",
-    "description": "Write a MotherDuck query in DuckDB SQL, calculate metrics, troubleshoot slow queries or classify data with prompt_jev.",
+    "description": "Write, fix or speed up any SQL query on MotherDuck, even a simple one, and classify data with prompt_jev. Use before writing SQL, because MotherDuck rejects some common patterns.",
     "layer": "utility",
     "depends_on": [],
     "references": [
@@ -646,7 +650,9 @@
       "https://motherduck.com/docs/key-tasks/query-performance/",
       "https://motherduck.com/docs/about-motherduck/billing/duckling-sizes/",
       "https://motherduck.com/docs/concepts/compute/reads-and-writes/",
-      "https://motherduck.com/docs/sql-reference/duckdb-sql-reference/variant/"
+      "https://motherduck.com/docs/sql-reference/duckdb-sql-reference/variant/",
+      "https://motherduck.com/docs/sql-reference/mcp/core/query/",
+      "https://motherduck.com/docs/key-tasks/ai-and-motherduck/ai-in-sql/text-search-in-motherduck/"
     ],
     "needs_live_discovery": false
   },

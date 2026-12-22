@@ -5,6 +5,7 @@ Complete function and data type reference for DuckDB on MotherDuck.
 ## Contents
 
 - [Version-Sensitive Features](#version-sensitive-features)
+- [Common Rejected Syntax](#common-rejected-syntax)
 - [Data Types](#data-types)
 - [String Functions](#string-functions)
 - [Numeric Functions](#numeric-functions)
@@ -87,6 +88,25 @@ ALTER DATABASE my_database SET SNAPSHOT TO (
 
 UNDROP DATABASE dropped_database;
 ```
+
+## Common Rejected Syntax
+
+Checked on DuckDB 2.0.1. Fix the statement from this table instead of retrying variants.
+
+| Rejected | Error | Write instead |
+| --- | --- | --- |
+| `SELECT count(*) days`, `any`, `both`, `at`, `month` | syntax error at the alias | `SELECT count(*) AS days` |
+| `WITH asof AS (...)` | syntax error at `asof` | Rename the CTE or quote it on every use |
+| `GROUP BY ALL QUALIFY ...` | Combining QUALIFY with GROUP BY ALL is not supported | `GROUP BY region QUALIFY ...` with explicit keys |
+| `x::VARCHAR[1:7]` | Subscript cannot follow a cast | `(x::VARCHAR)[1:7]` |
+| `s ILIKE ANY (['x%', 'y%'])` | syntax error at `ANY` | `s ILIKE 'x%' OR s ILIKE 'y%'`, or `regexp_matches(s, '^(x\|y)', 'i')`. `= ANY(list)` works |
+| `now() - INTERVAL n DAY` with a column | syntax error at `DAY` | `now() - INTERVAL (n) DAY` |
+| `SELECT unnest(l), count(*) ... GROUP BY ALL` | Cannot group on an UNNEST | Unnest in a subquery, then group outside |
+| `max(sum(n))` | Aggregates cannot be nested | Aggregate in a CTE, then again outside |
+| `FROM files, read_csv(files.path)` | No lateral join column parameters | Pass a literal path, glob or list. Build the list in the client |
+| `... ORDER BY n LIMIT 1 UNION ALL ...` | syntax error at `UNION` | Parenthesize the limited branch |
+| `coalesce(*)` | STAR only allowed as the root | `coalesce(*COLUMNS(*))` |
+| `initcap(s)` | Function does not exist | `upper(s[1]) \|\| lower(s[2:])` for one word |
 
 ## Data Types
 

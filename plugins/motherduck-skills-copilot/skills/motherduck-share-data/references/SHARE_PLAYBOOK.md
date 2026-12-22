@@ -348,6 +348,10 @@ After refreshing, tell recipients to run `REFRESH DATABASE` on their attached cl
 
 ### Modify Recipient Access
 
+Before sharing a view, check what it reads. A view over `read_parquet('s3://...')` runs with the consumer's secrets, never the owner's. Load the files into a table in the shared database unless every consumer has their own bucket access.
+
+A revoked consumer who already attached the share can keep reading until their Duckling next refreshes it, about a minute later. Verify the denial after that.
+
 For restricted shares, grant or revoke access explicitly:
 
 ```sql
