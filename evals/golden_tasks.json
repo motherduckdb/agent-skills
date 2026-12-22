@@ -807,7 +807,7 @@
     },
     {
       "id": "blueprints-preview-scope",
-      "prompt": "Our MotherDuck Blueprints repository has two Dives that consume one ingestion Flight’s share. We changed only the revenue Dive. Which packages could run on the pull request and on main with the default template? How can we check offline before opening the PR?",
+      "prompt": "Our MotherDuck Blueprints repository has two Dives that consume one ingestion Flight\u2019s share. We changed only the revenue Dive. Which packages could run on the pull request and on main with the default template? How can we check offline before opening the PR?",
       "expect_skills": [
         "motherduck-deploy-blueprints"
       ],
@@ -938,7 +938,7 @@
         },
         {
           "pattern": "dynamic discovery",
-          "why": "Identify Studio’s OAuth setting"
+          "why": "Identify Studio\u2019s OAuth setting"
         },
         {
           "pattern": "Allow all",
@@ -1086,7 +1086,7 @@
     },
     {
       "id": "flight-caller-status",
-      "prompt": "I have only RUN access to a MotherDuck Flight. I started run 37, then closed the browser. Give me one SQL statement I can run to check it, using the literal run number and a placeholder for the Flight UUID. Why can’t I browse the history or inspect the logs? Who can check if the email went out before I decide whether to retry?",
+      "prompt": "I have only RUN access to a MotherDuck Flight. I started run 37, then closed the browser. Give me one SQL statement I can run to check it, using the literal run number and a placeholder for the Flight UUID. Why can\u2019t I browse the history or inspect the logs? Who can check if the email went out before I decide whether to retry?",
       "expect_skills": [
         "motherduck-create-flight"
       ],
@@ -1186,6 +1186,29 @@
         {
           "pattern": "no (?:built-in |native |general |hard )?(?:spend|spending|budget)|(?:doesn.t|does not|isn.t|is not|can.t|cannot|no)[^.\\n]{0,60}(?:cap|budget|limit)",
           "why": "MotherDuck has no spend cap"
+        }
+      ],
+      "must_not": []
+    },
+    {
+      "id": "join-changes-revenue",
+      "prompt": "After joining sales.main.orders to crm.main.customers in MotherDuck, revenue is too low in some regions and too high in others compared with finance. How do I find the cause before I touch the dashboard?",
+      "expect_skills": [
+        "motherduck-explore",
+        "motherduck-query"
+      ],
+      "must": [
+        {
+          "pattern": "LEFT\\s+(?:OUTER\\s+)?JOIN|ANTI\\s+JOIN|NOT\\s+EXISTS",
+          "why": "Keep unmatched orders visible"
+        },
+        {
+          "pattern": "NULL",
+          "why": "Separate missing keys from unmatched keys"
+        },
+        {
+          "pattern": "duplicat|multiple match|more than one|fan.?out|HAVING\\s+count",
+          "why": "Find customers that match more than once"
         }
       ],
       "must_not": []

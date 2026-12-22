@@ -36,7 +36,7 @@ The default template deploys main to production. With staging configured, main d
 
 ## Review and verify
 
-1. Check branch-specific databases, shares, names and aliases. Look for literal production URLs, Flight IDs and writes in source. The default preview may share production credentials. Review these effects before opening a PR.
+1. Check branch-specific databases, shares, names and aliases. Render the consumer as well as the producer, and confirm the share its alias resolves to is the one the producer creates in that same target. A matching alias alone can still point at another environment. Look for literal production URLs, Flight IDs and writes in source. The default preview may share production credentials. Review these effects before opening a PR.
 2. For an authorized live check, run `plan` with the explicit target, package and preview branch if applicable. Compare the source diff too. Stop on an unexpected create, owner, grant revocation or production dependency. Use the project's promotion workflow only within the requested scope.
 3. Verify the deployed revision and target with `verify`, then check the exact Flight run and reader-visible batch. Test Dive read, share read and optional Flight run access separately. Report local checks, live checks, remaining effects and the next safe recovery step on failure.
 

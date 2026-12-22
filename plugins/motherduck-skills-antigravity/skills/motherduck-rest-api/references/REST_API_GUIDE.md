@@ -84,6 +84,8 @@ Username constraints from the runtime validator:
 - unique within the organization
 - case-insensitive for identity
 
+A tenant UUID breaks these rules because it has hyphens and can start with a digit. Use a letter prefix and replace hyphens, for example `tenant_3f2a9c10_...`, and store the mapping from tenant ID to username in your application.
+
 List users and service accounts for an access review:
 
 ```bash
