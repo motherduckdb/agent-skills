@@ -131,7 +131,7 @@ Run this when changing use-case skill output contracts or use-case reference gui
 uv run scripts/test_codex_use_cases.py
 ```
 
-For changes to the paired runner or fixtures, run `uv run scripts/behavior_eval.py --dataset evals/paired/examples validate` and `uv run tests/test_behavior_eval.py`. Use the development split for tuning. Keep private datasets, ratings and traces out of Git and shipped skill text. See [paired evals](docs/paired-evals.md) for live comparisons and dataset versioning.
+For changes to the paired runner or fixtures, run `uv run scripts/behavior_eval.py --dataset evals/paired/examples validate`, the same command with `evals/paired/hard`, and `uv run tests/test_behavior_eval.py`. Use the development split for tuning. Keep private datasets, ratings and traces out of Git and shipped skill text. See [paired evals](docs/paired-evals.md) for live comparisons and dataset versioning.
 
 Run the golden evals before and after merging, splitting, or renaming skills, rewriting descriptions, or adding a launch, and compare with `--baseline` (see `docs/evals.md`):
 

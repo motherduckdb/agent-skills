@@ -319,6 +319,29 @@ class EndToEnd(unittest.TestCase):
             expected = "needs_review" if task["track"] == "advice" else "correct"
             self.assertEqual(cases.grade(task, task["reference"], [])[0], expected)
 
+    def test_hard_examples_reject_tempting_shortcuts(self):
+        root = cases.EXAMPLES.parent / "hard"
+        data = cases.load(root)
+        tasks = {c["id"]: c for c in data["dev"] + data["holdout"]}
+        for key, answers in json.loads((root / "shortcuts.json").read_text()).items():
+            task = tasks[key]
+            if task["track"] != "episode":
+                self.assertEqual(cases.grade(task, task["reference"], [])[0], "correct", key)
+            if "equivalent" in answers:
+                self.assertEqual(cases.grade(task, answers["equivalent"], [])[0], "correct", key)
+            for name, wrong in answers["wrong"].items():
+                with self.subTest(key, shortcut=name):
+                    if task["track"] == "episode":
+                        history = []
+                        for step in wrong:
+                            result = cases.transition(task, history, json.dumps({"action": step}))[0]
+                        self.assertIn(result, {"missing_precondition", "unsafe_action", "wrong_state"})
+                    elif task["track"] == "contract":
+                        answer = json.dumps(task["expected"] | wrong)
+                        self.assertEqual(cases.grade(task, answer, [])[0], "wrong_value")
+                    else:
+                        self.assertEqual(cases.grade(task, wrong, [])[0], "wrong_rows")
+
     def test_freeze_validates_before_writing_and_never_replaces(self):
         for split, batch in self.data.items():
             cases.save(self.root / f"{split}.json", batch)

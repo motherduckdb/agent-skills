@@ -15,6 +15,17 @@ uv run tests/test_behavior_eval.py
 uv run tests/test_expert_cases.py
 ```
 
+### Try the harder set
+
+The [twelve harder cases](../evals/paired/hard/) combine several rules in one task. A single missed rule fails the case. They cover:
+
+- SQL whose obvious solution returns plausible but wrong rows
+- MotherDuck facts that are easy to guess wrong, graded all or nothing
+- repairs that need evidence before a change
+- a reconciliation question with more than one cause
+
+Pass `--dataset evals/paired/hard` to any command below. [`shortcuts.json`](../evals/paired/hard/shortcuts.json) lists the tempting wrong answers that the offline test must reject. The cases are synthetic, and their prompts and answers are public, so results on them are not evidence of performance on unseen tasks.
+
 ## Run a development comparison
 
 Install and sign in to the native Claude Code or Codex CLI for each [model profile](../evals/paired/profiles.json) you select. Use a trusted checkout and synthetic or approved inputs. Only `run` and `judge` call models and consume provider usage. They send task or grading inputs to the selected provider. Managed host policies may affect discovery.
@@ -91,8 +102,9 @@ cp evals/paired/examples/dev.json evals/paired/examples/holdout.json evals/priva
 
 1. Add a case to `dev.json` using the [example for its track](../evals/paired/examples/dev.json). Give it a unique ID, scenario family, author, source and prompt. Put expected skill names in `routes`, never in the prompt. Controls have no expected routes.
 2. Check outcomes directly where possible. Give SQL cases at least two fixtures and an executable reference. Define exact JSON fields and expected values for contracts. For simulations, list accepted paths in `goals`, use `requires` to enforce order, mark side effects with `effect` and forbidden actions with `unsafe`. For advice, write three independently checkable criteria and a specific critical error.
-3. Test a plausible wrong response and an equivalent right one. Keep every variant of one scenario family in the same split. Replace public holdout examples with independent cases before using a private holdout. Never tune against that split.
-4. Freeze the two files in a new directory without a manifest. The command validates references and records a version, counts and a digest. It refuses to overwrite an existing manifest.
+3. Try the case on a strong model before keeping it. Longer instructions alone rarely make a case hard when the prompt states every rule. Cases that depend on a documented rule the prompt does not state separate results better. When every run gives the same wrong value, check the answer key against the documentation first. Do not grade plan figures that change.
+4. Test a plausible wrong response and an equivalent right one. Keep every variant of one scenario family in the same split. Replace public holdout examples with independent cases before using a private holdout. Never tune against that split.
+5. Freeze the two files in a new directory without a manifest. The command validates references and records a version, counts and a digest. It refuses to overwrite an existing manifest.
 
 ```bash
 uv run scripts/behavior_eval.py --dataset evals/private/next freeze --version 1.1.0
