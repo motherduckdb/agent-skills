@@ -10,9 +10,9 @@ From a checkout with Git and uv on macOS or Linux, run the same checks as CI. Th
 
 ```bash
 uv run scripts/behavior_eval.py --dataset evals/paired/examples validate
-uv run scripts/behavior_eval.py --dataset evals/paired/hard validate
+uv run scripts/behavior_eval.py --dataset evals/paired/expert validate
 uv run tests/test_behavior_eval.py
-uv run tests/test_hard_cases.py
+uv run tests/test_expert_cases.py
 ```
 
 ## Run a development comparison
@@ -46,9 +46,9 @@ uv run scripts/behavior_eval.py --dataset evals/paired/examples report evals/run
 
 The example assumes the downloaded JSON was placed in the run directory. Skip both `judge` and `calibrate` when every answer has a human rating. Omit `--manual` for a model-only report. `calibrate` compares overlapping labels and reports false passes, false failures, missed critical errors and criterion agreement. Never call an AI-generated decision a human label. Reconcile discrepancies and improve the rubric before using an unreliable judge. Manual labels take priority on the IDs supplied. Grades are bound to their specific submissions. The judge sees a single shuffled packet at a time and has no access to the agent tools.
 
-## Run the hard dataset
+## Run the expert set
 
-[`evals/paired/hard`](../evals/paired/hard/) holds 46 synthetic cases for models that pass the examples: 37 in `dev` and 9 in `holdout`. It uses the same runner and graders.
+[`evals/paired/expert`](../evals/paired/expert/) holds 46 synthetic cases for models that pass the examples: 37 in `dev` and 9 in `holdout`. It uses the same runner and graders.
 
 | Group | Cases | What makes it hard |
 | --- | --- | --- |
@@ -59,12 +59,12 @@ The example assumes the downloaded JSON was placed in the run directory. Skip bo
 | Simulations, advice and controls | 11 | Safe repair, unknown commits, access review, and questions that need no skill |
 
 ```bash
-uv run scripts/behavior_eval.py --dataset evals/paired/hard run \
+uv run scripts/behavior_eval.py --dataset evals/paired/expert run \
   --models sonnet-low --split dev --repeats 1 --max-calls 200 \
-  --out evals/runs/hard-sonnet
+  --out evals/runs/expert-sonnet
 ```
 
-`near_misses.json` lists plausible wrong answers for every SQL, contract and simulation case. `engine_checks.json` holds the setup for each prediction case. [The offline test](../tests/test_hard_cases.py) requires every near miss to fail and compares every prediction with the engine. If a DuckDB upgrade breaks that test, freeze a new dataset version instead of changing this one.
+`near_misses.json` lists plausible wrong answers for every SQL, contract and simulation case. `engine_checks.json` holds the setup for each prediction case. [The offline test](../tests/test_expert_cases.py) requires every near miss to fail and compares every prediction with the engine. If a DuckDB upgrade breaks that test, freeze a new dataset version instead of changing this one.
 
 The set was selected with model runs: SQL and prediction cases that every tested profile always passed were mostly removed. Its pass rate therefore says nothing about typical requests. Use it to compare catalogs or models. The answers are public, so use a private dataset for performance claims.
 

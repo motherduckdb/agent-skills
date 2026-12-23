@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["duckdb==2.0.1"]
 # ///
-"""Offline checks for the hard dataset: wrong answers must fail, and the engine must confirm every prediction."""
+"""Offline checks for the expert set: wrong answers must fail, and the engine must confirm every prediction."""
 
 import json
 import sys
@@ -13,7 +13,7 @@ from pathlib import Path
 import duckdb
 
 ROOT = Path(__file__).resolve().parents[1]
-HARD = ROOT / "evals" / "paired" / "hard"
+HARD = ROOT / "evals" / "paired" / "expert"
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from _lib.behavior import cases
