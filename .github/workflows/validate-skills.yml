@@ -31,6 +31,7 @@ on:
       - 'tests/validate_portable_examples.py'
       - 'tests/test_skill_evals.py'
       - 'tests/test_behavior_eval.py'
+      - 'tests/test_expert_cases.py'
       - '.github/workflows/release-gemini-extension.yml'
       - '.github/workflows/validate-skills.yml'
   push:
@@ -62,6 +63,7 @@ on:
       - 'tests/validate_portable_examples.py'
       - 'tests/test_skill_evals.py'
       - 'tests/test_behavior_eval.py'
+      - 'tests/test_expert_cases.py'
       - '.github/workflows/release-gemini-extension.yml'
       - '.github/workflows/validate-skills.yml'
 

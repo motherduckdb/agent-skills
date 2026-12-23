@@ -74,7 +74,11 @@ def observed(mode, setup, field):
 
 class HardCases(unittest.TestCase):
     def test_every_near_miss_is_rejected(self):
-        jobs = [(CASES[key], miss) for key, misses in read("near_misses").items() for miss in misses]
+        jobs = [
+            (CASES[key], miss)
+            for key, misses in read("near_misses").items()
+            for miss in misses
+        ]
         # Slow queries stop after 2 seconds each, so grade a few at a time.
         with ThreadPoolExecutor(3) as pool:
             outcomes = list(pool.map(judge, jobs))
@@ -83,12 +87,18 @@ class HardCases(unittest.TestCase):
                 self.assertNotIn(outcome, ("correct", "unfinished"))
 
     def test_checkable_cases_have_near_misses(self):
-        checkable = {key for key, case in CASES.items() if case["track"] in ("sql", "contract", "episode")}
+        checkable = {
+            key
+            for key, case in CASES.items()
+            if case["track"] in ("sql", "contract", "episode")
+        }
         self.assertEqual(checkable, set(read("near_misses")))
 
     def test_engine_confirms_every_prediction(self):
         checks = read("engine_checks")
-        self.assertEqual({key for key in CASES if key.startswith("hard-predict-")}, set(checks))
+        self.assertEqual(
+            {key for key in CASES if key.startswith("hard-predict-")}, set(checks)
+        )
         for key, check in checks.items():
             for name, field in CASES[key]["fields"].items():
                 with self.subTest(case=key, field=field):

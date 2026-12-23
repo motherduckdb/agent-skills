@@ -1343,7 +1343,7 @@
       ],
       "must": [
         {
-          "pattern": "(?:yes|does|do|are|is)\\b[^.\\n]{0,60}\\benforce|enforces",
+          "pattern": "(?:yes|does|do|are|is)\\b[^.\\n]{0,60}\\benforce|enforces|tables (?:also )?enforce\\b",
           "why": "MotherDuck enforces primary and foreign keys"
         },
         {
