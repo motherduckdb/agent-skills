@@ -127,9 +127,11 @@ Important:
 
 ## Data inlining posture
 
-MotherDuck docs say DuckLake data inlining is experimental and requires explicit enablement with `DATA_INLINING_ROW_LIMIT` when creating the DuckLake database. Upstream DuckLake v1.0 has broader default small-write inlining behavior; do not assume raw extension defaults apply unchanged on MotherDuck.
+Data inlining is on by default on MotherDuck, with a limit of 10 rows per insert. Inserts up to the limit go into the metadata catalog instead of Parquet files. Change the threshold with `DATA_INLINING_ROW_LIMIT`, or set it to 0 to turn inlining off.
 
-Use it when:
+With a customer-owned bucket, inlined rows sit in the MotherDuck-managed catalog until they are flushed. If table rows must be stored in the customer's bucket, set `DATA_INLINING_ROW_LIMIT` to 0 before writing data. That does not move rows that are already inlined.
+
+Raise the limit when:
 
 - inserts arrive in very small batches
 - the workload is append-heavy and frequent
@@ -137,12 +139,12 @@ Use it when:
 
 Do not lead with inlining as a universal optimization. It is a write-shape optimization, not the main reason to choose DuckLake.
 
-If the user accumulates too much inlined data, flush it explicitly:
+MotherDuck does not flush inlined data automatically. Flush it explicitly:
 
 ```sql
-SELECT ducklake_flush_inlined_data('my_ducklake');
-SELECT ducklake_flush_inlined_data('my_ducklake.my_schema');
-SELECT ducklake_flush_inlined_data('my_ducklake.my_schema.my_table');
+CALL ducklake_flush_inlined_data('my_ducklake');
+CALL ducklake_flush_inlined_data('my_ducklake', schema_name => 'my_schema');
+CALL ducklake_flush_inlined_data('my_ducklake', schema_name => 'my_schema', table_name => 'my_table');
 ```
 
 ## Maintenance is explicit

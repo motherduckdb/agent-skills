@@ -415,7 +415,7 @@ Provided by the `spatial` extension (pre-installed on MotherDuck).
 
 ```sql
 -- Construction
-ST_Point(longitude, latitude)
+ST_Point(x, y)                                -- x = longitude, y = latitude
 ST_MakeLine(geom1, geom2)
 ST_GeomFromText('POINT(0 0)')
 ST_GeomFromText('POLYGON((0 0, 1 0, 1 1, 0 1, 0 0))')
@@ -423,7 +423,8 @@ ST_GeomFromText('POLYGON((0 0, 1 0, 1 1, 0 1, 0 0))')
 -- Measurement
 ST_Area(polygon)                              -- Area of polygon
 ST_Length(line)                                -- Length of line
-ST_Distance(geom1, geom2)                     -- Distance between geometries
+ST_Distance(geom1, geom2)                     -- Planar distance, in coordinate units
+ST_Distance_Sphere(ST_Point(latitude, longitude), ST_Point(latitude, longitude)) -- Meters; latitude comes first
 
 -- Relationships
 ST_Intersects(geom1, geom2)                   -- True if geometries intersect
@@ -431,7 +432,7 @@ ST_Contains(outer_geom, inner_geom)           -- True if outer contains inner
 ST_Within(inner_geom, outer_geom)             -- True if inner is within outer
 
 -- Transformation
-ST_Transform(geom, 'EPSG:4326', 'EPSG:3857') -- Reproject coordinates
+ST_Transform(geom, 'EPSG:4326', 'EPSG:3857', always_xy := true) -- Reproject longitude-first points; without always_xy, EPSG:4326 input is read latitude first
 ST_Buffer(geom, distance)                     -- Buffer around geometry
 
 -- Serialization

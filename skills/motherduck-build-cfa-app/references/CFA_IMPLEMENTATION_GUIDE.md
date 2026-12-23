@@ -314,12 +314,12 @@ Enable read scaling for each customer's service account when concurrent read wor
 
 Read replicas are eventually consistent. There is typically a lag between a write and its visibility on replicas. For most CFA workloads this is acceptable -- analytics data is inherently slightly behind real-time.
 
-Check immediate commits on the owner. For an urgent native refresh, coordinate this step because a snapshot can interrupt running queries. A manual share still needs `UPDATE SHARE` by its owner.
+Check immediate commits on the owner. For an urgent native refresh, use `CREATE SNAPSHOT`. It does not interrupt running queries or wait for a running `INSERT`, whose rows go into a later snapshot, so run it after the load finishes. It waits for running `UPDATE`, `DELETE`, `MERGE` and `CREATE TABLE AS` statements, and new writes can wait until it is done. A manual share still needs `UPDATE SHARE` by its owner.
 
 ```sql
 -- On the writer connection (Read/Write token):
 -- After loading new data, create a snapshot
-CREATE SNAPSHOT;
+CREATE SNAPSHOT OF customer_acme;
 
 -- On the reader side, refresh to pick up the snapshot:
 REFRESH DATABASE customer_acme;

@@ -54,7 +54,7 @@ FROM "support"."main"."tickets";
 - Only `input` varies per row. `instructions`, labels, and `questions` must be constants.
 - Images: pass PNG or JPEG bytes as a `BLOB` (a bare BLOB is treated as JPEG) or a `{name, content, format}` struct or list of structs; load files or URLs with `read_blob`. Each side must be 280 to 1,568 px and upright (EXIF rotation is ignored); out-of-limit images return `NULL`. `box` always returns coordinates, so pair it with a `noul` presence check.
 - Batching: text rows go 32 per request by default and shrink automatically under the token limit. Setting `batch_size` (1 to 64) turns that adjustment off, and an oversized batch returns `NULL` for every row in it. `batch_size := 1` gives strict per-row isolation at higher cost. Images are never batched.
-- There is no model parameter. Confidence is not correctness: evaluate on labelled examples before automating a decision.
+- An optional `model` argument pins a Jev model or alias (default `'jev-latest'`); check the current `prompt_jev()` docs for the list. Confidence is not correctness: evaluate on labelled examples before automating a decision.
 - When a CTE wraps `prompt_jev()` (or `prompt()`), declare it `AS MATERIALIZED` so the calls run once instead of once per reference.
 
 ## `prompt`
@@ -74,7 +74,7 @@ LIMIT 20;
 
 ## `embedding`
 
-`embedding(text_input [, model := ...])` returns `FLOAT[512]` with the default `text-embedding-3-small` and `FLOAT[1024]` with `text-embedding-3-large`. Store vectors in a table and rank with `array_cosine_similarity`. Keep the model fixed for a column, since vectors from different models are not comparable.
+`embedding(text_input [, model])` returns `FLOAT[512]` with the default `text-embedding-3-small` and `FLOAT[1024]` with `text-embedding-3-large`. Pass the model by position, as in `embedding(body, 'text-embedding-3-large')`; the named form `model := ...` can fail to bind. Store vectors in a table and rank with `array_cosine_similarity`. Keep the model fixed for a column, since vectors from different models are not comparable.
 
 ## Search Over Text
 

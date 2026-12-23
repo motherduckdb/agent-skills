@@ -41,7 +41,7 @@ curl -fsS \
 
 Operational rules:
 
-- Use a read-write access token for an organization Admin for admin/control-plane calls.
+- Use a read-write access token for control-plane calls. Managing service accounts, their tokens and their Duckling config needs the Builder or Admin role. Prefer Builder for automation that only does that.
 - Keep `MOTHERDUCK_ADMIN_TOKEN` in a backend secret manager or local environment variable, never source code.
 - Do not send admin bearer tokens to browsers.
 - Do not use read-scaling tokens for REST API administration.
@@ -58,7 +58,7 @@ Operational rules:
 | Create token | `create_access_token` | `POST /v1/users/{username}/tokens` | Secret returned once. |
 | List tokens | `list_access_tokens` | `GET /v1/users/{username}/tokens` | Metadata only. |
 | Delete token | `invalidate_access_token` | `DELETE /v1/users/{username}/tokens/{token_id}` | Use token `id`, not the secret. |
-| Get Duckling config | `get_duckling_config` | `GET /v1/users/{username}/instances` | Requires admin role. |
+| Get Duckling config | `get_duckling_config` | `GET /v1/users/{username}/instances` | Requires the Admin role, or Builder for service accounts. |
 | Set Duckling config | `set_duckling_config` | `PUT /v1/users/{username}/instances` | Requires both `read_write` and `read_scaling`. |
 | Get active accounts | — | `GET /v1/active_accounts` | Verify lifecycle status and response shape in the current OpenAPI spec. |
 | Mint short-lived token | — | `POST /v1/tokens/short-lived` | Caller's own token, not an admin token. `token_type: "read_scaling"` required; optional `context` map for `session_context()`. |
