@@ -41,7 +41,7 @@ Use a flight when a job should run unattended on MotherDuck, retry on a schedule
 | `config` | `{string: string}` map of **non-secret** values surfaced as env vars under their original key. Full-replace on update. |
 | `flight_secret_names` | Names of `TYPE flights` secrets whose params are injected as env vars (encrypted at rest). Full-replace on update. |
 | `schedule_cron` | Optional standard 5-field cron expression, **UTC**. Omit for on-demand only. |
-| `max_runtime_sec` | Optional run cap; `0` means no timeout, omission uses the plan default, and values above the plan cap are rejected. |
+| `max_runtime_sec` | Optional run cap; `0` means no timeout and is rejected on plans with a runtime cap (Lite and free trials). Omission uses the plan default, and values above the plan cap are rejected. |
 | `instance_type` | Optional runner size: `F4`, `F16`, or `F32`. Omit it: the plan default always works, and a size the plan doesn't allow is rejected. |
 | `metadata` | Optional `{ "chart": "<raw Mermaid>" }` for the Flight Explainer, up to 64 KiB. `chart` is the only supported key, and an update replaces the whole chart. |
 
@@ -128,7 +128,7 @@ Only consider `MD_CREATE_FLIGHT_FROM_GITHUB` or `MD_UPDATE_FLIGHT_FROM_GITHUB` i
 
 ## Runs, Logs, and Cancellation
 
-Runs progress from `PENDING` to `RUNNING` and then `SUCCEEDED`, `FAILED` or `CANCELLED`. SQL prefixes these with `RUN_STATUS_`. The exit code is NULL while running and zero on success. A successful submission is asynchronous.
+Runs progress from `PENDING` to `RUNNING` and then `SUCCEEDED`, `FAILED` or `CANCELLED`. SQL returns the same values, except on clients older than DuckDB 1.5.5, which add a `RUN_STATUS_` prefix. The exit code is NULL while running and zero on success. A successful submission is asynchronous.
 
 - With the Flight ID and returned `run_number`, poll that specific run via `get_flight_run` or [MD_GET_FLIGHT_RUN](https://motherduck.com/docs/sql-reference/motherduck-sql-reference/flights/md-get-flight-run/). A `RUN` grantee looking up another caller's run can get a not-found error. That does not prove nothing ran.
 - If the response was lost, the owner or an Admin can consult `list_flight_runs`. Match caller, time, effective config and any existing batch key. Runs can overlap, so the newest run alone is insufficient. Reconcile the destination before retrying, including for failed or cancelled runs. If delivery remains uncertain, report that and stop.
@@ -224,7 +224,7 @@ The same operations exist as server-side SQL functions (`FROM MD_CREATE_FLIGHT(.
 | --- | --- |
 | `id` | `flight_id` (cast as `?::UUID`) |
 | `limit` | quoted `"LIMIT"` / `"OFFSET"` |
-| status `SUCCEEDED` | status `RUN_STATUS_SUCCEEDED` |
+| status `SUCCEEDED` | status `SUCCEEDED` (`RUN_STATUS_SUCCEEDED` on clients older than DuckDB 1.5.5) |
 | `edit_flight_source` | no equivalent — `MD_GET_FLIGHT` → edit client-side → `MD_UPDATE_FLIGHT` |
 
 Token and secret parameters use the same names on both surfaces (`access_token_name`, `flight_secret_names`).
@@ -233,7 +233,7 @@ Resolve a flight by name in SQL with `SELECT flight_id FROM MD_LIST_FLIGHTS() WH
 
 Every query a run issues is tagged in `query_history` and `recent_queries` with a `user_agent` starting `md-flights(<flight_id>,run_id=<run uuid>)`, followed by the Flight's own `custom_user_agent` when set. Filter on that prefix to see what a Flight or one run queried and what it cost.
 
-`MD_GET_FLIGHT_LOGS` is tabular: it returns one row per log line rather than one `logs` blob column. Inspect the current function schema and preserve its ordering columns; do not select a nonexistent `logs` field. The MCP and CLI log commands adapt that table into their user-facing output.
+`MD_GET_FLIGHT_LOGS` is tabular: it returns one row per log line rather than one `logs` blob column. Without `"LIMIT"` it returns only the last 100 lines, whatever `"ORDER"` says; pass a higher `"LIMIT"` to read a longer log from the start. Inspect the current function schema and preserve its ordering columns; do not select a nonexistent `logs` field. The MCP and CLI log commands adapt that table into their user-facing output.
 
 ## Loading Data from a Flight
 

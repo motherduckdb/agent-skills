@@ -288,7 +288,7 @@ See [reads and writes](https://motherduck.com/docs/concepts/compute/reads-and-wr
 - Prefer `access_mode=read_only` on read-only serving connections.
 - Use `dbinstance_inactivity_ttl` where supported to help preserve session affinity across short connection gaps.
 - Use the owner's read-write connection to check an immediate commit. Verify publication separately with a batch ID or watermark on the actual reader. Shares and read scaling can lag. For manual shares the owner must run `UPDATE SHARE`.
-- For urgent native refresh, coordinate `CREATE SNAPSHOT` on the writer after commit (can interrupt queries), then `REFRESH DATABASE <alias>` on the relevant reader. Avoid this on every request. Session affinity does not guarantee freshness or isolate tenants.
+- For urgent native refresh, run `CREATE SNAPSHOT OF <database>` on the writer after commit (it does not interrupt queries, but new writes can wait for it), then `REFRESH DATABASE <alias>` on the relevant reader. Avoid this on every request. Session affinity does not guarantee freshness or isolate tenants.
 
 ### Python
 

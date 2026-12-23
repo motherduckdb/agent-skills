@@ -160,8 +160,8 @@ Initialize or pull source, then keep Python and requirements in local files:
 
 ```bash
 motherduck flight init --name nightly_load nightly_load
-FLIGHT_ID_OR_NAME="nightly_load"
-motherduck flight pull "$FLIGHT_ID_OR_NAME" --dir nightly_load
+FLIGHT_ID="<flight_id>" # the Flight's UUID or app URL; a name is not accepted
+motherduck flight pull "$FLIGHT_ID" --dir nightly_load
 ```
 
 Use `motherduck flight --help` for the current local validation command and push flags. Create the remote Flight without a schedule, trigger one run, and capture its number:

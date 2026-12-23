@@ -405,7 +405,7 @@ Automate schema migrations by iterating over all customer databases, connecting 
 - **Use `CREATE OR REPLACE TABLE ... AS SELECT` for full refreshes.** This is idempotent and atomic.
 - **Use Parquet format for source data.** Parquet is columnar, compressed, and loads significantly faster than CSV.
 - **Load only needed columns.** Select specific columns during load to reduce transfer and storage.
-- **Verify freshness.** Compare a known batch marker on the owner and reader. Avoid issuing an interrupting snapshot after every load.
+- **Verify freshness.** Compare a known batch marker on the owner and reader. Avoid issuing a snapshot after every load, because new writes can wait for it.
 - **Pre-aggregate during load.** Measure latency and spend on the actual serving query.
 - **Use the `motherduck-load-data` skill patterns** for format-specific options (CSV, JSON, Parquet, Delta Lake, Iceberg).
 
@@ -449,7 +449,7 @@ Log every CFA query with `customer_id`, `duration_ms`, `row_count`, and error de
 ### Query returns stale data after a write
 
 - Read Scaling tokens route to replicas, which are eventually consistent.
-- Check the published watermark first. Only coordinate an interrupting `CREATE SNAPSHOT` on a native writer for an urgent refresh.
+- Check the published watermark first. For an urgent refresh, run `CREATE SNAPSHOT OF <db_name>` on the native writer after the load finishes.
 - Run `REFRESH DATABASE <db_name>` on the reader connection to force a sync.
 
 ### High query latency
