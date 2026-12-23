@@ -135,6 +135,8 @@ A connection to MotherDuck changes these settings, so a test on plain DuckDB 2.0
 | `lambda_syntax` | `x -> x + 1` works | Rejected |
 | `legacy_disable_null_type` | CTAS stores an untyped `NULL` as `INTEGER` | It stores the type `"NULL"` |
 
+The Postgres endpoint keeps the plain DuckDB behavior for the first and last rows, so there every error aborts the transaction.
+
 Write SQL that works on both: `lambda x:`, `regexp_matches` for a partial match, `nullif(d, 0)` for divisors and `NULL::VARCHAR` in CTAS. `n / 0` returns infinity on both.
 
 ### Types
@@ -155,7 +157,7 @@ Write SQL that works on both: `lambda x:`, `regexp_matches` for a partial match,
 
 ### Transactions and writes
 
-- **Stop a transaction at the first error and send `ROLLBACK`.** `COMMIT` never reports an earlier failure. After a constraint or conversion error it discards all the work, DDL included. After a typo or missing table on MotherDuck it commits the statements that did run, which publishes a partial load.
+- **Stop a transaction at the first error and send `ROLLBACK`.** `COMMIT` never reports an earlier failure. After a constraint or conversion error it discards all the work, DDL included. After a typo or missing table, a DuckDB client on MotherDuck commits the statements that did run, which publishes a partial load. The Postgres endpoint discards them.
 - `ON CONFLICT (key)` covers only that key, so another unique column can still raise an error. With several unique constraints, `DO UPDATE` needs an explicit target and `INSERT OR REPLACE` fails.
 - `INSERT OR REPLACE` and `DO UPDATE` keep the old values of columns you do not supply. In `DO UPDATE`, a bare column is the existing row and `excluded.col` is the new one.
 - Duplicate keys within one source are unsafe. `ON CONFLICT` and matched `MERGE` rows keep one of them without an error. Reduce the source to one row per key first.
