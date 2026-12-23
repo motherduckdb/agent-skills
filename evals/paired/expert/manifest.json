@@ -1,8 +1,8 @@
 {
-  "version": "2.0.0",
+  "version": "3.0.0",
   "counts": {
-    "dev": 37,
+    "dev": 42,
     "holdout": 9
   },
-  "sha256": "c9d3d16cacb06a1741b4929474bf2fd62d64875721290d99a4a8fd6fa76fc349"
+  "sha256": "dc8eaa9439eaf1c439742ef0e3834a4b15339f399bb5dd5d39a51bc83ee80bc5"
 }

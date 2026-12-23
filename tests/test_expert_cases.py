@@ -17,6 +17,7 @@ HARD = ROOT / "evals" / "paired" / "expert"
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from _lib.behavior import cases
+from _lib.behavior.sql_check import MOTHERDUCK_DEFAULTS
 
 
 def read(name):
@@ -45,10 +46,10 @@ def judge(job):
     return cases.grade(case, miss["answer"], [])[0]
 
 
-def rows(setup, statements):
+def rows(setup, statements, settings):
     """Run statements one by one in autocommit mode. A failed one leaves None and the client goes on."""
     out = []
-    with duckdb.connect() as con:
+    with duckdb.connect(config=settings) as con:
         con.execute(setup)
         for sql in statements:
             try:
@@ -59,7 +60,12 @@ def rows(setup, statements):
 
 
 def observed(mode, setup, field):
-    result = rows(setup, field.split("; ") if mode == "script" else [field])[-1]
+    settings = MOTHERDUCK_DEFAULTS
+    if mode == "compare":
+        where, field = field.split(": ", 1)
+        settings = {"MotherDuck": MOTHERDUCK_DEFAULTS, "Plain DuckDB": {}}[where]
+    one = mode in ("runs", "value")
+    result = rows(setup, [field] if one else field.split("; "), settings)[-1]
     if mode == "runs":
         return result is not None
     if result is None:

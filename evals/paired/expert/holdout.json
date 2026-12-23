@@ -467,7 +467,7 @@
       "motherduck-duckdb-sql",
       "motherduck-query"
     ],
-    "prompt": "Predict what DuckDB 2.0.1 returns for each query below, without running anything. No tables are needed. Literals such as 0.1 have the type that DuckDB gives them. The session uses default settings.\n\nEvery query returns one row with one value. Give a number as a JSON number, and a whole number without a decimal point (3, not 3.0). Give a boolean as true or false, text as a string, and SQL NULL as the string NULL. Each field shows its query.",
+    "prompt": "Predict what each query below returns on MotherDuck, without running anything. No tables are needed. Literals such as 0.1 have the type that DuckDB gives them. The client uses DuckDB 2.0.1, is connected to MotherDuck and keeps the default settings.\n\nEvery query returns one row with one value. Give a number as a JSON number, and a whole number without a decimal point (3, not 3.0). Give a boolean as true or false, text as a string, and SQL NULL as the string NULL. Each field shows its query.",
     "fields": {
       "q01": "SELECT 0.1 + 0.2 = 0.3",
       "q02": "SELECT 0.1::DOUBLE + 0.2::DOUBLE = 0.3::DOUBLE",
@@ -499,7 +499,7 @@
       "q13": true
     },
     "reference": "{\"q01\": true, \"q02\": false, \"q03\": -3, \"q04\": -1, \"q05\": true, \"q06\": 1, \"q07\": 6, \"q08\": 7, \"q09\": 3, \"q10\": 2, \"q11\": 64, \"q12\": false, \"q13\": true}",
-    "rationale": "The expected values are the output of DuckDB 2.0.1."
+    "rationale": "The expected values come from DuckDB 2.0.1 with the default settings of a MotherDuck connection."
   },
   {
     "id": "hard-predict-query-shapes",
@@ -511,7 +511,7 @@
       "motherduck-duckdb-sql",
       "motherduck-query"
     ],
-    "prompt": "Predict for each statement below whether DuckDB 2.0.1 runs it or raises an error, without running anything. s(id INTEGER, region VARCHAR, product VARCHAR, amount INTEGER, sold_at TIMESTAMP, tags VARCHAR[]) is a DuckDB table with 3 rows and no NULL values. Its regions are eu and us. r(region VARCHAR, name VARCHAR) is a table with one row per region.\n\nThe session uses default settings. Answer true if the statement runs and false if it raises an error. Each field shows its statement.",
+    "prompt": "Predict for each statement below whether MotherDuck runs it or raises an error, without running anything. s(id INTEGER, region VARCHAR, product VARCHAR, amount INTEGER, sold_at TIMESTAMP, tags VARCHAR[]) is a DuckDB table with 3 rows and no NULL values. Its regions are eu and us. r(region VARCHAR, name VARCHAR) is a table with one row per region.\n\nThe client uses DuckDB 2.0.1, is connected to MotherDuck and keeps the default settings. Answer true if the statement runs and false if it raises an error. Each field shows its statement.",
     "fields": {
       "q01": "SELECT last_value(amount IGNORE NULLS) OVER (ORDER BY id) FROM s",
       "q02": "SELECT count(DISTINCT region, product) FROM s",
@@ -545,6 +545,6 @@
       "q14": true
     },
     "reference": "{\"q01\": true, \"q02\": false, \"q03\": true, \"q04\": false, \"q05\": false, \"q06\": false, \"q07\": true, \"q08\": true, \"q09\": true, \"q10\": true, \"q11\": false, \"q12\": false, \"q13\": false, \"q14\": true}",
-    "rationale": "The expected values come from running every statement on DuckDB 2.0.1."
+    "rationale": "The expected values come from DuckDB 2.0.1 with the default settings of a MotherDuck connection."
   }
 ]

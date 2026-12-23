@@ -140,7 +140,7 @@ Write SQL that works on both: `lambda x:`, `regexp_matches` for a partial match,
 ### Types
 
 - **Cast text before calculating.** Quoted literals and `VARCHAR` columns do not reliably become numbers or dates in arithmetic or function arguments. `price * '1.2'` and `year('2026-03-01')` fail to bind. Write `price * 1.2` and `year(DATE '2026-03-01')`.
-- **Quoted literals still adapt in comparisons.** `ordered_at >= '2026-03-01'` works. Comparing a text column with a number either fails to bind or casts each value and fails on the first bad one. Cast one side, with `TRY_CAST` for dirty data.
+- **Quoted literals still adapt in comparisons.** `ordered_at >= '2026-03-01'` works. Comparing a text column with a number depends on the operator. `=`, `<>` and `IN (7, 8)` cast each value and fail on the first bad one. `<`, `>`, `BETWEEN` and `IN (SELECT ...)` fail to bind. Cast one side, with `TRY_CAST` for dirty data.
 - **Branches need one type.** `CASE` and `coalesce` reject a mix of `INTEGER` and `VARCHAR` columns. `UNION ALL` silently widens the column to `VARCHAR`. Concatenation with `||` accepts mixed types.
 - `BOOLEAN` has no arithmetic, but `sum(flag)` counts true values.
 - `DATE` plus or minus an integer moves by days. `TIMESTAMP` needs an `INTERVAL`. `date_trunc` and interval arithmetic on a `DATE` return `TIMESTAMP`.

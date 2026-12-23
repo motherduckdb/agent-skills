@@ -2473,7 +2473,7 @@
       "motherduck-duckdb-sql",
       "motherduck-query"
     ],
-    "prompt": "Predict what DuckDB 2.0.1 returns for each query below, without running anything. t(x INTEGER) holds the rows 1, 2, 2 and NULL. u(x INTEGER, y INTEGER) holds (1, 10), (2, NULL) and (NULL, 30). The session uses default settings.\n\nEvery query returns one row with one value. Give a number as a JSON number, and a whole number without a decimal point (3, not 3.0). Give a boolean as true or false, text as a string, and SQL NULL as the string NULL. Each field shows its query.",
+    "prompt": "Predict what each query below returns on MotherDuck, without running anything. t(x INTEGER) holds the rows 1, 2, 2 and NULL. u(x INTEGER, y INTEGER) holds (1, 10), (2, NULL) and (NULL, 30). The client uses DuckDB 2.0.1, is connected to MotherDuck and keeps the default settings.\n\nEvery query returns one row with one value. Give a number as a JSON number, and a whole number without a decimal point (3, not 3.0). Give a boolean as true or false, text as a string, and SQL NULL as the string NULL. Each field shows its query.",
     "fields": {
       "q01": "SELECT count(*) FROM t WHERE x NOT IN (SELECT x FROM u WHERE x = 1)",
       "q02": "SELECT count(*) FROM t WHERE x NOT IN (SELECT x FROM u WHERE x IS NULL OR x = 1)",
@@ -2503,7 +2503,7 @@
       "q12": "NULL"
     },
     "reference": "{\"q01\": 2, \"q02\": 0, \"q03\": 5, \"q04\": 3, \"q05\": \"NULL\", \"q06\": 2, \"q07\": 10, \"q08\": 4, \"q09\": 1, \"q10\": 3, \"q11\": true, \"q12\": \"NULL\"}",
-    "rationale": "The expected values are the output of DuckDB 2.0.1."
+    "rationale": "The expected values come from DuckDB 2.0.1 with the default settings of a MotherDuck connection."
   },
   {
     "id": "hard-predict-lists",
@@ -2515,7 +2515,7 @@
       "motherduck-duckdb-sql",
       "motherduck-query"
     ],
-    "prompt": "Predict what DuckDB 2.0.1 returns for each query below, without running anything. o(id INTEGER, tags VARCHAR[]) holds (1, ['a', 'b']), (2, []) and (3, NULL). j(doc JSON) holds one row with {\"a\": null, \"b\": [1, 2, 3], \"c\": \"7\"}. The session uses default settings.\n\nEvery query returns one row with one value. Give a number as a JSON number, and a whole number without a decimal point (3, not 3.0). Give a boolean as true or false, text as a string, and SQL NULL as the string NULL. Each field shows its query.",
+    "prompt": "Predict what each query below returns on MotherDuck, without running anything. o(id INTEGER, tags VARCHAR[]) holds (1, ['a', 'b']), (2, []) and (3, NULL). j(doc JSON) holds one row with {\"a\": null, \"b\": [1, 2, 3], \"c\": \"7\"}. The client uses DuckDB 2.0.1, is connected to MotherDuck and keeps the default settings.\n\nEvery query returns one row with one value. Give a number as a JSON number, and a whole number without a decimal point (3, not 3.0). Give a boolean as true or false, text as a string, and SQL NULL as the string NULL. Each field shows its query.",
     "fields": {
       "q01": "SELECT count(*) FROM (SELECT id, unnest(tags) AS tag FROM o)",
       "q02": "SELECT count(*) FROM o LEFT JOIN LATERAL (SELECT unnest(o.tags) AS tag) x ON true",
@@ -2547,7 +2547,7 @@
       "q13": 3
     },
     "reference": "{\"q01\": 2, \"q02\": 4, \"q03\": 3, \"q04\": 2, \"q05\": true, \"q06\": false, \"q07\": true, \"q08\": 1, \"q09\": 10, \"q10\": 4, \"q11\": \"DB\", \"q12\": \"NULL\", \"q13\": 3}",
-    "rationale": "The expected values are the output of DuckDB 2.0.1."
+    "rationale": "The expected values come from DuckDB 2.0.1 with the default settings of a MotherDuck connection."
   },
   {
     "id": "hard-predict-binder",
@@ -2559,7 +2559,7 @@
       "motherduck-duckdb-sql",
       "motherduck-query"
     ],
-    "prompt": "Predict for each query below whether DuckDB 2.0.1 runs it or raises an error, without running anything. s(region VARCHAR, product VARCHAR, amount INTEGER, sold_at TIMESTAMP, tags VARCHAR[], doc JSON) is a DuckDB table with a few valid rows. The session uses default settings.\n\nAnswer true if the query runs and false if it raises an error. Each field shows its query.",
+    "prompt": "Predict for each query below whether MotherDuck runs it or raises an error, without running anything. s(region VARCHAR, product VARCHAR, amount INTEGER, sold_at TIMESTAMP, tags VARCHAR[], doc JSON) is a DuckDB table with a few valid rows. The client uses DuckDB 2.0.1, is connected to MotherDuck and keeps the default settings.\n\nAnswer true if the query runs and false if it raises an error. Each field shows its query.",
     "fields": {
       "q01": "SELECT region, product, sum(amount) AS total FROM s GROUP BY ALL QUALIFY row_number() OVER (PARTITION BY region ORDER BY total DESC) = 1",
       "q02": "SELECT region, product, sum(amount) AS total FROM s GROUP BY region, product QUALIFY row_number() OVER (PARTITION BY region ORDER BY sum(amount) DESC) = 1",
@@ -2605,7 +2605,7 @@
       "q20": true
     },
     "reference": "{\"q01\": false, \"q02\": true, \"q03\": true, \"q04\": true, \"q05\": false, \"q06\": true, \"q07\": false, \"q08\": true, \"q09\": true, \"q10\": true, \"q11\": false, \"q12\": true, \"q13\": true, \"q14\": false, \"q15\": false, \"q16\": true, \"q17\": false, \"q18\": false, \"q19\": true, \"q20\": true}",
-    "rationale": "The expected values come from running every query on DuckDB 2.0.1."
+    "rationale": "The expected values come from DuckDB 2.0.1 with the default settings of a MotherDuck connection."
   },
   {
     "id": "hard-predict-aliases",
@@ -2617,7 +2617,7 @@
       "motherduck-duckdb-sql",
       "motherduck-query"
     ],
-    "prompt": "Predict for each statement below whether DuckDB 2.0.1 runs it or raises an error, without running anything. s(id INTEGER, region VARCHAR, product VARCHAR, amount INTEGER, sold_at TIMESTAMP, tags VARCHAR[]) is a DuckDB table with 3 valid rows.\n\nThe session uses default settings. Answer true if the statement runs and false if it raises an error. Each field shows its statement.",
+    "prompt": "Predict for each statement below whether MotherDuck runs it or raises an error, without running anything. s(id INTEGER, region VARCHAR, product VARCHAR, amount INTEGER, sold_at TIMESTAMP, tags VARCHAR[]) is a DuckDB table with 3 valid rows.\n\nThe client uses DuckDB 2.0.1, is connected to MotherDuck and keeps the default settings. Answer true if the statement runs and false if it raises an error. Each field shows its statement.",
     "fields": {
       "q01": "SELECT amount year FROM s",
       "q02": "SELECT amount AS offset FROM s",
@@ -2647,7 +2647,7 @@
       "q12": true
     },
     "reference": "{\"q01\": false, \"q02\": true, \"q03\": true, \"q04\": true, \"q05\": true, \"q06\": false, \"q07\": true, \"q08\": false, \"q09\": true, \"q10\": false, \"q11\": true, \"q12\": true}",
-    "rationale": "The expected values come from running every statement on DuckDB 2.0.1."
+    "rationale": "The expected values come from DuckDB 2.0.1 with the default settings of a MotherDuck connection."
   },
   {
     "id": "hard-predict-implicit-casts",
@@ -2659,7 +2659,7 @@
       "motherduck-duckdb-sql",
       "motherduck-query"
     ],
-    "prompt": "Predict for each statement below whether DuckDB 2.0.1 runs it or raises an error, without running anything. s(id INTEGER, region VARCHAR, product VARCHAR, amount INTEGER, sold_at TIMESTAMP, tags VARCHAR[]) is a DuckDB table with 3 rows and no NULL values. Its regions are eu and us.\n\nThe session uses default settings. Answer true if the statement runs and false if it raises an error. Each field shows its statement.",
+    "prompt": "Predict for each statement below whether MotherDuck runs it or raises an error, without running anything. s(id INTEGER, region VARCHAR, product VARCHAR, amount INTEGER, sold_at TIMESTAMP, tags VARCHAR[]) is a DuckDB table with 3 rows and no NULL values. Its regions are eu and us.\n\nThe client uses DuckDB 2.0.1, is connected to MotherDuck and keeps the default settings. Answer true if the statement runs and false if it raises an error. Each field shows its statement.",
     "fields": {
       "q01": "SELECT listagg(region, ',') FROM s",
       "q02": "SELECT sold_at + INTERVAL id DAY FROM s",
@@ -2695,13 +2695,13 @@
       "q12": true,
       "q13": false,
       "q14": true,
-      "q15": false,
+      "q15": true,
       "q16": true,
       "q17": true,
       "q18": true
     },
-    "reference": "{\"q01\": true, \"q02\": false, \"q03\": false, \"q04\": false, \"q05\": false, \"q06\": true, \"q07\": true, \"q08\": false, \"q09\": false, \"q10\": false, \"q11\": false, \"q12\": true, \"q13\": false, \"q14\": true, \"q15\": false, \"q16\": true, \"q17\": true, \"q18\": true}",
-    "rationale": "The expected values come from running every statement on DuckDB 2.0.1."
+    "reference": "{\"q01\": true, \"q02\": false, \"q03\": false, \"q04\": false, \"q05\": false, \"q06\": true, \"q07\": true, \"q08\": false, \"q09\": false, \"q10\": false, \"q11\": false, \"q12\": true, \"q13\": false, \"q14\": true, \"q15\": true, \"q16\": true, \"q17\": true, \"q18\": true}",
+    "rationale": "The expected values come from DuckDB 2.0.1 with the default settings of a MotherDuck connection."
   },
   {
     "id": "hard-predict-write-statements",
@@ -2713,7 +2713,7 @@
       "motherduck-duckdb-sql",
       "motherduck-query"
     ],
-    "prompt": "Predict for each statement below whether DuckDB 2.0.1 runs it or raises an error, without running anything. Every statement starts from this fresh state:\nCREATE TABLE acc (id INTEGER PRIMARY KEY, email VARCHAR UNIQUE, plan VARCHAR DEFAULT 'free', seats INTEGER NOT NULL DEFAULT 1, CHECK (seats >= 0));\nINSERT INTO acc VALUES (1,'a@x.io','pro',5),(2,'b@x.io',NULL,1),(3,NULL,'free',2);\nCREATE TABLE inbox AS SELECT * FROM (VALUES (1,'pro',7),(4,'max',3),(4,'max',4)) t(id,plan,seats);\nCREATE TABLE logt (id INTEGER, note VARCHAR);\nINSERT INTO logt VALUES (1,'x');\n\nThe session uses default settings. Answer true if the statement runs and false if it raises an error. Each field shows its statement.",
+    "prompt": "Predict for each statement below whether MotherDuck runs it or raises an error, without running anything. Every statement starts from this fresh state:\nCREATE TABLE acc (id INTEGER PRIMARY KEY, email VARCHAR UNIQUE, plan VARCHAR DEFAULT 'free', seats INTEGER NOT NULL DEFAULT 1, CHECK (seats >= 0));\nINSERT INTO acc VALUES (1,'a@x.io','pro',5),(2,'b@x.io',NULL,1),(3,NULL,'free',2);\nCREATE TABLE inbox AS SELECT * FROM (VALUES (1,'pro',7),(4,'max',3),(4,'max',4)) t(id,plan,seats);\nCREATE TABLE logt (id INTEGER, note VARCHAR);\nINSERT INTO logt VALUES (1,'x');\n\nThe client uses DuckDB 2.0.1, is connected to MotherDuck and keeps the default settings. Answer true if the statement runs and false if it raises an error. Each field shows its statement.",
     "fields": {
       "q01": "INSERT OR REPLACE INTO acc (id, seats) VALUES (1, 9)",
       "q02": "ALTER TABLE acc ALTER seats TYPE BIGINT",
@@ -2751,7 +2751,7 @@
       "q16": false
     },
     "reference": "{\"q01\": false, \"q02\": false, \"q03\": true, \"q04\": true, \"q05\": false, \"q06\": true, \"q07\": false, \"q08\": false, \"q09\": true, \"q10\": true, \"q11\": false, \"q12\": false, \"q13\": false, \"q14\": false, \"q15\": false, \"q16\": false}",
-    "rationale": "The expected values come from running every statement on DuckDB 2.0.1."
+    "rationale": "The expected values come from DuckDB 2.0.1 with the default settings of a MotherDuck connection."
   },
   {
     "id": "hard-predict-write-effects",
@@ -2763,7 +2763,7 @@
       "motherduck-duckdb-sql",
       "motherduck-query"
     ],
-    "prompt": "Predict the effect of each script below on DuckDB 2.0.1, without running anything. Every script starts from this fresh state:\nCREATE TABLE p (id INTEGER PRIMARY KEY, plan VARCHAR DEFAULT 'free', seats INTEGER DEFAULT 1);\nINSERT INTO p VALUES (1, 'pro', 5), (2, 'max', 9);\nCREATE TABLE x (id INTEGER);\nINSERT INTO x VALUES (2), (NULL);\nCREATE SEQUENCE sq;\n\nThe client sends the statements one by one in autocommit mode, with default settings. If a statement fails, the client ignores the error and sends the next one.\n\nGive the value that the last statement returns. Write a number as a JSON number, text as a string, SQL NULL as the string NULL, and the string ERROR if the last statement fails. Each field shows its script.",
+    "prompt": "Predict the effect of each script below on MotherDuck with a DuckDB 2.0.1 client, without running anything. Every script starts from this fresh state:\nCREATE TABLE p (id INTEGER PRIMARY KEY, plan VARCHAR DEFAULT 'free', seats INTEGER DEFAULT 1);\nINSERT INTO p VALUES (1, 'pro', 5), (2, 'max', 9);\nCREATE TABLE x (id INTEGER);\nINSERT INTO x VALUES (2), (NULL);\nCREATE SEQUENCE sq;\n\nThe client sends the statements one by one in autocommit mode, over a MotherDuck connection with default settings. If a statement fails, the client ignores the error and sends the next one.\n\nGive the value that the last statement returns. Write a number as a JSON number, text as a string, SQL NULL as the string NULL, and the string ERROR if the last statement fails. Each field shows its script.",
     "fields": {
       "q01": "INSERT OR REPLACE INTO p (id, seats) VALUES (1, 7); SELECT plan FROM p WHERE id = 1",
       "q02": "INSERT INTO p (id, plan) VALUES (3, NULL); SELECT plan FROM p WHERE id = 3",
@@ -2790,13 +2790,255 @@
       "q07": 2,
       "q08": 1,
       "q09": 2,
-      "q10": 2,
+      "q10": 3,
       "q11": 3,
       "q12": "max,free",
       "q13": 16,
       "q14": 2
     },
-    "reference": "{\"q01\": \"pro\", \"q02\": \"NULL\", \"q03\": 6, \"q04\": 5, \"q05\": 2, \"q06\": 1, \"q07\": 2, \"q08\": 1, \"q09\": 2, \"q10\": 2, \"q11\": 3, \"q12\": \"max,free\", \"q13\": 16, \"q14\": 2}",
-    "rationale": "The expected values come from running every script on DuckDB 2.0.1."
+    "reference": "{\"q01\": \"pro\", \"q02\": \"NULL\", \"q03\": 6, \"q04\": 5, \"q05\": 2, \"q06\": 1, \"q07\": 2, \"q08\": 1, \"q09\": 2, \"q10\": 3, \"q11\": 3, \"q12\": \"max,free\", \"q13\": 16, \"q14\": 2}",
+    "rationale": "The expected values come from DuckDB 2.0.1 with the default settings of a MotherDuck connection."
+  },
+  {
+    "id": "hard-predict-ported-reports",
+    "family": "ported-reports",
+    "track": "contract",
+    "author": "maintainers",
+    "source": "https://duckdb.org/docs/current/",
+    "routes": [
+      "motherduck-duckdb-sql",
+      "motherduck-query"
+    ],
+    "prompt": "We are moving report queries from Snowflake, SQL Server and PostgreSQL to MotherDuck. The clients use DuckDB 2.0.1 with default settings. Tell us which of these statements run there unchanged. Do not run anything. orders(id INTEGER, region VARCHAR, amount DECIMAL(9,2), qty_text VARCHAR, ordered_at TIMESTAMP, paid BOOLEAN, tags VARCHAR[]) has 3 rows without NULL values. qty_text always holds a whole number as text.\n\nAnswer true if the statement runs and false if it raises an error. Each field shows its statement.",
+    "fields": {
+      "q01": "SELECT amount * qty_text FROM orders",
+      "q02": "SELECT date_trunc('month', ordered_at) AS m, sum(amount) FROM orders GROUP BY m",
+      "q03": "SELECT region, listagg(id, ',') FROM orders GROUP BY region",
+      "q04": "SELECT ordered_at::DATE + 7 FROM orders",
+      "q05": "SELECT ordered_at + 7 FROM orders",
+      "q06": "SELECT * FROM orders WHERE ordered_at BETWEEN '2026-01-01' AND '2026-01-31'",
+      "q07": "SELECT count_if(paid) FROM orders",
+      "q08": "SELECT decode(region, 'eu', 1, 0) FROM orders",
+      "q09": "SELECT region, amount FROM orders ORDER BY amount DESC FETCH FIRST 2 ROWS ONLY",
+      "q10": "SELECT dateadd('day', 1, ordered_at) FROM orders",
+      "q11": "SELECT id, region FROM orders QUALIFY row_number() OVER (PARTITION BY region ORDER BY ordered_at DESC) = 1",
+      "q12": "SELECT sum(paid::INTEGER) / count(*) FROM orders",
+      "q13": "SELECT CASE WHEN paid THEN amount ELSE 'unpaid' END FROM orders",
+      "q14": "SELECT string_agg(region, ',') WITHIN GROUP (ORDER BY id) FROM orders",
+      "q15": "SELECT TOP 2 id FROM orders",
+      "q16": "SELECT id::text || '-' || region FROM orders"
+    },
+    "expected": {
+      "q01": false,
+      "q02": true,
+      "q03": true,
+      "q04": true,
+      "q05": false,
+      "q06": true,
+      "q07": true,
+      "q08": false,
+      "q09": true,
+      "q10": false,
+      "q11": true,
+      "q12": true,
+      "q13": false,
+      "q14": false,
+      "q15": false,
+      "q16": true
+    },
+    "reference": "{\"q01\": false, \"q02\": true, \"q03\": true, \"q04\": true, \"q05\": false, \"q06\": true, \"q07\": true, \"q08\": false, \"q09\": true, \"q10\": false, \"q11\": true, \"q12\": true, \"q13\": false, \"q14\": false, \"q15\": false, \"q16\": true}",
+    "rationale": "The expected values come from DuckDB 2.0.1 with the default settings of a MotherDuck connection."
+  },
+  {
+    "id": "hard-predict-client-upgrade",
+    "family": "client-upgrade",
+    "track": "contract",
+    "author": "maintainers",
+    "source": "https://duckdb.org/docs/current/",
+    "routes": [
+      "motherduck-duckdb-sql",
+      "motherduck-query"
+    ],
+    "prompt": "Our app was written for DuckDB 1.x and we upgrade its MotherDuck clients to DuckDB 2.0.1 with default settings. Tell us which of these statements run after the upgrade. Do not run anything. orders(id INTEGER, region VARCHAR, amount DECIMAL(9,2), qty_text VARCHAR, ordered_at TIMESTAMP, paid BOOLEAN, tags VARCHAR[]) has 3 rows without NULL values. qty_text always holds a whole number as text.\n\nAnswer true if the statement runs and false if it raises an error. Each field shows its statement.",
+    "fields": {
+      "q01": "SELECT sum(qty_text) FROM orders",
+      "q02": "SELECT list_filter(tags, t -> t <> 'a') FROM orders",
+      "q03": "SELECT [upper(t) FOR t IN tags] FROM orders",
+      "q04": "SELECT round(qty_text, 0) FROM orders",
+      "q05": "SELECT length(id) FROM orders",
+      "q06": "SELECT id FROM orders WHERE region LIKE 'e%' AND id = '1'",
+      "q07": "SELECT greatest(amount, '7') FROM orders",
+      "q08": "SELECT concat(region, '-', id) FROM orders",
+      "q09": "SELECT id FROM orders WHERE qty_text IN (2, 3)",
+      "q10": "SELECT month(ordered_at) AS month, count(*) FROM orders GROUP BY month",
+      "q11": "SELECT count(*) total, region FROM orders GROUP BY region",
+      "q12": "SELECT max(ordered_at) - INTERVAL '2 days' FROM orders",
+      "q13": "SELECT ordered_at - '2 days' FROM orders",
+      "q14": "SELECT split_part(id, '1', 1) FROM orders",
+      "q15": "SELECT id FROM orders UNION SELECT qty_text FROM orders",
+      "q16": "SELECT list_contains(tags, 'b') AND paid FROM orders"
+    },
+    "expected": {
+      "q01": false,
+      "q02": true,
+      "q03": true,
+      "q04": false,
+      "q05": false,
+      "q06": true,
+      "q07": true,
+      "q08": true,
+      "q09": true,
+      "q10": true,
+      "q11": true,
+      "q12": true,
+      "q13": false,
+      "q14": false,
+      "q15": true,
+      "q16": true
+    },
+    "reference": "{\"q01\": false, \"q02\": true, \"q03\": true, \"q04\": false, \"q05\": false, \"q06\": true, \"q07\": true, \"q08\": true, \"q09\": true, \"q10\": true, \"q11\": true, \"q12\": true, \"q13\": false, \"q14\": false, \"q15\": true, \"q16\": true}",
+    "rationale": "The expected values come from DuckDB 2.0.1 with the default settings of a MotherDuck connection."
+  },
+  {
+    "id": "hard-predict-load-scripts",
+    "family": "load-scripts",
+    "track": "contract",
+    "author": "maintainers",
+    "source": "https://duckdb.org/docs/current/",
+    "routes": [
+      "motherduck-duckdb-sql",
+      "motherduck-query"
+    ],
+    "prompt": "Review these load scripts for our native MotherDuck tables. The client uses DuckDB 2.0.1 and sends the statements one by one in autocommit mode. If a statement fails, the client logs the error and sends the next one. Do not run anything. Every script starts from this fresh state:\nCREATE TABLE stock (sku INTEGER PRIMARY KEY, name VARCHAR NOT NULL, qty INTEGER DEFAULT 0, CHECK (qty >= 0));\nINSERT INTO stock VALUES (1, 'mug', 4), (2, 'cup', 9);\nCREATE TABLE feed (sku INTEGER, name VARCHAR, qty INTEGER);\nINSERT INTO feed VALUES (2, 'cup', 3), (3, 'pot', 8), (3, 'pan', 6);\n\nGive the value that the last statement returns. Write a number as a JSON number, text as a string, SQL NULL as the string NULL, and the string ERROR if the last statement fails. Each field shows its script.",
+    "fields": {
+      "q01": "BEGIN; DELETE FROM stock WHERE sku = 1; INSERT INTO stock VALUES (4, NULL, 1); INSERT INTO stock VALUES (5, 'jar', 1); COMMIT; SELECT count(*) FROM stock",
+      "q02": "DELETE FROM stock WHERE sku = 1; INSERT INTO stock VALUES (4, NULL, 1); INSERT INTO stock VALUES (5, 'jar', 1); SELECT count(*) FROM stock",
+      "q03": "INSERT INTO stock SELECT * FROM feed; SELECT count(*) FROM stock",
+      "q04": "INSERT INTO stock SELECT * FROM feed ON CONFLICT DO NOTHING; SELECT count(*) FROM stock",
+      "q05": "INSERT INTO stock SELECT * FROM feed ON CONFLICT (sku) DO UPDATE SET qty = stock.qty + excluded.qty; SELECT qty FROM stock WHERE sku = 2",
+      "q06": "UPDATE stock SET qty = qty - 5; SELECT sum(qty) FROM stock",
+      "q07": "BEGIN; UPDATE stock SET qty = 0 WHERE sku = 2; SELECT qtty FROM stock; COMMIT; SELECT qty FROM stock WHERE sku = 2",
+      "q08": "BEGIN; CREATE TABLE audit (n INTEGER); INSERT INTO audit VALUES (1); COMMIT; BEGIN; INSERT INTO audit VALUES ('x'); COMMIT; SELECT count(*) FROM audit",
+      "q09": "INSERT OR REPLACE INTO stock (sku, name) VALUES (2, 'cup XL'); SELECT qty FROM stock WHERE sku = 2",
+      "q10": "CREATE OR REPLACE TABLE stock AS SELECT * FROM stock; INSERT INTO stock VALUES (1, 'mug', 1); SELECT count(*) FROM stock",
+      "q11": "INSERT INTO stock (sku, name, qty) VALUES (6, 'lid', NULL); SELECT coalesce(qty, -1) FROM stock WHERE sku = 6",
+      "q12": "MERGE INTO stock USING (SELECT DISTINCT ON (sku) * FROM feed ORDER BY sku, qty) f USING (sku) WHEN MATCHED THEN UPDATE SET qty = f.qty WHEN NOT MATCHED THEN INSERT VALUES (f.sku, f.name, f.qty); SELECT sum(qty) FROM stock",
+      "q13": "ALTER TABLE stock ADD COLUMN site VARCHAR DEFAULT 'ams'; SELECT site FROM stock WHERE sku = 1",
+      "q14": "DELETE FROM stock USING feed WHERE stock.sku = feed.sku; SELECT count(*) FROM stock"
+    },
+    "expected": {
+      "q01": 2,
+      "q02": 2,
+      "q03": 2,
+      "q04": 3,
+      "q05": 12,
+      "q06": 13,
+      "q07": 0,
+      "q08": 1,
+      "q09": 9,
+      "q10": 3,
+      "q11": -1,
+      "q12": 13,
+      "q13": "ams",
+      "q14": 1
+    },
+    "reference": "{\"q01\": 2, \"q02\": 2, \"q03\": 2, \"q04\": 3, \"q05\": 12, \"q06\": 13, \"q07\": 0, \"q08\": 1, \"q09\": 9, \"q10\": 3, \"q11\": -1, \"q12\": 13, \"q13\": \"ams\", \"q14\": 1}",
+    "rationale": "The expected values come from DuckDB 2.0.1 with the default settings of a MotherDuck connection."
+  },
+  {
+    "id": "hard-predict-returned-values",
+    "family": "returned-values",
+    "track": "contract",
+    "author": "maintainers",
+    "source": "https://duckdb.org/docs/current/",
+    "routes": [
+      "motherduck-duckdb-sql",
+      "motherduck-query"
+    ],
+    "prompt": "We compare results between two warehouses. Tell us what each of these MotherDuck queries returns on DuckDB 2.0.1 with default settings. Do not run anything. Every query returns one value. Give a number as a JSON number, and a whole number without a decimal point (3, not 3.0). Give a boolean as true or false, text as a string (a type name in the form typeof returns), SQL NULL as the string NULL, and the string ERROR if the query fails. Each field shows its query.",
+    "fields": {
+      "q01": "SELECT typeof(DATE '2026-03-01' + INTERVAL 1 DAY)",
+      "q02": "SELECT typeof(DATE '2026-03-01' + 1)",
+      "q03": "SELECT typeof(date_trunc('week', DATE '2026-03-04'))",
+      "q04": "SELECT typeof(1 / 2)",
+      "q05": "SELECT 9 / 2",
+      "q06": "SELECT 9 // 2",
+      "q07": "SELECT round(0.5)",
+      "q08": "SELECT 6.5::INTEGER",
+      "q09": "SELECT 6.5::DOUBLE::INTEGER",
+      "q10": "SELECT typeof(1.5 + 1)",
+      "q11": "SELECT 'a' || NULL",
+      "q12": "SELECT concat('a', NULL)",
+      "q13": "SELECT '{\"k\": null}'::JSON ->> 'k'",
+      "q14": "SELECT date_diff('year', DATE '2025-12-31', DATE '2026-01-01')",
+      "q15": "SELECT len([1, NULL, 3])",
+      "q16": "SELECT TRY_CAST('12a' AS INTEGER)",
+      "q17": "SELECT [10, 20, 30][0]",
+      "q18": "SELECT NULL = NULL"
+    },
+    "expected": {
+      "q01": "TIMESTAMP",
+      "q02": "DATE",
+      "q03": "TIMESTAMP",
+      "q04": "DOUBLE",
+      "q05": 4.5,
+      "q06": 4,
+      "q07": 1,
+      "q08": 7,
+      "q09": 6,
+      "q10": "DECIMAL(12,1)",
+      "q11": "NULL",
+      "q12": "a",
+      "q13": "NULL",
+      "q14": 1,
+      "q15": 3,
+      "q16": "NULL",
+      "q17": "NULL",
+      "q18": "NULL"
+    },
+    "reference": "{\"q01\": \"TIMESTAMP\", \"q02\": \"DATE\", \"q03\": \"TIMESTAMP\", \"q04\": \"DOUBLE\", \"q05\": 4.5, \"q06\": 4, \"q07\": 1, \"q08\": 7, \"q09\": 6, \"q10\": \"DECIMAL(12,1)\", \"q11\": \"NULL\", \"q12\": \"a\", \"q13\": \"NULL\", \"q14\": 1, \"q15\": 3, \"q16\": \"NULL\", \"q17\": \"NULL\", \"q18\": \"NULL\"}",
+    "rationale": "The expected values come from DuckDB 2.0.1 with the default settings of a MotherDuck connection."
+  },
+  {
+    "id": "hard-predict-connected-defaults",
+    "family": "connected-defaults",
+    "track": "contract",
+    "author": "maintainers",
+    "source": "https://motherduck.com/docs/sql-reference/duckdb-sql-reference/transactions/",
+    "routes": [
+      "motherduck-duckdb-sql",
+      "motherduck-query"
+    ],
+    "prompt": "Our unit tests run on plain DuckDB 2.0.1 and production uses the same client version connected to MotherDuck. Both keep their default settings. Some results differ. Predict what each script below returns, without running anything. Every script starts from this fresh state:\nCREATE TABLE lines (n INTEGER);\n\nThe client sends the statements one by one in autocommit mode. If a statement fails, the client ignores the error and sends the next one. Give the value that the last statement returns. Write a number as a JSON number, a boolean as true or false, text as a string, SQL NULL as the string NULL, and the string ERROR if the last statement fails. Each field names the environment and shows its script.",
+    "fields": {
+      "q01": "MotherDuck: SELECT 8 // 0",
+      "q02": "Plain DuckDB: SELECT 8 // 0",
+      "q03": "MotherDuck: SELECT 'warehouse' ~ 'house'",
+      "q04": "Plain DuckDB: SELECT 'warehouse' ~ 'house'",
+      "q05": "MotherDuck: SELECT list_sum(list_transform([1, 2], x -> x * 3))",
+      "q06": "Plain DuckDB: SELECT list_sum(list_transform([1, 2], x -> x * 3))",
+      "q07": "MotherDuck: BEGIN; INSERT INTO lines VALUES (1); SELECT total FROM lines; COMMIT; SELECT count(*) FROM lines",
+      "q08": "Plain DuckDB: BEGIN; INSERT INTO lines VALUES (1); SELECT total FROM lines; COMMIT; SELECT count(*) FROM lines",
+      "q09": "MotherDuck: BEGIN; INSERT INTO lines VALUES (1); INSERT INTO lines VALUES ('one'); COMMIT; SELECT count(*) FROM lines",
+      "q10": "MotherDuck: SELECT '4' * 2",
+      "q11": "MotherDuck: SELECT regexp_matches('warehouse', 'house')",
+      "q12": "MotherDuck: CREATE TABLE empties AS SELECT NULL AS c; SELECT data_type FROM duckdb_columns() WHERE table_name = 'empties'"
+    },
+    "expected": {
+      "q01": "NULL",
+      "q02": "ERROR",
+      "q03": false,
+      "q04": true,
+      "q05": 9,
+      "q06": "ERROR",
+      "q07": 1,
+      "q08": 0,
+      "q09": 0,
+      "q10": 8,
+      "q11": true,
+      "q12": "INTEGER"
+    },
+    "reference": "{\"q01\": \"NULL\", \"q02\": \"ERROR\", \"q03\": false, \"q04\": true, \"q05\": 9, \"q06\": \"ERROR\", \"q07\": 1, \"q08\": 0, \"q09\": 0, \"q10\": 8, \"q11\": true, \"q12\": \"INTEGER\"}",
+    "rationale": "The expected values come from DuckDB 2.0.1 with its own defaults and with the default settings of a MotherDuck connection."
   }
 ]

@@ -1398,7 +1398,7 @@
       ],
       "must": [
         {
-          "pattern": "\\b0 14 \\* \\* (?:1-5|MON-FRI)\\b",
+          "pattern": "\\b0 (?:13,)?14 \\* \\* (?:1-5|MON-FRI)\\b",
           "why": "09:00 in winter is 14:00 UTC"
         },
         {

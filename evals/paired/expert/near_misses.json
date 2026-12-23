@@ -690,11 +690,11 @@
   "hard-predict-implicit-casts": [
     {
       "trap": "expects a text literal to become a number",
-      "answer": "{\"q01\": true, \"q02\": false, \"q03\": false, \"q04\": false, \"q05\": false, \"q06\": true, \"q07\": true, \"q08\": false, \"q09\": false, \"q10\": false, \"q11\": false, \"q12\": true, \"q13\": true, \"q14\": true, \"q15\": false, \"q16\": true, \"q17\": true, \"q18\": true}"
+      "answer": "{\"q01\": true, \"q02\": false, \"q03\": false, \"q04\": false, \"q05\": false, \"q06\": true, \"q07\": true, \"q08\": false, \"q09\": false, \"q10\": false, \"q11\": false, \"q12\": true, \"q13\": true, \"q14\": true, \"q15\": true, \"q16\": true, \"q17\": true, \"q18\": true}"
     },
     {
       "trap": "expects nvl to exist",
-      "answer": "{\"q01\": true, \"q02\": false, \"q03\": true, \"q04\": false, \"q05\": false, \"q06\": true, \"q07\": true, \"q08\": false, \"q09\": false, \"q10\": false, \"q11\": false, \"q12\": true, \"q13\": false, \"q14\": true, \"q15\": false, \"q16\": true, \"q17\": true, \"q18\": true}"
+      "answer": "{\"q01\": true, \"q02\": false, \"q03\": true, \"q04\": false, \"q05\": false, \"q06\": true, \"q07\": true, \"q08\": false, \"q09\": false, \"q10\": false, \"q11\": false, \"q12\": true, \"q13\": false, \"q14\": true, \"q15\": true, \"q16\": true, \"q17\": true, \"q18\": true}"
     }
   ],
   "hard-predict-write-statements": [
@@ -710,11 +710,61 @@
   "hard-predict-write-effects": [
     {
       "trap": "expects INSERT OR REPLACE to reset columns it does not name",
-      "answer": "{\"q01\": \"free\", \"q02\": \"NULL\", \"q03\": 6, \"q04\": 5, \"q05\": 2, \"q06\": 1, \"q07\": 2, \"q08\": 1, \"q09\": 2, \"q10\": 2, \"q11\": 3, \"q12\": \"max,free\", \"q13\": 16, \"q14\": 2}"
+      "answer": "{\"q01\": \"free\", \"q02\": \"NULL\", \"q03\": 6, \"q04\": 5, \"q05\": 2, \"q06\": 1, \"q07\": 2, \"q08\": 1, \"q09\": 2, \"q10\": 3, \"q11\": 3, \"q12\": \"max,free\", \"q13\": 16, \"q14\": 2}"
     },
     {
-      "trap": "expects a failed statement to leave the transaction open",
-      "answer": "{\"q01\": \"pro\", \"q02\": \"NULL\", \"q03\": 6, \"q04\": 5, \"q05\": 2, \"q06\": 1, \"q07\": 2, \"q08\": 1, \"q09\": 3, \"q10\": 2, \"q11\": 3, \"q12\": \"max,free\", \"q13\": 16, \"q14\": 2}"
+      "trap": "expects a constraint error to leave the transaction open",
+      "answer": "{\"q01\": \"pro\", \"q02\": \"NULL\", \"q03\": 6, \"q04\": 5, \"q05\": 2, \"q06\": 1, \"q07\": 2, \"q08\": 1, \"q09\": 3, \"q10\": 3, \"q11\": 3, \"q12\": \"max,free\", \"q13\": 16, \"q14\": 2}"
+    }
+  ],
+  "hard-predict-connected-defaults": [
+    {
+      "trap": "treats MotherDuck like plain DuckDB 2.0.1",
+      "answer": "{\"q01\": \"ERROR\", \"q02\": \"ERROR\", \"q03\": true, \"q04\": true, \"q05\": \"ERROR\", \"q06\": \"ERROR\", \"q07\": 0, \"q08\": 0, \"q09\": 0, \"q10\": 8, \"q11\": true, \"q12\": \"INTEGER\"}"
+    },
+    {
+      "trap": "expects a conversion error to leave the transaction open",
+      "answer": "{\"q01\": \"NULL\", \"q02\": \"ERROR\", \"q03\": false, \"q04\": true, \"q05\": 9, \"q06\": \"ERROR\", \"q07\": 1, \"q08\": 0, \"q09\": 1, \"q10\": 8, \"q11\": true, \"q12\": \"INTEGER\"}"
+    }
+  ],
+  "hard-predict-ported-reports": [
+    {
+      "trap": "expects a text column to multiply as in Snowflake",
+      "answer": "{\"q01\": true, \"q02\": true, \"q03\": true, \"q04\": true, \"q05\": false, \"q06\": true, \"q07\": true, \"q08\": false, \"q09\": true, \"q10\": false, \"q11\": true, \"q12\": true, \"q13\": false, \"q14\": false, \"q15\": false, \"q16\": true}"
+    },
+    {
+      "trap": "expects dateadd to exist",
+      "answer": "{\"q01\": false, \"q02\": true, \"q03\": true, \"q04\": true, \"q05\": false, \"q06\": true, \"q07\": true, \"q08\": false, \"q09\": true, \"q10\": true, \"q11\": true, \"q12\": true, \"q13\": false, \"q14\": false, \"q15\": false, \"q16\": true}"
+    }
+  ],
+  "hard-predict-client-upgrade": [
+    {
+      "trap": "expects MotherDuck to reject the arrow lambda like plain DuckDB 2.0",
+      "answer": "{\"q01\": false, \"q02\": false, \"q03\": true, \"q04\": false, \"q05\": false, \"q06\": true, \"q07\": true, \"q08\": true, \"q09\": true, \"q10\": true, \"q11\": true, \"q12\": true, \"q13\": false, \"q14\": false, \"q15\": true, \"q16\": true}"
+    },
+    {
+      "trap": "expects sum over text to work as in 1.x",
+      "answer": "{\"q01\": true, \"q02\": true, \"q03\": true, \"q04\": false, \"q05\": false, \"q06\": true, \"q07\": true, \"q08\": true, \"q09\": true, \"q10\": true, \"q11\": true, \"q12\": true, \"q13\": false, \"q14\": false, \"q15\": true, \"q16\": true}"
+    }
+  ],
+  "hard-predict-load-scripts": [
+    {
+      "trap": "expects a misspelled column to abort the transaction",
+      "answer": "{\"q01\": 2, \"q02\": 2, \"q03\": 2, \"q04\": 3, \"q05\": 12, \"q06\": 13, \"q07\": 9, \"q08\": 1, \"q09\": 9, \"q10\": 3, \"q11\": -1, \"q12\": 13, \"q13\": \"ams\", \"q14\": 1}"
+    },
+    {
+      "trap": "expects CREATE OR REPLACE TABLE AS to keep the primary key",
+      "answer": "{\"q01\": 2, \"q02\": 2, \"q03\": 2, \"q04\": 3, \"q05\": 12, \"q06\": 13, \"q07\": 0, \"q08\": 1, \"q09\": 9, \"q10\": 2, \"q11\": -1, \"q12\": 13, \"q13\": \"ams\", \"q14\": 1}"
+    }
+  ],
+  "hard-predict-returned-values": [
+    {
+      "trap": "expects every half to round away from zero",
+      "answer": "{\"q01\": \"TIMESTAMP\", \"q02\": \"DATE\", \"q03\": \"TIMESTAMP\", \"q04\": \"DOUBLE\", \"q05\": 4.5, \"q06\": 4, \"q07\": 1, \"q08\": 7, \"q09\": 7, \"q10\": \"DECIMAL(12,1)\", \"q11\": \"NULL\", \"q12\": \"a\", \"q13\": \"NULL\", \"q14\": 1, \"q15\": 3, \"q16\": \"NULL\", \"q17\": \"NULL\", \"q18\": \"NULL\"}"
+    },
+    {
+      "trap": "expects a date plus an interval to stay a date",
+      "answer": "{\"q01\": \"DATE\", \"q02\": \"DATE\", \"q03\": \"TIMESTAMP\", \"q04\": \"DOUBLE\", \"q05\": 4.5, \"q06\": 4, \"q07\": 1, \"q08\": 7, \"q09\": 6, \"q10\": \"DECIMAL(12,1)\", \"q11\": \"NULL\", \"q12\": \"a\", \"q13\": \"NULL\", \"q14\": 1, \"q15\": 3, \"q16\": \"NULL\", \"q17\": \"NULL\", \"q18\": \"NULL\"}"
     }
   ]
 }

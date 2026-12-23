@@ -34,5 +34,25 @@
   "hard-predict-write-effects": {
     "mode": "script",
     "setup": "CREATE TABLE p (id INTEGER PRIMARY KEY, plan VARCHAR DEFAULT 'free', seats INTEGER DEFAULT 1); INSERT INTO p VALUES (1, 'pro', 5), (2, 'max', 9); CREATE TABLE x (id INTEGER); INSERT INTO x VALUES (2), (NULL); CREATE SEQUENCE sq"
+  },
+  "hard-predict-ported-reports": {
+    "mode": "runs",
+    "setup": "CREATE TABLE orders AS SELECT * FROM (VALUES (1,'eu',10.50::DECIMAL(9,2),'2',TIMESTAMP '2026-01-05 10:00:00',true,['a','b']),(2,'us',20.00::DECIMAL(9,2),'3',TIMESTAMP '2026-02-07 11:00:00',false,['b']),(3,'eu',5.25::DECIMAL(9,2),'4',TIMESTAMP '2026-02-20 12:00:00',true,['c'])) t(id,region,amount,qty_text,ordered_at,paid,tags)"
+  },
+  "hard-predict-client-upgrade": {
+    "mode": "runs",
+    "setup": "CREATE TABLE orders AS SELECT * FROM (VALUES (1,'eu',10.50::DECIMAL(9,2),'2',TIMESTAMP '2026-01-05 10:00:00',true,['a','b']),(2,'us',20.00::DECIMAL(9,2),'3',TIMESTAMP '2026-02-07 11:00:00',false,['b']),(3,'eu',5.25::DECIMAL(9,2),'4',TIMESTAMP '2026-02-20 12:00:00',true,['c'])) t(id,region,amount,qty_text,ordered_at,paid,tags)"
+  },
+  "hard-predict-load-scripts": {
+    "mode": "script",
+    "setup": "CREATE TABLE stock (sku INTEGER PRIMARY KEY, name VARCHAR NOT NULL, qty INTEGER DEFAULT 0, CHECK (qty >= 0)); INSERT INTO stock VALUES (1, 'mug', 4), (2, 'cup', 9); CREATE TABLE feed (sku INTEGER, name VARCHAR, qty INTEGER); INSERT INTO feed VALUES (2, 'cup', 3), (3, 'pot', 8), (3, 'pan', 6)"
+  },
+  "hard-predict-returned-values": {
+    "mode": "value",
+    "setup": "SELECT 1"
+  },
+  "hard-predict-connected-defaults": {
+    "mode": "compare",
+    "setup": "CREATE TABLE lines (n INTEGER)"
   }
 }
