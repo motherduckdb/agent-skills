@@ -81,7 +81,8 @@ When a Dive uses a shared database in local preview or code-managed deployment:
 - keep local aliases stable
 - avoid aliases that collide with the user's existing database names
 - prefer aliases with a `_share` suffix when collision risk is unclear
-- keep `REQUIRED_DATABASES` on one line in blessed-dives-style repos because the deploy script strips it with a regex
+- keep `REQUIRED_DATABASES` on one line in blessed-dives-style repos because the deploy script matches it with a regex
+- keep `REQUIRED_DATABASES` in the source you deploy: it attaches the databases for viewers, and an embedded Dive reads it unless the embed session passes its own `required_resources`
 - mirror the actual server-side dependencies in `dive_metadata.json.requiredResources` or the `required_resources` parameter used by SQL functions
 
 Example local-preview export:
@@ -197,7 +198,7 @@ echo 'export { default } from "../../dives/my-dive/my-dive";' > src/dive.tsx
 npm run dev
 ```
 
-Custom deploy scripts can strip local-only `REQUIRED_DATABASES` and pass the deployed `required_resources` from metadata. Prefer a bound ID for updates. Check ownership before adopting an existing title. Use unique branch-scoped previews.
+Custom deploy scripts should publish `REQUIRED_DATABASES` with the target's share URLs and pass matching `required_resources` from metadata. Don't rely on `required_resources` alone: the Dive can work for its author and fail with "Catalog does not exist" for viewers. Prefer a bound ID for updates. Check ownership before adopting an existing title. Use unique branch-scoped previews.
 
 ## 8. Embedding Dives
 
