@@ -95,6 +95,6 @@ See [text search in MotherDuck](https://motherduck.com/docs/key-tasks/ai-and-mot
 
 ## Data Handling
 
-- `prompt_jev()` sends input, instructions, and labels to TypeSafe servers in the US from every MotherDuck region. It is off by default in EU regions until an Admin enables it.
+- `prompt_jev()` sends input, instructions, and labels to TypeSafe servers in the US from every MotherDuck region. It is on by default in every region, EU regions included, unless the organization is on Lite without a credit card (no AI functions). An Admin must turn it off to keep text in region.
 - `prompt()` is served from US processing for US regions and from Europe for Dublin (`eu-west-1`); Asia Pacific regions use a US endpoint, so text leaves the region. Check current docs for other regions and for `embedding()`.
 - Admins can disable AI functions or `prompt_jev()` alone on the AI Features settings page; queries then fail with an "AI functions are not available" error.

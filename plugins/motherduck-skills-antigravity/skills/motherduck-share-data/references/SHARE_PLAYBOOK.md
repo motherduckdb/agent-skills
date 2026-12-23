@@ -361,7 +361,7 @@ REVOKE READ ON SHARE my_data_share FROM user_3;
 
 ### Delete a Share
 
-Remove a share permanently. Recipients lose access immediately.
+Remove a share permanently. Recipients who already attached it can keep querying until their Duckling next refreshes the share, about a minute later. Verify the denial after that.
 
 ```sql
 DROP SHARE my_data_share;
@@ -500,7 +500,7 @@ REFRESH DATABASE partner_data;
 
 ### Dropping a Share Without Notifying Recipients
 
-When you drop a share, recipients lose access immediately. Communicate a deprecation window before removing a share that other people rely on.
+When you drop a share, attached recipients lose access at their next refresh, about a minute later. Communicate a deprecation window before removing a share that other people rely on.
 
 ### Not Exploring Shared Data Before Querying
 
