@@ -117,11 +117,25 @@ Checked on DuckDB 2.0.1. Fix the statement from this table instead of retrying v
 | `coalesce(*)` | STAR only allowed as the root | `coalesce(*COLUMNS(*))` |
 | `initcap(s)` | Function does not exist | `upper(s[1]) \|\| lower(s[2:])` for one word |
 | `nvl`, `iif`, `to_char`, `to_date` | Function does not exist | `ifnull`, `if`, `strftime`, `strptime(...)::DATE` or `::DATE` |
-| `x -> x + 1` as a lambda | Deprecated lambda arrow on 2.0.1 clients | `lambda x: x + 1`, which also works when MotherDuck runs the query |
+| `x -> x + 1` as a lambda | Deprecated lambda arrow, on plain DuckDB only | `lambda x: x + 1`, which works on both |
 
 ## DuckDB 2.0 Behavior
 
 Checked on DuckDB 2.0.1. Much published SQL assumes 1.x behavior.
+
+### MotherDuck keeps some 1.x defaults
+
+A connection to MotherDuck changes these settings, so a test on plain DuckDB 2.0.1 can give a different answer. Check one with `SELECT current_setting('lambda_syntax')`.
+
+| Setting | Connected to MotherDuck | Plain DuckDB 2.0.1 |
+| --- | --- | --- |
+| `default_transaction_invalidation_policy` | A typo or missing table leaves the transaction open. Constraint, conversion and other runtime errors abort it | Every error aborts it |
+| `error_on_division_by_zero` | `n // 0` and `n % 0` return `NULL` | Both raise an error |
+| `regex_match_operator_semantics` | `s ~ 'b'` must match the whole string | It matches any part |
+| `lambda_syntax` | `x -> x + 1` works | Rejected |
+| `legacy_disable_null_type` | CTAS stores an untyped `NULL` as `INTEGER` | It stores the type `"NULL"` |
+
+Write SQL that works on both: `lambda x:`, `regexp_matches` for a partial match, `nullif(d, 0)` for divisors and `NULL::VARCHAR` in CTAS. `n / 0` returns infinity on both.
 
 ### Types
 
@@ -141,7 +155,7 @@ Checked on DuckDB 2.0.1. Much published SQL assumes 1.x behavior.
 
 ### Transactions and writes
 
-- **Any error aborts an open transaction**, including a typo in a read. Later statements fail until `ROLLBACK`. A `COMMIT` then reports no error but discards all the work, DDL included. Stop at the first error and check the result after a retry.
+- **Stop a transaction at the first error and send `ROLLBACK`.** `COMMIT` never reports an earlier failure. After a constraint or conversion error it discards all the work, DDL included. After a typo or missing table on MotherDuck it commits the statements that did run, which publishes a partial load.
 - `ON CONFLICT (key)` covers only that key, so another unique column can still raise an error. With several unique constraints, `DO UPDATE` needs an explicit target and `INSERT OR REPLACE` fails.
 - `INSERT OR REPLACE` and `DO UPDATE` keep the old values of columns you do not supply. In `DO UPDATE`, a bare column is the existing row and `excluded.col` is the new one.
 - Duplicate keys within one source are unsafe. `ON CONFLICT` and matched `MERGE` rows keep one of them without an error. Reduce the source to one row per key first.
@@ -432,7 +446,7 @@ Provided by the `h3` extension (pre-installed on MotherDuck).
 -- Indexing
 h3_latlng_to_cell(lat, lng, resolution)       -- Lat/lng to H3 cell ID
 h3_cell_to_latlng(cell_id)                    -- H3 cell to lat/lng center
-h3_cell_to_boundary(cell_id)                  -- H3 cell boundary polygon
+h3_cell_to_boundary_wkt(cell_id)              -- H3 cell boundary polygon as WKT
 
 -- Hierarchy
 h3_get_resolution(cell_id)                    -- Resolution of cell (0-15)
@@ -444,7 +458,7 @@ h3_grid_disk(cell_id, k)                      -- Cells within k rings
 h3_cell_area(cell_id, 'km^2')                 -- Area of cell
 
 -- Conversion
-h3_cells_to_multi_polygon(cell_list)          -- Cells to polygon geometry
+h3_cells_to_multi_polygon_wkt(cell_list)      -- Cells to polygon geometry as WKT
 ```
 
 ---

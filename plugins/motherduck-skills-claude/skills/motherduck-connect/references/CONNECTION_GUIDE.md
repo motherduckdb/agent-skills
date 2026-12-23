@@ -337,7 +337,7 @@ For a service or BI client that needs isolated catalog state, open `md:my_databa
 
 - Always write DuckDB SQL, not PostgreSQL SQL.
 - SSL is required for the PG endpoint.
-- The PG endpoint does not support PostgreSQL-specific features such as `pg_*` functions, indexes, sequences, stored procedures, `LISTEN`/`NOTIFY`, or advisory locks.
+- The PG endpoint does not support PostgreSQL-specific features such as `pg_*` functions, PostgreSQL index types and sequences, stored procedures, `LISTEN`/`NOTIFY`, or advisory locks.
 - The PG endpoint does not support local file access or dual execution.
 - The PG endpoint does not support temporary tables, `SET`, `INSTALL` or `LOAD`. A generic PostgreSQL sync or ETL destination that stages through temp tables fails even though it connects. Use the tool's MotherDuck or DuckDB connector, or land files in object storage and load those.
 - The PG endpoint still executes DuckDB SQL; do not rewrite queries into PostgreSQL dialect just because the wire protocol is PostgreSQL-compatible.
@@ -358,15 +358,17 @@ Wrong (PostgreSQL idioms that fail on MotherDuck):
 
 ```sql
 SELECT to_char(order_date, 'YYYY-MM') AS month FROM my_table;
-CREATE INDEX idx_name ON my_table(name);
+CREATE TABLE my_events (id SERIAL, payload JSONB);
 ```
 
 Right:
 
 ```sql
 SELECT strftime(order_date, '%Y-%m') AS month FROM my_table;
--- MotherDuck columnar storage does not use user-created indexes; rely on filters and pre-aggregation
+CREATE TABLE my_events (id UUID DEFAULT uuid(), payload JSON);
 ```
+
+`CREATE INDEX` works on native tables, but it only speeds up selective lookups on a single column, and it uses Duckling memory. For scans rely on filters, sort order and pre-aggregation.
 
 ### Hardcoding Tokens
 

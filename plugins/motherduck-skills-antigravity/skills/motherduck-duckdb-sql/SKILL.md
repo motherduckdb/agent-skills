@@ -1,6 +1,6 @@
 ---
 name: motherduck-duckdb-sql
-description: Check MotherDuck support and fix DuckDB SQL syntax, including triggers, VARIANT, stored views and client version errors.
+description: Check if DuckDB SQL runs on MotherDuck, what it returns or why it fails, including transactions, triggers, VARIANT and client versions. Use before porting or reviewing SQL and load scripts.
 license: MIT
 ---
 
@@ -19,7 +19,7 @@ license: MIT
 - Prefer fully qualified `"database"."schema"."table"` names; they are required once more than one database or share is attached.
 - Prefer DuckDB-native constructs when they simplify the query: `GROUP BY ALL`, `QUALIFY`, `UNION BY NAME`, `arg_max`, `EXCLUDE`, and `REPLACE`. `QUALIFY` does not combine with `GROUP BY ALL`; list the grouping keys.
 - Write `AS` before every column alias. Bare keyword aliases such as `days`, `month`, `any`, `both` and `at` are syntax errors. Read [Common Rejected Syntax](references/SYNTAX_REFERENCE.md#common-rejected-syntax) before retrying a parser or binder error.
-- DuckDB 2.0 converts fewer types implicitly than 1.x, and any failed statement cancels an open transaction. Read [DuckDB 2.0 Behavior](references/SYNTAX_REFERENCE.md#duckdb-20-behavior) before predicting a result, porting 1.x SQL, or writing upserts, transactions or `ALTER TABLE`. Run the statement when a client is available.
+- DuckDB 2.0 converts fewer types implicitly than 1.x, but MotherDuck keeps some 1.x defaults for errors in transactions, division by zero, regex operators and lambdas. Read [DuckDB 2.0 Behavior](references/SYNTAX_REFERENCE.md#duckdb-20-behavior) before predicting a result, porting 1.x SQL, or writing upserts, transactions or `ALTER TABLE`. When a client is available, run the statement on a MotherDuck connection, because plain DuckDB can answer differently.
 - When porting SQL from another engine, translate functions, date arithmetic, identifier quoting, and type casts explicitly instead of assuming compatibility.
 - Native MotherDuck supports `CREATE TRIGGER` and shredded `VARIANT`. Check every writer for a supported DuckDB 2.0.1+ client before adding triggers. Parse JSON text as `::JSON::VARIANT` and use `EXPLAIN` to verify field projections. DuckLake reads the full column. Nested schemas and Quack remain unsupported.
 - A 2.0 database can still reject `NEAREST BY` in views or macros during catalog serialization. Run it inline or materialize the result. Keep data-modifying CTEs at the top level. See the version-sensitive section in `references/SYNTAX_REFERENCE.md`.
