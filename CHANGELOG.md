@@ -2,6 +2,32 @@
 
 Customer-facing release notes for MotherDuck Skills. Each section becomes the GitHub release notes for its tag, and editing a published section updates that release when the change merges to `main`.
 
+## 3.9.2
+
+### Highlights
+
+- **Primary, unique, check and foreign keys are enforced.** The modeling guidance described these constraints as informational or unsupported. Native MotherDuck tables enforce all of them, and one violating row fails the whole write. The [constraints guidance](https://github.com/motherduckdb/agent-skills/blob/v3.9.2/skills/motherduck-model-data/references/MODELING_PLAYBOOK.md#constraints) now covers when a key is worth its memory cost, how to delete parent and child rows, and what DuckLake rejects. [#87](https://github.com/motherduckdb/agent-skills/pull/87)
+- **Agents can check how SQL behaves on DuckDB 2.0 and MotherDuck.** The new [DuckDB 2.0 behavior section](https://github.com/motherduckdb/agent-skills/blob/v3.9.2/skills/motherduck-duckdb-sql/references/SYNTAX_REFERENCE.md#duckdb-20-behavior) covers type conversion, name resolution, transactions, upserts and schema changes. It lists the settings where MotherDuck keeps the DuckDB 1.x default, because a test on DuckDB without MotherDuck can give a different result. [#87](https://github.com/motherduckdb/agent-skills/pull/87)
+
+### Features
+
+- The `motherduck-duckdb-sql` description now covers questions about whether a statement runs, what it returns and why it fails. Agents could answer these questions without opening the skill. [#87](https://github.com/motherduckdb/agent-skills/pull/87)
+
+### Bug Fixes
+
+- The loading guidance now tells agents to stop a multi-statement load at the first error and send `ROLLBACK`. After a misspelled or missing table, a DuckDB client leaves the transaction open, so a later `COMMIT` publishes a partial load. [#87](https://github.com/motherduckdb/agent-skills/pull/87)
+- The connection guide stated that `CREATE INDEX` fails on MotherDuck. It works on native tables, and the guide now explains when an index helps. [#87](https://github.com/motherduckdb/agent-skills/pull/87)
+- The [SQL reference](https://github.com/motherduckdb/agent-skills/blob/v3.9.2/skills/motherduck-duckdb-sql/references/SYNTAX_REFERENCE.md) replaces examples that failed or returned a different result than stated: `IIF`, `json_serialize`, `read_excel`, `date_sub` with an interval, two H3 function names, a `SIMILAR TO` pattern and a `regexp_split_to_array` pattern. Lambda examples use `lambda x:`, which works with and without MotherDuck. [#87](https://github.com/motherduckdb/agent-skills/pull/87)
+
+### Compatibility
+
+- Skill names are unchanged. If you declared keys because the earlier guidance called them informational, expect writes with duplicate or orphan rows to fail. Remove those rows before loading, or leave out the key and test for them in the pipeline. [#87](https://github.com/motherduckdb/agent-skills/pull/87)
+- Load scripts that continue after an error can have committed part of a load. Check the affected tables, then change the script to roll back at the first error. [#87](https://github.com/motherduckdb/agent-skills/pull/87)
+
+### Maintenance
+
+- The [paired evaluations](https://github.com/motherduckdb/agent-skills/blob/v3.9.2/docs/paired-evals.md) include an expert set of 51 synthetic cases and an offline test that rejects common wrong answers. [#87](https://github.com/motherduckdb/agent-skills/pull/87)
+
 ## 3.9.1
 
 ### Highlights
