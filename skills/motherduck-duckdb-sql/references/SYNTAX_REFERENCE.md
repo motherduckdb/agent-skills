@@ -6,6 +6,7 @@ Complete function and data type reference for DuckDB on MotherDuck.
 
 - [Version-Sensitive Features](#version-sensitive-features)
 - [Common Rejected Syntax](#common-rejected-syntax)
+- [DuckDB 2.0 Behavior](#duckdb-20-behavior)
 - [Data Types](#data-types)
 - [String Functions](#string-functions)
 - [Numeric Functions](#numeric-functions)
@@ -109,12 +110,48 @@ Checked on DuckDB 2.0.1. Fix the statement from this table instead of retrying v
 | `x::VARCHAR[1:7]` | Subscript cannot follow a cast | `(x::VARCHAR)[1:7]` |
 | `s ILIKE ANY (['x%', 'y%'])` | syntax error at `ANY` | `s ILIKE 'x%' OR s ILIKE 'y%'`, or `regexp_matches(s, '^(x\|y)', 'i')`. `= ANY(list)` works |
 | `now() - INTERVAL n DAY` with a column | syntax error at `DAY` | `now() - INTERVAL (n) DAY` |
-| `SELECT unnest(l), count(*) ... GROUP BY ALL` | Cannot group on an UNNEST | Unnest in a subquery, then group outside |
+| `SELECT unnest(l), count(*) ... GROUP BY ALL` | Cannot group on an UNNEST | Group by the alias or position, or unnest in a subquery |
 | `max(sum(n))` | Aggregates cannot be nested | Aggregate in a CTE, then again outside |
 | `FROM files, read_csv(files.path)` | No lateral join column parameters | Pass a literal path, glob or list. Build the list in the client |
 | `... ORDER BY n LIMIT 1 UNION ALL ...` | syntax error at `UNION` | Parenthesize the limited branch |
 | `coalesce(*)` | STAR only allowed as the root | `coalesce(*COLUMNS(*))` |
 | `initcap(s)` | Function does not exist | `upper(s[1]) \|\| lower(s[2:])` for one word |
+| `nvl`, `iif`, `to_char`, `to_date` | Function does not exist | `ifnull`, `if`, `strftime`, `strptime(...)::DATE` or `::DATE` |
+| `x -> x + 1` as a lambda | Deprecated lambda arrow on 2.0.1 clients | `lambda x: x + 1`, which also works when MotherDuck runs the query |
+
+## DuckDB 2.0 Behavior
+
+Checked on DuckDB 2.0.1. Much published SQL assumes 1.x behavior.
+
+### Types
+
+- **Cast text before calculating.** Quoted literals and `VARCHAR` columns do not reliably become numbers or dates in arithmetic or function arguments. `price * '1.2'` and `year('2026-03-01')` fail to bind. Write `price * 1.2` and `year(DATE '2026-03-01')`.
+- **Quoted literals still adapt in comparisons.** `ordered_at >= '2026-03-01'` works. Comparing a text column with a number either fails to bind or casts each value and fails on the first bad one. Cast one side, with `TRY_CAST` for dirty data.
+- **Branches need one type.** `CASE` and `coalesce` reject a mix of `INTEGER` and `VARCHAR` columns. `UNION ALL` silently widens the column to `VARCHAR`. Concatenation with `||` accepts mixed types.
+- `BOOLEAN` has no arithmetic, but `sum(flag)` counts true values.
+- `DATE` plus or minus an integer moves by days. `TIMESTAMP` needs an `INTERVAL`. `date_trunc` and interval arithmetic on a `DATE` return `TIMESTAMP`.
+- Casting to an integer rounds. Halves go away from zero for `DECIMAL` and to the even number for `DOUBLE`. An unsuffixed `2.5` is a `DECIMAL`.
+- `json -> 'k'` returns a JSON null that is not SQL `NULL`. Test with `->>`.
+
+### Names
+
+- `GROUP BY name` prefers an input column over a select alias with the same name. Group by position or `ALL`, or pick a new alias.
+- Aliases work in `WHERE`, `HAVING`, `QUALIFY`, `ORDER BY` and later select items. Window results need `QUALIFY`.
+- `AS` lets a keyword name a column or table, but a reference such as `offset.qty` still fails. Avoid keywords for table aliases.
+
+### Transactions and writes
+
+- **Any error aborts an open transaction**, including a typo in a read. Later statements fail until `ROLLBACK`. A `COMMIT` then reports no error but discards all the work, DDL included. Stop at the first error and check the result after a retry.
+- `ON CONFLICT (key)` covers only that key, so another unique column can still raise an error. With several unique constraints, `DO UPDATE` needs an explicit target and `INSERT OR REPLACE` fails.
+- `INSERT OR REPLACE` and `DO UPDATE` keep the old values of columns you do not supply. In `DO UPDATE`, a bare column is the existing row and `excluded.col` is the new one.
+- Duplicate keys within one source are unsafe. `ON CONFLICT` and matched `MERGE` rows keep one of them without an error. Reduce the source to one row per key first.
+- An explicit `NULL` does not trigger a column default.
+
+### Schema changes
+
+- One `ALTER TABLE` action per statement. New columns can have a default, and `NOT NULL` with one on a populated table, but not `CHECK` or `FOREIGN KEY`.
+- A column under a `UNIQUE`, `PRIMARY KEY` or `CHECK` constraint cannot change type. An index made with `CREATE INDEX` blocks renames, type changes, column drops and `SET NOT NULL` on the whole table. Drop it, alter, then recreate it.
+- There is no `SERIAL`, `IDENTITY`, `JSONB` or materialized view. Use a sequence default, `JSON` or `VARIANT`, and a scheduled table build.
 
 ## Data Types
 
@@ -202,8 +239,9 @@ date_part('year', DATE '2023-07-23')                       -- 2023
 EXTRACT(MONTH FROM DATE '2023-07-23')                      -- 7
 date_diff('day', DATE '2023-01-01', DATE '2023-07-23')    -- 203
 age(TIMESTAMP '2023-07-23', TIMESTAMP '2020-01-01')       -- 3 years 6 months 22 days
-date_add(DATE '2023-07-23', INTERVAL 30 DAY)              -- 2023-08-22
-date_sub(DATE '2023-07-23', INTERVAL 1 MONTH)             -- 2023-06-23
+date_add(DATE '2023-07-23', INTERVAL 30 DAY)              -- 2023-08-22 00:00:00 (TIMESTAMP)
+DATE '2023-07-23' - INTERVAL 1 MONTH                       -- 2023-06-23 00:00:00 (TIMESTAMP)
+date_sub('month', DATE '2023-01-31', DATE '2023-02-27')    -- 0 complete months (date_diff counts boundaries: 1)
 date_trunc('month', TIMESTAMP '2023-07-23 14:30:00')      -- 2023-07-01 00:00:00
 make_date(2023, 7, 23)                                     -- DATE '2023-07-23'
 make_timestamp(2023, 7, 23, 14, 30, 0)                     -- TIMESTAMP
@@ -308,7 +346,6 @@ json_type(data)                               -- 'OBJECT', 'ARRAY', etc.
 json_array_length(data->'$.items')            -- Array element count
 json_keys(data)                               -- Top-level keys
 json_valid('{"a": 1}')                        -- true
-json_serialize(any_value)                     -- Value to JSON string
 to_json({'a': 1, 'b': 'text'})               -- Struct to JSON
 from_json('{"a": 1}', '{"a": "INT"}')        -- JSON to typed struct
 ```
@@ -336,9 +373,9 @@ list_contains([1, 2, 3], 2)                   -- true
 list_position([10, 20, 30], 20)               -- 2 (1-indexed)
 
 -- Higher-order functions
-list_filter([1, 2, 3, 4, 5], x -> x > 3)     -- [4, 5]
-list_transform([1, 2, 3], x -> x * 10)        -- [10, 20, 30]
-list_reduce([1, 2, 3, 4], (x, y) -> x + y)   -- 10
+list_filter([1, 2, 3, 4, 5], lambda x: x > 3) -- [4, 5]
+list_transform([1, 2, 3], lambda x: x * 10)   -- [10, 20, 30]
+list_reduce([1, 2, 3, 4], lambda x, y: x + y) -- 10
 
 -- Manipulation
 list_concat([1, 2], [3, 4])                   -- [1, 2, 3, 4]
@@ -433,9 +470,9 @@ SELECT * FROM read_parquet(['file1.parquet', 'file2.parquet']);
 SELECT * FROM read_json('data.json');
 SELECT * FROM read_json('data.json', format = 'array');
 
--- Excel
-SELECT * FROM read_excel('data.xlsx');
-SELECT * FROM read_excel('data.xlsx', sheet = 'Sheet2');
+-- Excel (runs in a DuckDB client)
+SELECT * FROM read_xlsx('data.xlsx');
+SELECT * FROM read_xlsx('data.xlsx', sheet = 'Sheet2');
 
 -- Generate series and range
 SELECT * FROM generate_series(1, 100);         -- 1 to 100 inclusive
@@ -473,7 +510,7 @@ UNPIVOT quarterly_data ON q1, q2, q3, q4 INTO NAME quarter VALUE revenue;
 ```sql
 -- SIMILAR TO (SQL standard regex)
 SELECT 'hello' SIMILAR TO 'h.*o';             -- true
-SELECT name FROM t WHERE name SIMILAR TO '[A-Z]%';
+SELECT name FROM t WHERE name SIMILAR TO '[A-Z].*'; -- full match, regex wildcards
 
 -- Regex match (boolean)
 regexp_matches('abc123', '^[a-z]+[0-9]+$')    -- true
@@ -488,7 +525,7 @@ regexp_extract('email: user@host.com', '([a-z]+)@([a-z.]+)', 1) -- 'user'
 regexp_extract('email: user@host.com', '([a-z]+)@([a-z.]+)', 2) -- 'host.com'
 
 -- Split by regex
-regexp_split_to_array('one, two,  three', ',\\s*') -- ['one', 'two', 'three']
+regexp_split_to_array('one, two,  three', ',\s*') -- ['one', 'two', 'three']
 
 -- LIKE and ILIKE (pattern matching, not regex)
 SELECT * FROM t WHERE name LIKE 'A%';         -- Case-sensitive
@@ -504,7 +541,7 @@ CASE WHEN score >= 90 THEN 'A' WHEN score >= 80 THEN 'B' ELSE 'C' END
 COALESCE(col1, col2, 'default')               -- First non-NULL
 IFNULL(nullable_col, 'fallback')              -- Two-arg coalesce
 NULLIF(col, 0)                                -- NULL if col = 0
-IIF(score > 50, 'pass', 'fail')               -- Inline if (ternary)
+IF(score > 50, 'pass', 'fail')                -- Inline if (ternary)
 ```
 
 ---

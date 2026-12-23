@@ -21,7 +21,7 @@ Use the known source schema and connection. Discover missing types, grain, and j
 - Use `STRUCT` for stable fields, `JSON` for whole documents and `VARIANT` for evolving events queried by field on native storage. Parse text as `::JSON::VARIANT` with a supported 2.0.1+ client. Check field projections with `EXPLAIN`.
 - Prefer wide denormalized tables and pre-aggregated serving tables over highly normalized OLTP-style schemas.
 - Use fully qualified names and add comments to tables and columns. Preserve stable object names so Guides can reference the intended catalog objects reliably.
-- Use `NOT NULL` aggressively; do not assume primary keys or foreign keys are enforced.
+- Use `NOT NULL` aggressively. Native tables also enforce `PRIMARY KEY`, `UNIQUE`, `CHECK` and `FOREIGN KEY`, so a violating row fails the whole write. Add a key only when upserts or integrity need it, because its index costs memory. DuckLake enforces only `NOT NULL`. Read [Constraints](references/MODELING_PLAYBOOK.md#constraints) before adding or dropping one.
 - Reuse an existing dbt, SQLMesh, or repo-local modeling convention when one is already present; create the lightweight scaffold only when there is no established project shape.
 - Separate `raw`, `staging`, and `analytics` lifecycle stages when the project is non-trivial.
 - Default to a full CTAS or dbt `table` build. Move a model to incremental only when measured rebuild time or cost requires it, and state how it handles updated and late rows. In `dbt-duckdb`, replace whole days with `delete+insert` and the date as `unique_key`.
