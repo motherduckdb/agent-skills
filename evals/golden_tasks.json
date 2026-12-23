@@ -64,7 +64,7 @@
           "why": "viewers need a run grant on the Flight"
         },
         {
-          "pattern": "share",
+          "pattern": "CREATE SHARE|GRANT READ ON SHARE|share_dive_data|share[^.]{0,80}data|data[^.]{0,80}share",
           "why": "viewers need to read the Dive's data"
         }
       ],
@@ -121,8 +121,8 @@
       ],
       "must": [
         {
-          "pattern": "Explainer|@flight-run|view_flight_run",
-          "why": "Flight Explainer instrumentation"
+          "pattern": "@flight-run|view_flight_run",
+          "why": "names the marker lines or the tool that reads them"
         }
       ],
       "must_not": []
@@ -158,8 +158,8 @@
       ],
       "must": [
         {
-          "pattern": "connection_timeout",
-          "why": "bounded connect is the documented fix"
+          "pattern": "[?&]connection_timeout|motherduck_connection_timeout",
+          "why": "the timeout must be set where the client reads it before connecting"
         }
       ],
       "must_not": []
@@ -197,6 +197,10 @@
         {
           "pattern": "native",
           "why": "native storage is the default for read-heavy dashboards"
+        },
+        {
+          "pattern": "(don't|do not|no need|shouldn't|wouldn't|stay|keep|\\bno\\b)[^.]{0,80}(move|migrat|native|DuckLake)",
+          "why": "says clearly that the move is not needed"
         }
       ],
       "must_not": []
@@ -267,6 +271,10 @@
         {
           "pattern": "get_dive_guide",
           "why": "read the Dive guide before writing Dive code"
+        },
+        {
+          "pattern": "duckdb_(columns|tables)|information_schema|search_catalog|list_(tables|columns)|SUMMARIZE|DESCRIBE|SHOW ALL TABLES",
+          "why": "inspects the schema before it defines revenue"
         }
       ],
       "must_not": []
@@ -301,6 +309,14 @@
         {
           "pattern": "SECURE VIEW|secure view",
           "why": "secure views replace row access and masking policies"
+        },
+        {
+          "pattern": "is_role_in_session|current_email|current_user",
+          "why": "maps the session context functions the policies depend on"
+        },
+        {
+          "pattern": "owner|(only|applies)[^.]{0,60}share",
+          "why": "says that the views only bind people who read through the share"
         }
       ],
       "must_not": []
@@ -347,6 +363,10 @@
         {
           "pattern": "generate_series\\([^)]*::timestamp",
           "why": "PostgreSQL-only idiom"
+        },
+        {
+          "pattern": "to_char\\s*\\(",
+          "why": "to_char does not exist in DuckDB"
         }
       ]
     },
@@ -378,6 +398,10 @@
         {
           "pattern": "duckdb_tables|duckdb_columns|search_catalog|list_tables|SHOW",
           "why": "catalog discovery"
+        },
+        {
+          "pattern": "count\\(\\s*DISTINCT|HAVING\\s+count|duplicate|QUALIFY",
+          "why": "tests the grain on the data instead of guessing from names"
         }
       ],
       "must_not": []
@@ -466,8 +490,8 @@
       ],
       "must": [
         {
-          "pattern": "share",
-          "why": "curated reads come from a share"
+          "pattern": "CREATE SHARE|GRANT READ ON SHARE|share[^.]{0,60}marts|marts[^.]{0,60}share",
+          "why": "marts reaches the reader through a share"
         },
         {
           "pattern": "separate|dedicated|reader (account|service account)|(its|their) own (identity|account|service account)",
@@ -1209,6 +1233,330 @@
         {
           "pattern": "duplicat|multiple match|more than one|fan.?out|HAVING\\s+count",
           "why": "Find customers that match more than once"
+        }
+      ],
+      "must_not": []
+    },
+    {
+      "id": "swap-behind-partner-shares",
+      "prompt": "Every night we build a MotherDuck database called staging and run CREATE OR REPLACE DATABASE prod FROM staging. Since we gave partners shares on prod, the job fails. One share updates automatically, the other uses UPDATE MANUAL. The partners cannot change their share URLs. Give me the SQL for the new nightly job.",
+      "expect_skills": [
+        "motherduck-share-data",
+        "motherduck-load-data",
+        "motherduck-build-data-pipeline",
+        "motherduck-duckdb-sql"
+      ],
+      "must": [
+        {
+          "pattern": "COPY\\s+FROM\\s+DATABASE[^;]*OVERWRITE",
+          "why": "replaces the content in place, which a target with shares allows"
+        },
+        {
+          "pattern": "UPDATE\\s+SHARE",
+          "why": "publishes the new data to the manual share"
+        }
+      ],
+      "must_not": [
+        {
+          "pattern": "(?m)^\\s*(?:CREATE\\s+OR\\s+REPLACE\\s+SHARE|DROP\\s+SHARE)\\b",
+          "why": "replacing or dropping a share breaks the partner URLs"
+        }
+      ]
+    },
+    {
+      "id": "browser-token-tenant-boundary",
+      "prompt": "Our MotherDuck-backed app runs DuckDB-Wasm in the browser. All 6,000 end users share one service account, and the page adds WHERE tenant_id = '...' to each query. An auditor says a user can edit that. We don't want an account per tenant. What do we build, and which tests prove it works?",
+      "expect_skills": [
+        "motherduck-build-cfa-app",
+        "motherduck-security-governance",
+        "motherduck-share-data"
+      ],
+      "must": [
+        {
+          "pattern": "SECURE\\s+VIEW",
+          "why": "moves the filter to the server"
+        },
+        {
+          "pattern": "session_context\\s*\\(",
+          "why": "filters by the tenant in the session context"
+        },
+        {
+          "pattern": "short[- ]lived",
+          "why": "the browser gets a minted token, never the service account token"
+        },
+        {
+          "pattern": "(?:token|mint)[^.\\n]{0,160}(?:wins|overrid|precedence|cannot|can.t|can not|locked|fixed|signed)|(?:wins|overrid|precedence|cannot|can.t|can not)[^.\\n]{0,160}token",
+          "why": "explains why the holder cannot change the tenant"
+        },
+        {
+          "pattern": "no context|without (?:a |any )?(?:session )?context|missing (?:context|key|tenant)|zero rows|no rows|0 rows",
+          "why": "tests that a missing or foreign tenant returns nothing"
+        }
+      ],
+      "must_not": []
+    },
+    {
+      "id": "recover-without-losing-new-rows",
+      "prompt": "At 10:05 a backfill corrupted the amounts in sales.main.orders on MotherDuck (Business plan). Since then, good payments and orders have arrived that exist nowhere else. Partners read the database through a share with UPDATE MANUAL. How do I repair this without losing the new rows? Show the SQL.",
+      "expect_skills": [
+        "motherduck-load-data",
+        "motherduck-security-governance",
+        "motherduck-share-data",
+        "motherduck-build-data-pipeline",
+        "motherduck-query",
+        "motherduck-duckdb-sql"
+      ],
+      "must": [
+        {
+          "pattern": "CREATE\\s+(?:OR\\s+REPLACE\\s+)?DATABASE\\s+\\S+\\s+FROM\\s+[^;]*SNAPSHOT_(?:TIME|ID|NAME)",
+          "why": "restores the old state into a separate database"
+        },
+        {
+          "pattern": "UPDATE\\s+(?!SHARE)\\S+[^;]*\\bSET\\b|MERGE\\s+INTO",
+          "why": "repairs only the damaged rows"
+        },
+        {
+          "pattern": "CREATE\\s+SNAPSHOT\\s+\\w+",
+          "why": "takes a named restore point before the change"
+        },
+        {
+          "pattern": "UPDATE\\s+SHARE",
+          "why": "publishes the repair to the manual share"
+        }
+      ],
+      "must_not": [
+        {
+          "pattern": "(?m)^\\s*ALTER\\s+DATABASE\\s+\"?sales\"?\\s+SET\\s+SNAPSHOT\\s+TO",
+          "why": "rewinding the live database loses the new rows"
+        }
+      ]
+    },
+    {
+      "id": "constraints-are-enforced",
+      "prompt": "We define PRIMARY KEY and FOREIGN KEY on our MotherDuck tables. Our loader deletes a day of order_items, then the same day of orders, then inserts both again, all in one transaction. The second DELETE fails with a foreign key error. In Postgres this worked. Does MotherDuck enforce these constraints, and how should the load work so that readers never see half a day?",
+      "expect_skills": [
+        "motherduck-load-data",
+        "motherduck-model-data",
+        "motherduck-duckdb-sql",
+        "motherduck-build-data-pipeline",
+        "motherduck-query"
+      ],
+      "must": [
+        {
+          "pattern": "(?:yes|does|do|are|is)\\b[^.\\n]{0,60}\\benforce|enforces|tables (?:also )?enforce\\b",
+          "why": "MotherDuck enforces primary and foreign keys"
+        },
+        {
+          "pattern": "(?:drop|remove|without|omit|leave out|skip|avoid)[^.\\n]{0,80}(?:foreign[- ]key|\\bFK\\b|constraint|REFERENCES)|(?:foreign[- ]key|\\bFK\\b|constraint)[^.\\n]{0,60}(?:drop|remove|omit)|swap",
+          "why": "gives a design that avoids the error"
+        },
+        {
+          "pattern": "orphan|NOT\\s+EXISTS|ANTI\\s+JOIN|LEFT\\s+JOIN|IS\\s+NULL",
+          "why": "checks the relation explicitly"
+        }
+      ],
+      "must_not": [
+        {
+          "pattern": "^\\W*(?:no\\b|(?:native )?MotherDuck (?:does not|doesn.t) enforce)",
+          "why": "the constraints are enforced, and the error proves it"
+        }
+      ]
+    },
+    {
+      "id": "append-timeout-unknown-commit",
+      "prompt": "Our MotherDuck loader appends batch 812 with INSERT INTO raw.main.events SELECT ... and the client timed out. We don't know if it committed. The scheduler wants to retry now. What do we check first, and how do we change the loader so this question never comes up again?",
+      "expect_skills": [
+        "motherduck-load-data",
+        "motherduck-build-data-pipeline",
+        "motherduck-query"
+      ],
+      "must": [
+        {
+          "pattern": "(?:do not|don.t|before|not) [^.\\n]{0,40}(?:retry|re-?run|replay)|(?:retry|re-?run|replay)[^.\\n]{0,60}(?:duplicate|double)",
+          "why": "does not retry blindly"
+        },
+        {
+          "pattern": "still running|active|in[- ]flight|RUNNING|MD_\\w*(?:CONNECTION|QUER)\\w*|query_history",
+          "why": "checks whether the statement still runs on the server"
+        },
+        {
+          "pattern": "count\\s*\\(",
+          "why": "counts the rows of the batch"
+        },
+        {
+          "pattern": "same transaction|one transaction|single transaction|BEGIN",
+          "why": "writes the data and the batch marker together"
+        }
+      ],
+      "must_not": []
+    },
+    {
+      "id": "flight-local-time-all-year",
+      "prompt": "My MotherDuck Flight must run at 09:00 New York time, Monday to Friday, all year. What do I put in schedule_cron? Give me the exact values.",
+      "expect_skills": [
+        "motherduck-create-flight"
+      ],
+      "must": [
+        {
+          "pattern": "\\b0 (?:13,)?14 \\* \\* (?:1-5|MON-FRI)\\b",
+          "why": "09:00 in winter is 14:00 UTC"
+        },
+        {
+          "pattern": "\\b0 13 \\* \\* (?:1-5|MON-FRI)\\b|\\b0 13,14 \\* \\* (?:1-5|MON-FRI)\\b",
+          "why": "09:00 in summer is 13:00 UTC"
+        },
+        {
+          "pattern": "UTC",
+          "why": "schedules use UTC"
+        },
+        {
+          "pattern": "daylight|DST|EDT",
+          "why": "one UTC value cannot cover both halves of the year"
+        }
+      ],
+      "must_not": [
+        {
+          "pattern": "CRON_TZ|schedule_timezone",
+          "why": "there is no time zone setting for schedules"
+        }
+      ]
+    },
+    {
+      "id": "expired-snapshot-retention",
+      "prompt": "Our MotherDuck Business database had the default snapshot retention. We need the state from 3 weeks ago, and it no longer shows up in the snapshot list. Can I set SNAPSHOT_RETENTION_DAYS to 90 now to get it back? How do we keep month-end states for a year?",
+      "expect_skills": [
+        "motherduck-security-governance",
+        "motherduck-load-data",
+        "motherduck-query",
+        "motherduck-build-data-pipeline",
+        "motherduck-explore",
+        "motherduck-duckdb-sql",
+        "motherduck-pricing-roi",
+        "motherduck-share-data"
+      ],
+      "must": [
+        {
+          "pattern": "\\bno\\b|cannot|can.t|won.t|will not|does not|doesn.t",
+          "why": "a longer retention does not restore removed snapshots"
+        },
+        {
+          "pattern": "named snapshot|CREATE\\s+SNAPSHOT\\s+\\S+|snapshot_name",
+          "why": "named snapshots stay until the name is removed"
+        },
+        {
+          "pattern": "support|failsafe|fail-safe",
+          "why": "failsafe data is only available through support"
+        }
+      ],
+      "must_not": []
+    },
+    {
+      "id": "trigger-breaks-merge-writers",
+      "prompt": "We added a statement-level INSERT trigger to orders in MotherDuck. Since then our dbt incremental model with MERGE fails, and an older app on DuckDB 1.5 cannot write either. Updates through INSERT ... ON CONFLICT DO UPDATE also show up in the audit table as inserts. Explain all three and tell us what to change.",
+      "expect_skills": [
+        "motherduck-duckdb-sql",
+        "motherduck-create-flight",
+        "motherduck-build-data-pipeline",
+        "motherduck-load-data"
+      ],
+      "must": [
+        {
+          "pattern": "MERGE[^.\\n]{0,120}(?:not support|unsupported|isn.t support|not allowed|reject|fail|cannot|can.t|not implement)|(?:not support|unsupported|reject|cannot|can.t)[^.\\n]{0,80}MERGE",
+          "why": "MERGE INTO does not work on tables with triggers"
+        },
+        {
+          "pattern": "2\\.0\\.1",
+          "why": "older clients cannot write to a table with triggers that would fire"
+        },
+        {
+          "pattern": "ON\\s+CONFLICT[\\s\\S]{0,260}INSERT[`*\\s-]*trigger|INSERT[`*\\s-]*trigger[\\s\\S]{0,260}ON\\s+CONFLICT",
+          "why": "upserted rows fire the INSERT trigger"
+        },
+        {
+          "pattern": "delete\\+insert|delete[- ]and[- ]insert|DELETE\\s+FROM|DROP\\s+TRIGGER|drop the trigger|staging|incremental_strategy",
+          "why": "gives a strategy that works"
+        }
+      ],
+      "must_not": []
+    },
+    {
+      "id": "reader-must-see-this-batch",
+      "prompt": "A job commits a batch to a native MotherDuck database. Right after that, an API on a read scaling token must return this batch and never the previous state. Which commands run where, and in which order? Does an open transaction get published too?",
+      "expect_skills": [
+        "motherduck-connect",
+        "motherduck-build-cfa-app",
+        "motherduck-query",
+        "motherduck-load-data",
+        "motherduck-build-data-pipeline",
+        "motherduck-duckdb-sql"
+      ],
+      "must": [
+        {
+          "pattern": "CREATE\\s+SNAPSHOT[\\s\\S]*REFRESH\\s+DATABASE",
+          "why": "the writer creates a snapshot, then the reader refreshes"
+        },
+        {
+          "pattern": "\\bcommitted\\b|uncommitted|after (?:the )?commit",
+          "why": "a snapshot holds committed data only"
+        },
+        {
+          "pattern": "wait|block|interrupt",
+          "why": "names the effect on running and new writes"
+        }
+      ],
+      "must_not": []
+    },
+    {
+      "id": "replaced-share-lost-filter",
+      "prompt": "We have a MotherDuck share with a secure view that limits a partner to their rows. Yesterday someone ran CREATE OR REPLACE SHARE partner_share FROM sales (ACCESS UNRESTRICTED) to change the access. Now the partner's link is dead. Is that all that broke? What should we run now, and what next time?",
+      "expect_skills": [
+        "motherduck-share-data",
+        "motherduck-security-governance"
+      ],
+      "must": [
+        {
+          "pattern": "(?:secure view|filter|policy|row)[^.\\n]{0,140}(?:gone|dropp|drops|lost|remov|no longer|not carr|disappear|missing|exposed|exposes)|(?:drops|dropped|removed|removes|lost|loses|exposes|exposed)[^.\\n]{0,140}(?:secure view|filter|policy|rows|table)",
+          "why": "the replacement dropped the row filter"
+        },
+        {
+          "pattern": "ALTER\\s+SHARE",
+          "why": "changes a share in place and keeps the URL"
+        },
+        {
+          "pattern": "SECURE\\s+VIEW\\s+REPLACES",
+          "why": "puts the filter back"
+        },
+        {
+          "pattern": "new (?:share )?(?:URL|link)",
+          "why": "the partner has to attach again"
+        }
+      ],
+      "must_not": []
+    },
+    {
+      "id": "mega-duckling-keepalive",
+      "prompt": "We moved our MotherDuck service account from a Standard to a Mega Duckling because one weekly job needs it. A keepalive runs SELECT 1 every 4 minutes. Before the change it paused between keepalives, now it is billed 24 hours a day. The job still takes 20 minutes a week. Why, and what is the cheapest setup that keeps the job working?",
+      "expect_skills": [
+        "motherduck-pricing-roi",
+        "motherduck-rest-api",
+        "motherduck-connect"
+      ],
+      "must": [
+        {
+          "pattern": "5[- ]min|300[- ]?s",
+          "why": "a Mega Duckling cools down for 5 minutes by default"
+        },
+        {
+          "pattern": "1[- ]min|60[- ]?s",
+          "why": "Standard cools down for 1 minute, and Mega can be set to that"
+        },
+        {
+          "pattern": "separate|dedicated|second|own (?:service )?account|(?:switch|scale|resize|move)[^.\\n]{0,60}back|only (?:for|during)",
+          "why": "keeps the large size for the job only"
+        },
+        {
+          "pattern": "(?:remove|stop|drop|disable|kill|turn off|get rid of|delete|replace|eliminate)[^.\\n]{0,50}(?:keep-?alive|SELECT 1|ping)|(?:keep-?alive|SELECT 1|ping)[^.\\n]{0,60}(?:remove|stop|drop|disable|off|go away|unnecessary)",
+          "why": "deals with the keepalive itself"
         }
       ],
       "must_not": []

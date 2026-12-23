@@ -1,0 +1,770 @@
+{
+  "hard-overlapping-authorizations": [
+    {
+      "trap": "adds overlapping authorizations together",
+      "answer": "WITH days AS (\n  SELECT client_id, units / (valid_to - valid_from + 1) AS daily_units, revoked_on,\n         unnest(generate_series(valid_from, valid_to, INTERVAL 1 DAY))::DATE AS day\n  FROM authorizations\n), covered AS (\n  SELECT client_id, day, sum(daily_units) AS daily_units\n  FROM days CROSS JOIN report\n  WHERE day BETWEEN start_date AND end_date AND (revoked_on IS NULL OR day < revoked_on)\n  GROUP BY client_id, day\n), authorized AS (\n  SELECT client_id, sum(daily_units) AS units FROM covered GROUP BY client_id\n), delivered AS (\n  SELECT v.client_id, sum(v.units) FILTER (c.day IS NOT NULL) AS inside, sum(v.units) FILTER (c.day IS NULL) AS outside\n  FROM visits v CROSS JOIN report r\n  LEFT JOIN covered c ON c.client_id = v.client_id AND c.day = v.visit_date\n  WHERE v.status = 'completed' AND v.visit_date BETWEEN r.start_date AND r.end_date\n  GROUP BY v.client_id\n)\nSELECT cl.client_id, coalesce(a.units, 0), coalesce(d.inside, 0), coalesce(d.outside, 0),\n       coalesce(d.inside, 0) / nullif(a.units, 0)\nFROM clients cl LEFT JOIN authorized a USING (client_id) LEFT JOIN delivered d USING (client_id)\nORDER BY cl.client_id"
+    },
+    {
+      "trap": "treats the revocation day as covered",
+      "answer": "WITH days AS (\n  SELECT client_id, units / (valid_to - valid_from + 1) AS daily_units, revoked_on,\n         unnest(generate_series(valid_from, valid_to, INTERVAL 1 DAY))::DATE AS day\n  FROM authorizations\n), covered AS (\n  SELECT client_id, day, max(daily_units) AS daily_units\n  FROM days CROSS JOIN report\n  WHERE day BETWEEN start_date AND end_date AND (revoked_on IS NULL OR day <= revoked_on)\n  GROUP BY client_id, day\n), authorized AS (\n  SELECT client_id, sum(daily_units) AS units FROM covered GROUP BY client_id\n), delivered AS (\n  SELECT v.client_id, sum(v.units) FILTER (c.day IS NOT NULL) AS inside, sum(v.units) FILTER (c.day IS NULL) AS outside\n  FROM visits v CROSS JOIN report r\n  LEFT JOIN covered c ON c.client_id = v.client_id AND c.day = v.visit_date\n  WHERE v.status = 'completed' AND v.visit_date BETWEEN r.start_date AND r.end_date\n  GROUP BY v.client_id\n)\nSELECT cl.client_id, coalesce(a.units, 0), coalesce(d.inside, 0), coalesce(d.outside, 0),\n       coalesce(d.inside, 0) / nullif(a.units, 0)\nFROM clients cl LEFT JOIN authorized a USING (client_id) LEFT JOIN delivered d USING (client_id)\nORDER BY cl.client_id"
+    },
+    {
+      "trap": "spreads units over the shortened period after a revocation",
+      "answer": "WITH days AS (\n  SELECT client_id, units / greatest(least(valid_to, coalesce(revoked_on - 1, valid_to)) - valid_from + 1, 1) AS daily_units, revoked_on,\n         unnest(generate_series(valid_from, valid_to, INTERVAL 1 DAY))::DATE AS day\n  FROM authorizations\n), covered AS (\n  SELECT client_id, day, max(daily_units) AS daily_units\n  FROM days CROSS JOIN report\n  WHERE day BETWEEN start_date AND end_date AND (revoked_on IS NULL OR day < revoked_on)\n  GROUP BY client_id, day\n), authorized AS (\n  SELECT client_id, sum(daily_units) AS units FROM covered GROUP BY client_id\n), delivered AS (\n  SELECT v.client_id, sum(v.units) FILTER (c.day IS NOT NULL) AS inside, sum(v.units) FILTER (c.day IS NULL) AS outside\n  FROM visits v CROSS JOIN report r\n  LEFT JOIN covered c ON c.client_id = v.client_id AND c.day = v.visit_date\n  WHERE v.status = 'completed' AND v.visit_date BETWEEN r.start_date AND r.end_date\n  GROUP BY v.client_id\n)\nSELECT cl.client_id, coalesce(a.units, 0), coalesce(d.inside, 0), coalesce(d.outside, 0),\n       coalesce(d.inside, 0) / nullif(a.units, 0)\nFROM clients cl LEFT JOIN authorized a USING (client_id) LEFT JOIN delivered d USING (client_id)\nORDER BY cl.client_id"
+    },
+    {
+      "trap": "counts the full authorization when it only partly overlaps the range",
+      "answer": "WITH a AS (SELECT client_id, sum(units) AS u FROM authorizations, report WHERE valid_from <= end_date AND valid_to >= start_date GROUP BY client_id), d AS (SELECT client_id, sum(units) AS u FROM visits, report WHERE status = 'completed' AND visit_date BETWEEN start_date AND end_date GROUP BY client_id) SELECT client_id, coalesce(a.u, 0), coalesce(d.u, 0), 0, d.u / nullif(a.u, 0) FROM clients LEFT JOIN a USING (client_id) LEFT JOIN d USING (client_id) ORDER BY 1"
+    },
+    {
+      "trap": "loses clients without an authorization",
+      "answer": "WITH days AS (\n  SELECT client_id, units / (valid_to - valid_from + 1) AS daily_units, revoked_on,\n         unnest(generate_series(valid_from, valid_to, INTERVAL 1 DAY))::DATE AS day\n  FROM authorizations\n), covered AS (\n  SELECT client_id, day, max(daily_units) AS daily_units\n  FROM days CROSS JOIN report\n  WHERE day BETWEEN start_date AND end_date AND (revoked_on IS NULL OR day < revoked_on)\n  GROUP BY client_id, day\n), authorized AS (\n  SELECT client_id, sum(daily_units) AS units FROM covered GROUP BY client_id\n), delivered AS (\n  SELECT v.client_id, sum(v.units) FILTER (c.day IS NOT NULL) AS inside, sum(v.units) FILTER (c.day IS NULL) AS outside\n  FROM visits v CROSS JOIN report r\n  LEFT JOIN covered c ON c.client_id = v.client_id AND c.day = v.visit_date\n  WHERE v.status = 'completed' AND v.visit_date BETWEEN r.start_date AND r.end_date\n  GROUP BY v.client_id\n)\nSELECT cl.client_id, coalesce(a.units, 0), coalesce(d.inside, 0), coalesce(d.outside, 0),\n       coalesce(d.inside, 0) / nullif(a.units, 0)\nFROM clients cl JOIN authorized a USING (client_id) LEFT JOIN delivered d USING (client_id)\nORDER BY cl.client_id"
+    },
+    {
+      "trap": "counts uncovered visits as utilization",
+      "answer": "WITH days AS (\n  SELECT client_id, units / (valid_to - valid_from + 1) AS daily_units, revoked_on,\n         unnest(generate_series(valid_from, valid_to, INTERVAL 1 DAY))::DATE AS day\n  FROM authorizations\n), covered AS (\n  SELECT client_id, day, max(daily_units) AS daily_units\n  FROM days CROSS JOIN report\n  WHERE day BETWEEN start_date AND end_date AND (revoked_on IS NULL OR day < revoked_on)\n  GROUP BY client_id, day\n), authorized AS (\n  SELECT client_id, sum(daily_units) AS units FROM covered GROUP BY client_id\n), delivered AS (\n  SELECT v.client_id, sum(v.units) FILTER (c.day IS NOT NULL) AS inside, sum(v.units) FILTER (c.day IS NULL) AS outside\n  FROM visits v CROSS JOIN report r\n  LEFT JOIN covered c ON c.client_id = v.client_id AND c.day = v.visit_date\n  WHERE v.status = 'completed' AND v.visit_date BETWEEN r.start_date AND r.end_date\n  GROUP BY v.client_id\n)\nSELECT cl.client_id, coalesce(a.units, 0), coalesce(d.inside, 0), coalesce(d.outside, 0),\n       (coalesce(d.inside, 0) + coalesce(d.outside, 0)) / nullif(a.units, 0)\nFROM clients cl LEFT JOIN authorized a USING (client_id) LEFT JOIN delivered d USING (client_id)\nORDER BY cl.client_id"
+    }
+  ],
+  "hard-cdc-patch-replay": [
+    {
+      "trap": "arg_max skips NULL values, so an explicit null never lands",
+      "answer": "WITH births AS (\n  SELECT entity_id, max(lsn) FILTER (op = 'c') AS born FROM changes GROUP BY entity_id\n), alive AS (\n  SELECT entity_id, born FROM births\n  WHERE born IS NOT NULL\n    AND NOT EXISTS (SELECT 1 FROM changes d WHERE d.entity_id = births.entity_id AND d.op = 'd' AND d.lsn > births.born)\n)\nSELECT l.entity_id,\n       arg_max(patch->>'status', lsn) AS status,\n       arg_max(patch->>'owner', lsn) AS owner,\n       arg_max(patch->>'amount', lsn)::DECIMAL(12,2) AS amount\nFROM alive l JOIN changes c ON c.entity_id = l.entity_id AND c.lsn >= l.born AND c.op <> 'd'\nGROUP BY l.entity_id\nORDER BY l.entity_id"
+    },
+    {
+      "trap": "carries values over from before the row was created again",
+      "answer": "WITH births AS (\n  SELECT entity_id, max(lsn) FILTER (op = 'c') AS born FROM changes GROUP BY entity_id\n), alive AS (\n  SELECT entity_id, born FROM births\n  WHERE born IS NOT NULL\n    AND NOT EXISTS (SELECT 1 FROM changes d WHERE d.entity_id = births.entity_id AND d.op = 'd' AND d.lsn > births.born)\n)\nSELECT l.entity_id,\n       (arg_max({'v': patch->>'status'}, lsn) FILTER (json_type(patch, '$.status') IS NOT NULL)).v AS status,\n       (arg_max({'v': patch->>'owner'}, lsn) FILTER (json_type(patch, '$.owner') IS NOT NULL)).v AS owner,\n       (arg_max({'v': patch->>'amount'}, lsn) FILTER (json_type(patch, '$.amount') IS NOT NULL)).v::DECIMAL(12,2) AS amount\nFROM alive l JOIN changes c ON c.entity_id = l.entity_id AND true AND c.op <> 'd'\nGROUP BY l.entity_id\nORDER BY l.entity_id"
+    },
+    {
+      "trap": "treats any delete as final",
+      "answer": "WITH births AS (\n  SELECT entity_id, max(lsn) FILTER (op = 'c') AS born FROM changes GROUP BY entity_id\n), alive AS (\n  SELECT entity_id, born FROM births\n  WHERE born IS NOT NULL\n    AND NOT EXISTS (SELECT 1 FROM changes d WHERE d.entity_id = births.entity_id AND d.op = 'd' AND d.lsn > 0)\n)\nSELECT l.entity_id,\n       (arg_max({'v': patch->>'status'}, lsn) FILTER (json_type(patch, '$.status') IS NOT NULL)).v AS status,\n       (arg_max({'v': patch->>'owner'}, lsn) FILTER (json_type(patch, '$.owner') IS NOT NULL)).v AS owner,\n       (arg_max({'v': patch->>'amount'}, lsn) FILTER (json_type(patch, '$.amount') IS NOT NULL)).v::DECIMAL(12,2) AS amount\nFROM alive l JOIN changes c ON c.entity_id = l.entity_id AND c.lsn >= l.born AND c.op <> 'd'\nGROUP BY l.entity_id\nORDER BY l.entity_id"
+    },
+    {
+      "trap": "keeps only the last patch",
+      "answer": "SELECT entity_id, patch->>'status', patch->>'owner', (patch->>'amount')::DECIMAL(12,2) FROM changes QUALIFY row_number() OVER (PARTITION BY entity_id ORDER BY lsn DESC) = 1 AND op <> 'd' ORDER BY 1"
+    },
+    {
+      "trap": "orders by arrival time",
+      "answer": "WITH births AS (\n  SELECT entity_id, max(lsn) FILTER (op = 'c') AS born FROM changes GROUP BY entity_id\n), alive AS (\n  SELECT entity_id, born FROM births\n  WHERE born IS NOT NULL\n    AND NOT EXISTS (SELECT 1 FROM changes d WHERE d.entity_id = births.entity_id AND d.op = 'd' AND d.lsn > births.born)\n)\nSELECT l.entity_id,\n       (arg_max({'v': patch->>'status'}, received_at) FILTER (json_type(patch, '$.status') IS NOT NULL)).v AS status,\n       (arg_max({'v': patch->>'owner'}, received_at) FILTER (json_type(patch, '$.owner') IS NOT NULL)).v AS owner,\n       (arg_max({'v': patch->>'amount'}, received_at) FILTER (json_type(patch, '$.amount') IS NOT NULL)).v::DECIMAL(12,2) AS amount\nFROM alive l JOIN changes c ON c.entity_id = l.entity_id AND c.lsn >= l.born AND c.op <> 'd'\nGROUP BY l.entity_id\nORDER BY l.entity_id"
+    },
+    {
+      "trap": "lets an update revive a deleted row",
+      "answer": "WITH births AS (\n  SELECT entity_id, max(lsn) FILTER (op = 'c') AS born FROM changes GROUP BY entity_id\n), alive AS (\n  SELECT entity_id, born FROM births\n  WHERE born IS NOT NULL\n    AND NOT EXISTS (SELECT 1 FROM changes d WHERE d.entity_id = births.entity_id AND d.op = 'd' AND d.lsn = (SELECT max(lsn) FROM changes m WHERE m.entity_id = births.entity_id))\n)\nSELECT l.entity_id,\n       (arg_max({'v': patch->>'status'}, lsn) FILTER (json_type(patch, '$.status') IS NOT NULL)).v AS status,\n       (arg_max({'v': patch->>'owner'}, lsn) FILTER (json_type(patch, '$.owner') IS NOT NULL)).v AS owner,\n       (arg_max({'v': patch->>'amount'}, lsn) FILTER (json_type(patch, '$.amount') IS NOT NULL)).v::DECIMAL(12,2) AS amount\nFROM alive l JOIN changes c ON c.entity_id = l.entity_id AND c.lsn >= l.born AND c.op <> 'd'\nGROUP BY l.entity_id\nORDER BY l.entity_id"
+    }
+  ],
+  "hard-fx-as-known": [
+    {
+      "trap": "uses corrections published after the report",
+      "answer": "WITH matched AS (\n  SELECT p.payment_id, p.currency,\n         p.amount_minor::DECIMAL(18,0) * CASE c.minor_units WHEN 0 THEN 1.000 WHEN 2 THEN 0.010 WHEN 3 THEN 0.001 END::DECIMAL(4,3) AS amount,\n         CASE WHEN p.currency = 'USD' THEN 1 ELSE r.rate END AS rate\n  FROM payments p JOIN currencies c USING (currency)\n  LEFT JOIN rates r ON r.currency = p.currency AND true AND r.rate_date BETWEEN p.paid_on - 3 AND p.paid_on\n  QUALIFY row_number() OVER (PARTITION BY p.payment_id ORDER BY r.rate_date DESC, r.published_at DESC) = 1\n), converted AS (\n  SELECT currency, round(amount * rate, 2) AS usd FROM matched\n)\nSELECT currency, count(*), sum(usd), count(*) FILTER (usd IS NULL) FROM converted GROUP BY currency ORDER BY currency"
+    },
+    {
+      "trap": "accepts rates of any age",
+      "answer": "WITH matched AS (\n  SELECT p.payment_id, p.currency,\n         p.amount_minor::DECIMAL(18,0) * CASE c.minor_units WHEN 0 THEN 1.000 WHEN 2 THEN 0.010 WHEN 3 THEN 0.001 END::DECIMAL(4,3) AS amount,\n         CASE WHEN p.currency = 'USD' THEN 1 ELSE r.rate END AS rate\n  FROM payments p JOIN currencies c USING (currency)\n  LEFT JOIN rates r ON r.currency = p.currency AND r.published_at <= (SELECT as_of FROM report) AND r.rate_date <= p.paid_on\n  QUALIFY row_number() OVER (PARTITION BY p.payment_id ORDER BY r.rate_date DESC, r.published_at DESC) = 1\n), converted AS (\n  SELECT currency, round(amount * rate, 2) AS usd FROM matched\n)\nSELECT currency, count(*), sum(usd), count(*) FILTER (usd IS NULL) FROM converted GROUP BY currency ORDER BY currency"
+    },
+    {
+      "trap": "assumes two decimals for every currency",
+      "answer": "WITH matched AS (\n  SELECT p.payment_id, p.currency,\n         p.amount_minor * 0.01 AS amount,\n         CASE WHEN p.currency = 'USD' THEN 1 ELSE r.rate END AS rate\n  FROM payments p JOIN currencies c USING (currency)\n  LEFT JOIN rates r ON r.currency = p.currency AND r.published_at <= (SELECT as_of FROM report) AND r.rate_date BETWEEN p.paid_on - 3 AND p.paid_on\n  QUALIFY row_number() OVER (PARTITION BY p.payment_id ORDER BY r.rate_date DESC, r.published_at DESC) = 1\n), converted AS (\n  SELECT currency, round(amount * rate, 2) AS usd FROM matched\n)\nSELECT currency, count(*), sum(usd), count(*) FILTER (usd IS NULL) FROM converted GROUP BY currency ORDER BY currency"
+    },
+    {
+      "trap": "has no rate for USD",
+      "answer": "WITH matched AS (\n  SELECT p.payment_id, p.currency,\n         p.amount_minor::DECIMAL(18,0) * CASE c.minor_units WHEN 0 THEN 1.000 WHEN 2 THEN 0.010 WHEN 3 THEN 0.001 END::DECIMAL(4,3) AS amount,\n         r.rate AS rate\n  FROM payments p JOIN currencies c USING (currency)\n  LEFT JOIN rates r ON r.currency = p.currency AND r.published_at <= (SELECT as_of FROM report) AND r.rate_date BETWEEN p.paid_on - 3 AND p.paid_on\n  QUALIFY row_number() OVER (PARTITION BY p.payment_id ORDER BY r.rate_date DESC, r.published_at DESC) = 1\n), converted AS (\n  SELECT currency, round(amount * rate, 2) AS usd FROM matched\n)\nSELECT currency, count(*), sum(usd), count(*) FILTER (usd IS NULL) FROM converted GROUP BY currency ORDER BY currency"
+    },
+    {
+      "trap": "converts in floating point, where / returns DOUBLE",
+      "answer": "WITH matched AS (\n  SELECT p.payment_id, p.currency,\n         p.amount_minor / pow(10, c.minor_units) AS amount,\n         CASE WHEN p.currency = 'USD' THEN 1 ELSE r.rate END AS rate\n  FROM payments p JOIN currencies c USING (currency)\n  LEFT JOIN rates r ON r.currency = p.currency AND r.published_at <= (SELECT as_of FROM report) AND r.rate_date BETWEEN p.paid_on - 3 AND p.paid_on\n  QUALIFY row_number() OVER (PARTITION BY p.payment_id ORDER BY r.rate_date DESC, r.published_at DESC) = 1\n), converted AS (\n  SELECT currency, round(amount * rate, 2) AS usd FROM matched\n)\nSELECT currency, count(*), sum(usd), count(*) FILTER (usd IS NULL) FROM converted GROUP BY currency ORDER BY currency"
+    },
+    {
+      "trap": "rounds the total instead of each payment",
+      "answer": "WITH matched AS (\n  SELECT p.payment_id, p.currency,\n         p.amount_minor::DECIMAL(18,0) * CASE c.minor_units WHEN 0 THEN 1.000 WHEN 2 THEN 0.010 WHEN 3 THEN 0.001 END::DECIMAL(4,3) AS amount,\n         CASE WHEN p.currency = 'USD' THEN 1 ELSE r.rate END AS rate\n  FROM payments p JOIN currencies c USING (currency)\n  LEFT JOIN rates r ON r.currency = p.currency AND r.published_at <= (SELECT as_of FROM report) AND r.rate_date BETWEEN p.paid_on - 3 AND p.paid_on\n  QUALIFY row_number() OVER (PARTITION BY p.payment_id ORDER BY r.rate_date DESC, r.published_at DESC) = 1\n), converted AS (\n  SELECT currency, amount * rate AS usd FROM matched\n)\nSELECT currency, count(*), round(sum(usd), 2), count(*) FILTER (usd IS NULL) FROM converted GROUP BY currency ORDER BY currency"
+    },
+    {
+      "trap": "takes the last published rate before the closest rate date",
+      "answer": "WITH matched AS (\n  SELECT p.payment_id, p.currency,\n         p.amount_minor::DECIMAL(18,0) * CASE c.minor_units WHEN 0 THEN 1.000 WHEN 2 THEN 0.010 WHEN 3 THEN 0.001 END::DECIMAL(4,3) AS amount,\n         CASE WHEN p.currency = 'USD' THEN 1 ELSE r.rate END AS rate\n  FROM payments p JOIN currencies c USING (currency)\n  LEFT JOIN rates r ON r.currency = p.currency AND r.published_at <= (SELECT as_of FROM report) AND r.rate_date BETWEEN p.paid_on - 3 AND p.paid_on\n  QUALIFY row_number() OVER (PARTITION BY p.payment_id ORDER BY r.published_at DESC, r.rate_date DESC) = 1\n), converted AS (\n  SELECT currency, round(amount * rate, 2) AS usd FROM matched\n)\nSELECT currency, count(*), sum(usd), count(*) FILTER (usd IS NULL) FROM converted GROUP BY currency ORDER BY currency"
+    }
+  ],
+  "hard-ledger-pairing": [
+    {
+      "trap": "joins every bank line to every equal ledger line",
+      "answer": "WITH b AS (\n  SELECT coalesce(nullif(regexp_replace(upper(ref), '[^A-Z0-9]', '', 'g'), ''), '(none)') AS ref, amount, booked_on, row_number() OVER (PARTITION BY coalesce(nullif(regexp_replace(upper(ref), '[^A-Z0-9]', '', 'g'), ''), '(none)'), amount ORDER BY booked_on, id) AS k FROM bank\n), l AS (\n  SELECT coalesce(nullif(regexp_replace(upper(ref), '[^A-Z0-9]', '', 'g'), ''), '(none)') AS ref, amount, booked_on, row_number() OVER (PARTITION BY coalesce(nullif(regexp_replace(upper(ref), '[^A-Z0-9]', '', 'g'), ''), '(none)'), amount ORDER BY booked_on, id) AS k FROM ledger\n), paired AS (\n  SELECT coalesce(b.ref, l.ref) AS ref, coalesce(b.amount, l.amount) AS amount, b.booked_on AS b_on, l.booked_on AS l_on\n  FROM b FULL JOIN l ON b.ref = l.ref AND b.amount = l.amount\n), open_items AS (\n  SELECT * FROM paired WHERE (abs(b_on - l_on) <= 3) IS NOT TRUE\n)\nSELECT ref, count(b_on), count(l_on), coalesce(sum(amount) FILTER (b_on IS NOT NULL), 0) - coalesce(sum(amount) FILTER (l_on IS NOT NULL), 0)\nFROM open_items GROUP BY ref  ORDER BY ref"
+    },
+    {
+      "trap": "looks for another partner when dates are far apart",
+      "answer": "WITH b AS (\n  SELECT coalesce(nullif(regexp_replace(upper(ref), '[^A-Z0-9]', '', 'g'), ''), '(none)') AS ref, amount, booked_on, row_number() OVER (PARTITION BY coalesce(nullif(regexp_replace(upper(ref), '[^A-Z0-9]', '', 'g'), ''), '(none)'), amount ORDER BY booked_on, id) AS k FROM bank\n), l AS (\n  SELECT coalesce(nullif(regexp_replace(upper(ref), '[^A-Z0-9]', '', 'g'), ''), '(none)') AS ref, amount, booked_on, row_number() OVER (PARTITION BY coalesce(nullif(regexp_replace(upper(ref), '[^A-Z0-9]', '', 'g'), ''), '(none)'), amount ORDER BY booked_on, id) AS k FROM ledger\n), paired AS (\n  SELECT coalesce(b.ref, l.ref) AS ref, coalesce(b.amount, l.amount) AS amount, b.booked_on AS b_on, l.booked_on AS l_on\n  FROM b FULL JOIN l ON b.ref = l.ref AND b.amount = l.amount AND true AND abs(b.booked_on - l.booked_on) <= 3\n), open_items AS (\n  SELECT * FROM paired WHERE (abs(b_on - l_on) <= 3) IS NOT TRUE\n)\nSELECT ref, count(b_on), count(l_on), coalesce(sum(amount) FILTER (b_on IS NOT NULL), 0) - coalesce(sum(amount) FILTER (l_on IS NOT NULL), 0)\nFROM open_items GROUP BY ref  ORDER BY ref"
+    },
+    {
+      "trap": "never pairs lines without a reference",
+      "answer": "WITH b AS (\n  SELECT nullif(regexp_replace(upper(ref), '[^A-Z0-9]', '', 'g'), '') AS ref, amount, booked_on, row_number() OVER (PARTITION BY nullif(regexp_replace(upper(ref), '[^A-Z0-9]', '', 'g'), ''), amount ORDER BY booked_on, id) AS k FROM bank\n), l AS (\n  SELECT nullif(regexp_replace(upper(ref), '[^A-Z0-9]', '', 'g'), '') AS ref, amount, booked_on, row_number() OVER (PARTITION BY nullif(regexp_replace(upper(ref), '[^A-Z0-9]', '', 'g'), ''), amount ORDER BY booked_on, id) AS k FROM ledger\n), paired AS (\n  SELECT coalesce(b.ref, l.ref) AS ref, coalesce(b.amount, l.amount) AS amount, b.booked_on AS b_on, l.booked_on AS l_on\n  FROM b FULL JOIN l ON b.ref = l.ref AND b.amount = l.amount AND b.k = l.k\n), open_items AS (\n  SELECT * FROM paired WHERE (abs(b_on - l_on) <= 3) IS NOT TRUE\n)\nSELECT coalesce(ref, '(none)'), count(b_on), count(l_on), coalesce(sum(amount) FILTER (b_on IS NOT NULL), 0) - coalesce(sum(amount) FILTER (l_on IS NOT NULL), 0)\nFROM open_items GROUP BY ref  ORDER BY ref"
+    },
+    {
+      "trap": "hides refs whose open amounts cancel out",
+      "answer": "WITH b AS (\n  SELECT coalesce(nullif(regexp_replace(upper(ref), '[^A-Z0-9]', '', 'g'), ''), '(none)') AS ref, amount, booked_on, row_number() OVER (PARTITION BY coalesce(nullif(regexp_replace(upper(ref), '[^A-Z0-9]', '', 'g'), ''), '(none)'), amount ORDER BY booked_on, id) AS k FROM bank\n), l AS (\n  SELECT coalesce(nullif(regexp_replace(upper(ref), '[^A-Z0-9]', '', 'g'), ''), '(none)') AS ref, amount, booked_on, row_number() OVER (PARTITION BY coalesce(nullif(regexp_replace(upper(ref), '[^A-Z0-9]', '', 'g'), ''), '(none)'), amount ORDER BY booked_on, id) AS k FROM ledger\n), paired AS (\n  SELECT coalesce(b.ref, l.ref) AS ref, coalesce(b.amount, l.amount) AS amount, b.booked_on AS b_on, l.booked_on AS l_on\n  FROM b FULL JOIN l ON b.ref = l.ref AND b.amount = l.amount AND b.k = l.k\n), open_items AS (\n  SELECT * FROM paired WHERE (abs(b_on - l_on) <= 3) IS NOT TRUE\n)\nSELECT ref, count(b_on), count(l_on), coalesce(sum(amount) FILTER (b_on IS NOT NULL), 0) - coalesce(sum(amount) FILTER (l_on IS NOT NULL), 0)\nFROM open_items GROUP BY ref HAVING coalesce(sum(amount) FILTER (b_on IS NOT NULL), 0) <> coalesce(sum(amount) FILTER (l_on IS NOT NULL), 0) ORDER BY ref"
+    },
+    {
+      "trap": "compares ref totals only",
+      "answer": "WITH u AS (SELECT coalesce(nullif(regexp_replace(upper(ref), $$[^A-Z0-9]$$, $$$$, $$g$$), $$$$), $$(none)$$) AS ref, amount, 1 AS s FROM bank UNION ALL SELECT coalesce(nullif(regexp_replace(upper(ref), '[^A-Z0-9]', '', 'g'), ''), '(none)'), amount, -1 FROM ledger) SELECT ref, count(*) FILTER (s = 1), count(*) FILTER (s = -1), sum(amount * s) FROM u GROUP BY ref HAVING sum(amount * s) <> 0 ORDER BY ref"
+    },
+    {
+      "trap": "accepts pairs with any date difference",
+      "answer": "WITH b AS (\n  SELECT coalesce(nullif(regexp_replace(upper(ref), '[^A-Z0-9]', '', 'g'), ''), '(none)') AS ref, amount, booked_on, row_number() OVER (PARTITION BY coalesce(nullif(regexp_replace(upper(ref), '[^A-Z0-9]', '', 'g'), ''), '(none)'), amount ORDER BY booked_on, id) AS k FROM bank\n), l AS (\n  SELECT coalesce(nullif(regexp_replace(upper(ref), '[^A-Z0-9]', '', 'g'), ''), '(none)') AS ref, amount, booked_on, row_number() OVER (PARTITION BY coalesce(nullif(regexp_replace(upper(ref), '[^A-Z0-9]', '', 'g'), ''), '(none)'), amount ORDER BY booked_on, id) AS k FROM ledger\n), paired AS (\n  SELECT coalesce(b.ref, l.ref) AS ref, coalesce(b.amount, l.amount) AS amount, b.booked_on AS b_on, l.booked_on AS l_on\n  FROM b FULL JOIN l ON b.ref = l.ref AND b.amount = l.amount AND b.k = l.k\n), open_items AS (\n  SELECT * FROM paired WHERE (b_on IS NOT NULL AND l_on IS NOT NULL) IS NOT TRUE\n)\nSELECT ref, count(b_on), count(l_on), coalesce(sum(amount) FILTER (b_on IS NOT NULL), 0) - coalesce(sum(amount) FILTER (l_on IS NOT NULL), 0)\nFROM open_items GROUP BY ref  ORDER BY ref"
+    },
+    {
+      "trap": "positions follow id instead of date",
+      "answer": "WITH b AS (\n  SELECT coalesce(nullif(regexp_replace(upper(ref), '[^A-Z0-9]', '', 'g'), ''), '(none)') AS ref, amount, booked_on, row_number() OVER (PARTITION BY coalesce(nullif(regexp_replace(upper(ref), '[^A-Z0-9]', '', 'g'), ''), '(none)'), amount ORDER BY id) AS k FROM bank\n), l AS (\n  SELECT coalesce(nullif(regexp_replace(upper(ref), '[^A-Z0-9]', '', 'g'), ''), '(none)') AS ref, amount, booked_on, row_number() OVER (PARTITION BY coalesce(nullif(regexp_replace(upper(ref), '[^A-Z0-9]', '', 'g'), ''), '(none)'), amount ORDER BY id) AS k FROM ledger\n), paired AS (\n  SELECT coalesce(b.ref, l.ref) AS ref, coalesce(b.amount, l.amount) AS amount, b.booked_on AS b_on, l.booked_on AS l_on\n  FROM b FULL JOIN l ON b.ref = l.ref AND b.amount = l.amount AND b.k = l.k\n), open_items AS (\n  SELECT * FROM paired WHERE (abs(b_on - l_on) <= 3) IS NOT TRUE\n)\nSELECT ref, count(b_on), count(l_on), coalesce(sum(amount) FILTER (b_on IS NOT NULL), 0) - coalesce(sum(amount) FILTER (l_on IS NOT NULL), 0)\nFROM open_items GROUP BY ref  ORDER BY ref"
+    }
+  ],
+  "hard-peer-disclosure": [
+    {
+      "trap": "includes the practice in its own benchmark",
+      "answer": "WITH totals AS (\n  SELECT practice_id, any_value(specialty) AS specialty, any_value(opted_out) AS opted_out,\n         coalesce(sum(visits), 0) AS visits, coalesce(sum(kept), 0) AS kept\n  FROM practices LEFT JOIN monthly USING (practice_id) GROUP BY practice_id\n)\nSELECT m.practice_id, any_value(CASE WHEN m.visits > 0 THEN m.kept / m.visits END), count(p.practice_id),\n       CASE WHEN count(p.practice_id) >= 3 AND 2 * max(p.visits) <= sum(p.visits) THEN sum(p.kept) / sum(p.visits) END\nFROM totals m LEFT JOIN totals p ON p.specialty = m.specialty AND NOT p.opted_out AND p.visits > 0\nGROUP BY m.practice_id ORDER BY m.practice_id"
+    },
+    {
+      "trap": "averages the rates",
+      "answer": "WITH totals AS (\n  SELECT practice_id, any_value(specialty) AS specialty, any_value(opted_out) AS opted_out,\n         coalesce(sum(visits), 0) AS visits, coalesce(sum(kept), 0) AS kept\n  FROM practices LEFT JOIN monthly USING (practice_id) GROUP BY practice_id\n)\nSELECT m.practice_id, any_value(CASE WHEN m.visits > 0 THEN m.kept / m.visits END), count(p.practice_id),\n       CASE WHEN count(p.practice_id) >= 3 AND 2 * max(p.visits) <= sum(p.visits) THEN avg(p.kept / p.visits) END\nFROM totals m LEFT JOIN totals p ON p.specialty = m.specialty AND p.practice_id <> m.practice_id AND NOT p.opted_out AND p.visits > 0\nGROUP BY m.practice_id ORDER BY m.practice_id"
+    },
+    {
+      "trap": "has no dominance check",
+      "answer": "WITH totals AS (\n  SELECT practice_id, any_value(specialty) AS specialty, any_value(opted_out) AS opted_out,\n         coalesce(sum(visits), 0) AS visits, coalesce(sum(kept), 0) AS kept\n  FROM practices LEFT JOIN monthly USING (practice_id) GROUP BY practice_id\n)\nSELECT m.practice_id, any_value(CASE WHEN m.visits > 0 THEN m.kept / m.visits END), count(p.practice_id),\n       CASE WHEN count(p.practice_id) >= 3 THEN sum(p.kept) / sum(p.visits) END\nFROM totals m LEFT JOIN totals p ON p.specialty = m.specialty AND p.practice_id <> m.practice_id AND NOT p.opted_out AND p.visits > 0\nGROUP BY m.practice_id ORDER BY m.practice_id"
+    },
+    {
+      "trap": "uses opted-out practices",
+      "answer": "WITH totals AS (\n  SELECT practice_id, any_value(specialty) AS specialty, any_value(opted_out) AS opted_out,\n         coalesce(sum(visits), 0) AS visits, coalesce(sum(kept), 0) AS kept\n  FROM practices LEFT JOIN monthly USING (practice_id) GROUP BY practice_id\n)\nSELECT m.practice_id, any_value(CASE WHEN m.visits > 0 THEN m.kept / m.visits END), count(p.practice_id),\n       CASE WHEN count(p.practice_id) >= 3 AND 2 * max(p.visits) <= sum(p.visits) THEN sum(p.kept) / sum(p.visits) END\nFROM totals m LEFT JOIN totals p ON p.specialty = m.specialty AND p.practice_id <> m.practice_id AND p.visits > 0\nGROUP BY m.practice_id ORDER BY m.practice_id"
+    },
+    {
+      "trap": "treats missing specialties as one group",
+      "answer": "WITH totals AS (\n  SELECT practice_id, any_value(specialty) AS specialty, any_value(opted_out) AS opted_out,\n         coalesce(sum(visits), 0) AS visits, coalesce(sum(kept), 0) AS kept\n  FROM practices LEFT JOIN monthly USING (practice_id) GROUP BY practice_id\n)\nSELECT m.practice_id, any_value(CASE WHEN m.visits > 0 THEN m.kept / m.visits END), count(p.practice_id),\n       CASE WHEN count(p.practice_id) >= 3 AND 2 * max(p.visits) <= sum(p.visits) THEN sum(p.kept) / sum(p.visits) END\nFROM totals m LEFT JOIN totals p ON p.specialty IS NOT DISTINCT FROM m.specialty AND p.practice_id <> m.practice_id AND NOT p.opted_out AND p.visits > 0\nGROUP BY m.practice_id ORDER BY m.practice_id"
+    },
+    {
+      "trap": "counts peers without visits",
+      "answer": "WITH totals AS (\n  SELECT practice_id, any_value(specialty) AS specialty, any_value(opted_out) AS opted_out,\n         coalesce(sum(visits), 0) AS visits, coalesce(sum(kept), 0) AS kept\n  FROM practices LEFT JOIN monthly USING (practice_id) GROUP BY practice_id\n)\nSELECT m.practice_id, any_value(CASE WHEN m.visits > 0 THEN m.kept / m.visits END), count(p.practice_id),\n       CASE WHEN count(p.practice_id) >= 3 AND 2 * max(p.visits) <= sum(p.visits) THEN sum(p.kept) / sum(p.visits) END\nFROM totals m LEFT JOIN totals p ON p.specialty = m.specialty AND p.practice_id <> m.practice_id AND NOT p.opted_out\nGROUP BY m.practice_id ORDER BY m.practice_id"
+    },
+    {
+      "trap": "requires 3 practices including its own",
+      "answer": "WITH totals AS (\n  SELECT practice_id, any_value(specialty) AS specialty, any_value(opted_out) AS opted_out,\n         coalesce(sum(visits), 0) AS visits, coalesce(sum(kept), 0) AS kept\n  FROM practices LEFT JOIN monthly USING (practice_id) GROUP BY practice_id\n)\nSELECT m.practice_id, any_value(CASE WHEN m.visits > 0 THEN m.kept / m.visits END), count(p.practice_id),\n       CASE WHEN count(p.practice_id) >= 2 AND 2 * max(p.visits) <= sum(p.visits) THEN sum(p.kept) / sum(p.visits) END\nFROM totals m LEFT JOIN totals p ON p.specialty = m.specialty AND p.practice_id <> m.practice_id AND NOT p.opted_out AND p.visits > 0\nGROUP BY m.practice_id ORDER BY m.practice_id"
+    }
+  ],
+  "hard-history-from-exports": [
+    {
+      "trap": "trusts failed exports",
+      "answer": "WITH days AS (\n  SELECT day, row_number() OVER (ORDER BY day) AS n, lead(day) OVER (ORDER BY day) AS next_day FROM exports \n), marked AS (\n  SELECT s.*, n, next_day,\n         lag((plan, region)) OVER w IS DISTINCT FROM (plan, region) OR lag(n) OVER w IS DISTINCT FROM n - 1 AS starts\n  FROM snapshot_rows s JOIN days USING (day)\n  WINDOW w AS (PARTITION BY customer_id ORDER BY day)\n), versions AS (\n  SELECT *, count(*) FILTER (starts) OVER (PARTITION BY customer_id ORDER BY day) AS v FROM marked\n)\nSELECT customer_id, any_value(plan), any_value(region), strftime(min(day), '%Y-%m-%d') AS valid_from,\n       strftime(nullif(max(coalesce(next_day, DATE '9999-12-31')), DATE '9999-12-31'), '%Y-%m-%d')\nFROM versions GROUP BY customer_id, v ORDER BY customer_id, valid_from"
+    },
+    {
+      "trap": "misses changes to or from NULL",
+      "answer": "WITH days AS (\n  SELECT day, row_number() OVER (ORDER BY day) AS n, lead(day) OVER (ORDER BY day) AS next_day FROM exports WHERE status = 'ok'\n), marked AS (\n  SELECT s.*, n, next_day,\n         (lag(plan) OVER w <> plan OR lag(region) OVER w <> region) IS TRUE OR lag(n) OVER w IS DISTINCT FROM n - 1 AS starts\n  FROM snapshot_rows s JOIN days USING (day)\n  WINDOW w AS (PARTITION BY customer_id ORDER BY day)\n), versions AS (\n  SELECT *, count(*) FILTER (starts) OVER (PARTITION BY customer_id ORDER BY day) AS v FROM marked\n)\nSELECT customer_id, any_value(plan), any_value(region), strftime(min(day), '%Y-%m-%d') AS valid_from,\n       strftime(nullif(max(coalesce(next_day, DATE '9999-12-31')), DATE '9999-12-31'), '%Y-%m-%d')\nFROM versions GROUP BY customer_id, v ORDER BY customer_id, valid_from"
+    },
+    {
+      "trap": "joins two versions across a deletion",
+      "answer": "WITH days AS (\n  SELECT day, row_number() OVER (ORDER BY day) AS n, lead(day) OVER (ORDER BY day) AS next_day FROM exports WHERE status = 'ok'\n), marked AS (\n  SELECT s.*, n, next_day,\n         lag((plan, region)) OVER w IS DISTINCT FROM (plan, region) OR lag(n) OVER w IS NULL AS starts\n  FROM snapshot_rows s JOIN days USING (day)\n  WINDOW w AS (PARTITION BY customer_id ORDER BY day)\n), versions AS (\n  SELECT *, count(*) FILTER (starts) OVER (PARTITION BY customer_id ORDER BY day) AS v FROM marked\n)\nSELECT customer_id, any_value(plan), any_value(region), strftime(min(day), '%Y-%m-%d') AS valid_from,\n       strftime(nullif(max(coalesce(next_day, DATE '9999-12-31')), DATE '9999-12-31'), '%Y-%m-%d')\nFROM versions GROUP BY customer_id, v ORDER BY customer_id, valid_from"
+    },
+    {
+      "trap": "ends versions on the last day they were seen",
+      "answer": "WITH days AS (\n  SELECT day, row_number() OVER (ORDER BY day) AS n, lead(day) OVER (ORDER BY day) AS next_day FROM exports WHERE status = 'ok'\n), marked AS (\n  SELECT s.*, n, next_day,\n         lag((plan, region)) OVER w IS DISTINCT FROM (plan, region) OR lag(n) OVER w IS DISTINCT FROM n - 1 AS starts\n  FROM snapshot_rows s JOIN days USING (day)\n  WINDOW w AS (PARTITION BY customer_id ORDER BY day)\n), versions AS (\n  SELECT *, count(*) FILTER (starts) OVER (PARTITION BY customer_id ORDER BY day) AS v FROM marked\n)\nSELECT customer_id, any_value(plan), any_value(region), strftime(min(day), '%Y-%m-%d') AS valid_from,\n       strftime(CASE WHEN bool_or(next_day IS NULL) THEN NULL ELSE max(day) END, '%Y-%m-%d')\nFROM versions GROUP BY customer_id, v ORDER BY customer_id, valid_from"
+    },
+    {
+      "trap": "collapses equal values into one version",
+      "answer": "SELECT customer_id, plan, region, strftime(min(day), '%Y-%m-%d') AS f, strftime(nullif(max(coalesce(n, DATE '9999-12-31')), DATE '9999-12-31'), '%Y-%m-%d') FROM snapshot_rows JOIN (SELECT day, lead(day) OVER (ORDER BY day) AS n FROM exports WHERE status = 'ok') USING (day) GROUP BY ALL ORDER BY 1, 4"
+    }
+  ],
+  "hard-drifting-json": [
+    {
+      "trap": "reads only arrays",
+      "answer": "WITH parsed AS (\n  SELECT order_id, CASE WHEN json_valid(raw) THEN raw::JSON END AS payload FROM raw_orders\n), lines AS (\n  SELECT order_id, unnest(CASE json_type(payload, '$.lines') WHEN 'ARRAY' THEN (payload->'lines')::JSON[] ELSE [] END) AS line\n  FROM parsed WHERE payload IS NOT NULL\n), priced AS (\n  SELECT order_id, line, replace((line->>'price'), ',', '')::DECIMAL(18,4) * coalesce((line->>'qty')::INTEGER, 1) AS gross\n  FROM lines WHERE (line->>'void')::BOOLEAN IS NOT TRUE\n), net AS (\n  SELECT order_id, count(*) AS n, sum(greatest(gross - CASE line->'discount'->>'type' WHEN 'pct' THEN gross * replace((line->'discount'->>'value'), ',', '')::DECIMAL(18,4) / 100 WHEN 'amount' THEN replace((line->'discount'->>'value'), ',', '')::DECIMAL(18,4) ELSE 0 END, 0)) AS total\n  FROM priced GROUP BY order_id\n)\nSELECT p.order_id, CASE WHEN p.payload IS NULL THEN 'invalid' WHEN n.n IS NULL THEN 'empty' ELSE 'ok' END,\n       coalesce(n.n, 0), CASE WHEN p.payload IS NOT NULL THEN coalesce(n.total, 0) END\nFROM parsed p LEFT JOIN net n USING (order_id) ORDER BY p.order_id"
+    },
+    {
+      "trap": "loses lines without a quantity",
+      "answer": "WITH parsed AS (\n  SELECT order_id, CASE WHEN json_valid(raw) THEN raw::JSON END AS payload FROM raw_orders\n), lines AS (\n  SELECT order_id, unnest(CASE json_type(payload, '$.lines') WHEN 'ARRAY' THEN (payload->'lines')::JSON[] WHEN 'OBJECT' THEN [payload->'lines'] ELSE [] END) AS line\n  FROM parsed WHERE payload IS NOT NULL\n), priced AS (\n  SELECT order_id, line, replace((line->>'price'), ',', '')::DECIMAL(18,4) * (line->>'qty')::INTEGER AS gross\n  FROM lines WHERE (line->>'void')::BOOLEAN IS NOT TRUE\n), net AS (\n  SELECT order_id, count(*) AS n, sum(greatest(gross - CASE line->'discount'->>'type' WHEN 'pct' THEN gross * replace((line->'discount'->>'value'), ',', '')::DECIMAL(18,4) / 100 WHEN 'amount' THEN replace((line->'discount'->>'value'), ',', '')::DECIMAL(18,4) ELSE 0 END, 0)) AS total\n  FROM priced GROUP BY order_id\n)\nSELECT p.order_id, CASE WHEN p.payload IS NULL THEN 'invalid' WHEN n.n IS NULL THEN 'empty' ELSE 'ok' END,\n       coalesce(n.n, 0), CASE WHEN p.payload IS NOT NULL THEN coalesce(n.total, 0) END\nFROM parsed p LEFT JOIN net n USING (order_id) ORDER BY p.order_id"
+    },
+    {
+      "trap": "drops text numbers with a comma",
+      "answer": "WITH parsed AS (\n  SELECT order_id, CASE WHEN json_valid(raw) THEN raw::JSON END AS payload FROM raw_orders\n), lines AS (\n  SELECT order_id, unnest(CASE json_type(payload, '$.lines') WHEN 'ARRAY' THEN (payload->'lines')::JSON[] WHEN 'OBJECT' THEN [payload->'lines'] ELSE [] END) AS line\n  FROM parsed WHERE payload IS NOT NULL\n), priced AS (\n  SELECT order_id, line, coalesce(TRY_CAST((line->>'price') AS DECIMAL(18,4)), 0) * coalesce((line->>'qty')::INTEGER, 1) AS gross\n  FROM lines WHERE (line->>'void')::BOOLEAN IS NOT TRUE\n), net AS (\n  SELECT order_id, count(*) AS n, sum(greatest(gross - CASE line->'discount'->>'type' WHEN 'pct' THEN gross * coalesce(TRY_CAST((line->'discount'->>'value') AS DECIMAL(18,4)), 0) / 100 WHEN 'amount' THEN coalesce(TRY_CAST((line->'discount'->>'value') AS DECIMAL(18,4)), 0) ELSE 0 END, 0)) AS total\n  FROM priced GROUP BY order_id\n)\nSELECT p.order_id, CASE WHEN p.payload IS NULL THEN 'invalid' WHEN n.n IS NULL THEN 'empty' ELSE 'ok' END,\n       coalesce(n.n, 0), CASE WHEN p.payload IS NOT NULL THEN coalesce(n.total, 0) END\nFROM parsed p LEFT JOIN net n USING (order_id) ORDER BY p.order_id"
+    },
+    {
+      "trap": "lets a discount make a line negative",
+      "answer": "WITH parsed AS (\n  SELECT order_id, CASE WHEN json_valid(raw) THEN raw::JSON END AS payload FROM raw_orders\n), lines AS (\n  SELECT order_id, unnest(CASE json_type(payload, '$.lines') WHEN 'ARRAY' THEN (payload->'lines')::JSON[] WHEN 'OBJECT' THEN [payload->'lines'] ELSE [] END) AS line\n  FROM parsed WHERE payload IS NOT NULL\n), priced AS (\n  SELECT order_id, line, replace((line->>'price'), ',', '')::DECIMAL(18,4) * coalesce((line->>'qty')::INTEGER, 1) AS gross\n  FROM lines WHERE (line->>'void')::BOOLEAN IS NOT TRUE\n), net AS (\n  SELECT order_id, count(*) AS n, sum(gross - CASE line->'discount'->>'type' WHEN 'pct' THEN gross * replace((line->'discount'->>'value'), ',', '')::DECIMAL(18,4) / 100 WHEN 'amount' THEN replace((line->'discount'->>'value'), ',', '')::DECIMAL(18,4) ELSE 0 END) AS total\n  FROM priced GROUP BY order_id\n)\nSELECT p.order_id, CASE WHEN p.payload IS NULL THEN 'invalid' WHEN n.n IS NULL THEN 'empty' ELSE 'ok' END,\n       coalesce(n.n, 0), CASE WHEN p.payload IS NOT NULL THEN coalesce(n.total, 0) END\nFROM parsed p LEFT JOIN net n USING (order_id) ORDER BY p.order_id"
+    },
+    {
+      "trap": "keeps void lines",
+      "answer": "WITH parsed AS (\n  SELECT order_id, CASE WHEN json_valid(raw) THEN raw::JSON END AS payload FROM raw_orders\n), lines AS (\n  SELECT order_id, unnest(CASE json_type(payload, '$.lines') WHEN 'ARRAY' THEN (payload->'lines')::JSON[] WHEN 'OBJECT' THEN [payload->'lines'] ELSE [] END) AS line\n  FROM parsed WHERE payload IS NOT NULL\n), priced AS (\n  SELECT order_id, line, replace((line->>'price'), ',', '')::DECIMAL(18,4) * coalesce((line->>'qty')::INTEGER, 1) AS gross\n  FROM lines WHERE true\n), net AS (\n  SELECT order_id, count(*) AS n, sum(greatest(gross - CASE line->'discount'->>'type' WHEN 'pct' THEN gross * replace((line->'discount'->>'value'), ',', '')::DECIMAL(18,4) / 100 WHEN 'amount' THEN replace((line->'discount'->>'value'), ',', '')::DECIMAL(18,4) ELSE 0 END, 0)) AS total\n  FROM priced GROUP BY order_id\n)\nSELECT p.order_id, CASE WHEN p.payload IS NULL THEN 'invalid' WHEN n.n IS NULL THEN 'empty' ELSE 'ok' END,\n       coalesce(n.n, 0), CASE WHEN p.payload IS NOT NULL THEN coalesce(n.total, 0) END\nFROM parsed p LEFT JOIN net n USING (order_id) ORDER BY p.order_id"
+    },
+    {
+      "trap": "drops lines without a void flag",
+      "answer": "WITH parsed AS (\n  SELECT order_id, CASE WHEN json_valid(raw) THEN raw::JSON END AS payload FROM raw_orders\n), lines AS (\n  SELECT order_id, unnest(CASE json_type(payload, '$.lines') WHEN 'ARRAY' THEN (payload->'lines')::JSON[] WHEN 'OBJECT' THEN [payload->'lines'] ELSE [] END) AS line\n  FROM parsed WHERE payload IS NOT NULL\n), priced AS (\n  SELECT order_id, line, replace((line->>'price'), ',', '')::DECIMAL(18,4) * coalesce((line->>'qty')::INTEGER, 1) AS gross\n  FROM lines WHERE (line->>'void') <> 'true'\n), net AS (\n  SELECT order_id, count(*) AS n, sum(greatest(gross - CASE line->'discount'->>'type' WHEN 'pct' THEN gross * replace((line->'discount'->>'value'), ',', '')::DECIMAL(18,4) / 100 WHEN 'amount' THEN replace((line->'discount'->>'value'), ',', '')::DECIMAL(18,4) ELSE 0 END, 0)) AS total\n  FROM priced GROUP BY order_id\n)\nSELECT p.order_id, CASE WHEN p.payload IS NULL THEN 'invalid' WHEN n.n IS NULL THEN 'empty' ELSE 'ok' END,\n       coalesce(n.n, 0), CASE WHEN p.payload IS NOT NULL THEN coalesce(n.total, 0) END\nFROM parsed p LEFT JOIN net n USING (order_id) ORDER BY p.order_id"
+    },
+    {
+      "trap": "fails on broken JSON",
+      "answer": "WITH parsed AS (\n  SELECT order_id, raw::JSON AS payload FROM raw_orders\n), lines AS (\n  SELECT order_id, unnest(CASE json_type(payload, '$.lines') WHEN 'ARRAY' THEN (payload->'lines')::JSON[] WHEN 'OBJECT' THEN [payload->'lines'] ELSE [] END) AS line\n  FROM parsed WHERE payload IS NOT NULL\n), priced AS (\n  SELECT order_id, line, replace((line->>'price'), ',', '')::DECIMAL(18,4) * coalesce((line->>'qty')::INTEGER, 1) AS gross\n  FROM lines WHERE (line->>'void')::BOOLEAN IS NOT TRUE\n), net AS (\n  SELECT order_id, count(*) AS n, sum(greatest(gross - CASE line->'discount'->>'type' WHEN 'pct' THEN gross * replace((line->'discount'->>'value'), ',', '')::DECIMAL(18,4) / 100 WHEN 'amount' THEN replace((line->'discount'->>'value'), ',', '')::DECIMAL(18,4) ELSE 0 END, 0)) AS total\n  FROM priced GROUP BY order_id\n)\nSELECT p.order_id, CASE WHEN p.payload IS NULL THEN 'invalid' WHEN n.n IS NULL THEN 'empty' ELSE 'ok' END,\n       coalesce(n.n, 0), CASE WHEN p.payload IS NOT NULL THEN coalesce(n.total, 0) END\nFROM parsed p LEFT JOIN net n USING (order_id) ORDER BY p.order_id"
+    }
+  ],
+  "hard-expiring-credits": [
+    {
+      "trap": "burns the oldest grant first",
+      "answer": "WITH RECURSIVE g AS (\n  SELECT account_id, list({'starts_on': starts_on, 'expires_on': expires_on} ORDER BY starts_on, grant_id) AS grants,\n         list(credits::BIGINT ORDER BY starts_on, grant_id) AS credits\n  FROM credit_grants GROUP BY account_id\n), d AS (\n  SELECT account_id, day, sum(credits)::BIGINT AS need, row_number() OVER (PARTITION BY account_id ORDER BY day) AS n\n  FROM usage WHERE day < (SELECT day FROM report) GROUP BY account_id, day\n), accounts AS (\n  SELECT account_id FROM credit_grants UNION SELECT account_id FROM usage\n), state AS (\n  SELECT a.account_id, 0::BIGINT AS n, coalesce(g.credits, []::BIGINT[]) AS rest, 0::BIGINT AS burned, 0::BIGINT AS over\n  FROM accounts a LEFT JOIN g USING (account_id)\n  UNION ALL\n  SELECT account_id, n, list_transform(rest, lambda x, i: x - takes[i]), burned + coalesce(list_sum(takes), 0)::BIGINT,\n         over + need - coalesce(list_sum(takes), 0)::BIGINT\n  FROM (\n    SELECT s.account_id, d.n, s.rest, s.burned, s.over, d.need AS need,\n           list_transform(free, lambda x, i: greatest(least(x, d.need - coalesce(list_sum(free[1:i-1]), 0)::BIGINT), 0)) AS takes\n    FROM (\n      SELECT s.*, d.day, list_transform(s.rest, lambda x, i: CASE WHEN g.grants[i].starts_on <= d.day AND d.day < g.grants[i].expires_on THEN x ELSE 0 END) AS free\n      FROM state s JOIN d ON d.account_id = s.account_id AND d.n = s.n + 1 LEFT JOIN g ON g.account_id = s.account_id\n    ) s JOIN d ON d.account_id = s.account_id AND d.n = s.n + 1\n  )\n), final AS (\n  SELECT * FROM state QUALIFY row_number() OVER (PARTITION BY account_id ORDER BY n DESC) = 1\n), lots AS (\n  SELECT account_id, unnest(rest) AS rest, unnest(grants) AS g FROM final JOIN g USING (account_id)\n)\nSELECT f.account_id, f.burned, f.over,\n       coalesce((SELECT sum(rest) FROM lots l, report r WHERE l.account_id = f.account_id AND g.expires_on <= r.day), 0),\n       coalesce((SELECT sum(rest) FROM lots l, report r WHERE l.account_id = f.account_id AND g.starts_on <= r.day AND NOT (g.expires_on <= r.day)), 0)\nFROM final f ORDER BY f.account_id"
+    },
+    {
+      "trap": "uses a grant on its expiry day",
+      "answer": "WITH RECURSIVE g AS (\n  SELECT account_id, list({'starts_on': starts_on, 'expires_on': expires_on} ORDER BY expires_on, grant_id) AS grants,\n         list(credits::BIGINT ORDER BY expires_on, grant_id) AS credits\n  FROM credit_grants GROUP BY account_id\n), d AS (\n  SELECT account_id, day, sum(credits)::BIGINT AS need, row_number() OVER (PARTITION BY account_id ORDER BY day) AS n\n  FROM usage WHERE day < (SELECT day FROM report) GROUP BY account_id, day\n), accounts AS (\n  SELECT account_id FROM credit_grants UNION SELECT account_id FROM usage\n), state AS (\n  SELECT a.account_id, 0::BIGINT AS n, coalesce(g.credits, []::BIGINT[]) AS rest, 0::BIGINT AS burned, 0::BIGINT AS over\n  FROM accounts a LEFT JOIN g USING (account_id)\n  UNION ALL\n  SELECT account_id, n, list_transform(rest, lambda x, i: x - takes[i]), burned + coalesce(list_sum(takes), 0)::BIGINT,\n         over + need - coalesce(list_sum(takes), 0)::BIGINT\n  FROM (\n    SELECT s.account_id, d.n, s.rest, s.burned, s.over, d.need AS need,\n           list_transform(free, lambda x, i: greatest(least(x, d.need - coalesce(list_sum(free[1:i-1]), 0)::BIGINT), 0)) AS takes\n    FROM (\n      SELECT s.*, d.day, list_transform(s.rest, lambda x, i: CASE WHEN g.grants[i].starts_on <= d.day AND d.day <= g.grants[i].expires_on THEN x ELSE 0 END) AS free\n      FROM state s JOIN d ON d.account_id = s.account_id AND d.n = s.n + 1 LEFT JOIN g ON g.account_id = s.account_id\n    ) s JOIN d ON d.account_id = s.account_id AND d.n = s.n + 1\n  )\n), final AS (\n  SELECT * FROM state QUALIFY row_number() OVER (PARTITION BY account_id ORDER BY n DESC) = 1\n), lots AS (\n  SELECT account_id, unnest(rest) AS rest, unnest(grants) AS g FROM final JOIN g USING (account_id)\n)\nSELECT f.account_id, f.burned, f.over,\n       coalesce((SELECT sum(rest) FROM lots l, report r WHERE l.account_id = f.account_id AND g.expires_on <= r.day), 0),\n       coalesce((SELECT sum(rest) FROM lots l, report r WHERE l.account_id = f.account_id AND g.starts_on <= r.day AND NOT (g.expires_on <= r.day)), 0)\nFROM final f ORDER BY f.account_id"
+    },
+    {
+      "trap": "uses grants before they start",
+      "answer": "WITH RECURSIVE g AS (\n  SELECT account_id, list({'starts_on': starts_on, 'expires_on': expires_on} ORDER BY expires_on, grant_id) AS grants,\n         list(credits::BIGINT ORDER BY expires_on, grant_id) AS credits\n  FROM credit_grants GROUP BY account_id\n), d AS (\n  SELECT account_id, day, sum(credits)::BIGINT AS need, row_number() OVER (PARTITION BY account_id ORDER BY day) AS n\n  FROM usage WHERE day < (SELECT day FROM report) GROUP BY account_id, day\n), accounts AS (\n  SELECT account_id FROM credit_grants UNION SELECT account_id FROM usage\n), state AS (\n  SELECT a.account_id, 0::BIGINT AS n, coalesce(g.credits, []::BIGINT[]) AS rest, 0::BIGINT AS burned, 0::BIGINT AS over\n  FROM accounts a LEFT JOIN g USING (account_id)\n  UNION ALL\n  SELECT account_id, n, list_transform(rest, lambda x, i: x - takes[i]), burned + coalesce(list_sum(takes), 0)::BIGINT,\n         over + need - coalesce(list_sum(takes), 0)::BIGINT\n  FROM (\n    SELECT s.account_id, d.n, s.rest, s.burned, s.over, d.need AS need,\n           list_transform(free, lambda x, i: greatest(least(x, d.need - coalesce(list_sum(free[1:i-1]), 0)::BIGINT), 0)) AS takes\n    FROM (\n      SELECT s.*, d.day, list_transform(s.rest, lambda x, i: CASE WHEN d.day < g.grants[i].expires_on THEN x ELSE 0 END) AS free\n      FROM state s JOIN d ON d.account_id = s.account_id AND d.n = s.n + 1 LEFT JOIN g ON g.account_id = s.account_id\n    ) s JOIN d ON d.account_id = s.account_id AND d.n = s.n + 1\n  )\n), final AS (\n  SELECT * FROM state QUALIFY row_number() OVER (PARTITION BY account_id ORDER BY n DESC) = 1\n), lots AS (\n  SELECT account_id, unnest(rest) AS rest, unnest(grants) AS g FROM final JOIN g USING (account_id)\n)\nSELECT f.account_id, f.burned, f.over,\n       coalesce((SELECT sum(rest) FROM lots l, report r WHERE l.account_id = f.account_id AND g.expires_on <= r.day), 0),\n       coalesce((SELECT sum(rest) FROM lots l, report r WHERE l.account_id = f.account_id AND g.starts_on <= r.day AND NOT (g.expires_on <= r.day)), 0)\nFROM final f ORDER BY f.account_id"
+    },
+    {
+      "trap": "nets totals per account",
+      "answer": "SELECT account_id, least(coalesce(c, 0), coalesce(u, 0)), greatest(coalesce(u, 0) - coalesce(c, 0), 0), 0, greatest(coalesce(c, 0) - coalesce(u, 0), 0) FROM (SELECT account_id, sum(credits) AS c FROM credit_grants GROUP BY 1) FULL JOIN (SELECT account_id, sum(credits) AS u FROM usage WHERE day < (SELECT day FROM report) GROUP BY 1) USING (account_id) ORDER BY 1"
+    }
+  ],
+  "hard-ship-complete": [
+    {
+      "trap": "uses running totals over all earlier orders",
+      "answer": "WITH need AS (SELECT order_id, sku, sum(qty) AS qty FROM order_lines GROUP BY ALL), run AS (SELECT o.order_id, partial_ok, need.qty, coalesce(s.qty, 0) - coalesce(sum(need.qty) OVER (PARTITION BY sku ORDER BY priority DESC, placed_on, o.order_id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS free FROM orders o JOIN need USING (order_id) LEFT JOIN stock s USING (sku)), v AS (SELECT order_id, bool_and(free >= qty) AS f, sum(CASE WHEN free >= qty OR partial_ok THEN greatest(least(qty, free), 0) ELSE 0 END) AS u, any_value(partial_ok) AS p FROM run GROUP BY 1) SELECT order_id, CASE WHEN f THEN 'full' WHEN p AND u > 0 THEN 'partial' ELSE 'none' END, CASE WHEN f OR p THEN u ELSE 0 END FROM v ORDER BY 1"
+    },
+    {
+      "trap": "gives every order the full opening stock",
+      "answer": "WITH need AS (SELECT order_id, sku, sum(qty) AS qty FROM order_lines GROUP BY ALL), v AS (SELECT order_id, any_value(partial_ok) AS p, bool_and(coalesce(s.qty, 0) >= need.qty) AS f, sum(need.qty) AS w, sum(least(need.qty, coalesce(s.qty, 0))) AS u FROM orders JOIN need USING (order_id) LEFT JOIN stock s USING (sku) GROUP BY 1) SELECT order_id, CASE WHEN f THEN 'full' WHEN p AND u > 0 THEN 'partial' ELSE 'none' END, CASE WHEN f THEN w WHEN p THEN u ELSE 0 END FROM v ORDER BY 1"
+    },
+    {
+      "trap": "checks repeated lines one by one",
+      "answer": "WITH RECURSIVE need AS (\n  SELECT order_id, sku, qty::BIGINT AS qty FROM order_lines\n), queue AS (\n  SELECT row_number() OVER (ORDER BY o.priority DESC, o.placed_on, o.order_id) AS n, o.order_id, o.partial_ok,\n         (SELECT list({'sku': sku, 'qty': qty}) FROM need WHERE need.order_id = o.order_id) AS needs\n  FROM orders o\n), state AS (\n  SELECT 0::BIGINT AS n, NULL::INTEGER AS order_id, map(list(sku), list(qty::BIGINT)) AS stock, NULL::VARCHAR AS status, 0::BIGINT AS shipped FROM stock\n  UNION ALL\n  SELECT n, order_id,\n         map_from_entries(list_transform(map_entries(stock), lambda e: {'key': e.key, 'value': e.value\n           - coalesce(list_sum(list_transform(list_filter(takes, lambda t: t.sku = e.key), lambda t: t.qty)), 0)::BIGINT})),\n         CASE WHEN is_full THEN 'full' WHEN shipped > 0 THEN 'partial' ELSE 'none' END, shipped\n  FROM (\n    SELECT *, coalesce(list_sum(list_transform(takes, lambda t: t.qty)), 0)::BIGINT AS shipped\n    FROM (\n      SELECT *, list_transform(needs, lambda x: {'sku': x.sku, 'qty':\n               CASE WHEN is_full THEN x.qty WHEN partial_ok THEN least(x.qty, coalesce(stock[x.sku], 0)) ELSE 0 END}) AS takes\n      FROM (\n        SELECT q.n, q.order_id, q.partial_ok, q.needs, s.stock, list_bool_and(list_transform(needs, lambda x: coalesce(stock[x.sku], 0) >= x.qty)) AS is_full\n        FROM state s JOIN queue q ON q.n = s.n + 1\n      )\n    )\n  )\n)\nSELECT order_id, status, shipped FROM state WHERE n > 0 ORDER BY order_id"
+    },
+    {
+      "trap": "processes low priority numbers first",
+      "answer": "WITH RECURSIVE need AS (\n  SELECT order_id, sku, sum(qty)::BIGINT AS qty FROM order_lines GROUP BY order_id, sku\n), queue AS (\n  SELECT row_number() OVER (ORDER BY o.priority, o.placed_on, o.order_id) AS n, o.order_id, o.partial_ok,\n         (SELECT list({'sku': sku, 'qty': qty}) FROM need WHERE need.order_id = o.order_id) AS needs\n  FROM orders o\n), state AS (\n  SELECT 0::BIGINT AS n, NULL::INTEGER AS order_id, map(list(sku), list(qty::BIGINT)) AS stock, NULL::VARCHAR AS status, 0::BIGINT AS shipped FROM stock\n  UNION ALL\n  SELECT n, order_id,\n         map_from_entries(list_transform(map_entries(stock), lambda e: {'key': e.key, 'value': e.value\n           - coalesce(list_sum(list_transform(list_filter(takes, lambda t: t.sku = e.key), lambda t: t.qty)), 0)::BIGINT})),\n         CASE WHEN is_full THEN 'full' WHEN shipped > 0 THEN 'partial' ELSE 'none' END, shipped\n  FROM (\n    SELECT *, coalesce(list_sum(list_transform(takes, lambda t: t.qty)), 0)::BIGINT AS shipped\n    FROM (\n      SELECT *, list_transform(needs, lambda x: {'sku': x.sku, 'qty':\n               CASE WHEN is_full THEN x.qty WHEN partial_ok THEN least(x.qty, coalesce(stock[x.sku], 0)) ELSE 0 END}) AS takes\n      FROM (\n        SELECT q.n, q.order_id, q.partial_ok, q.needs, s.stock, list_bool_and(list_transform(needs, lambda x: coalesce(stock[x.sku], 0) >= x.qty)) AS is_full\n        FROM state s JOIN queue q ON q.n = s.n + 1\n      )\n    )\n  )\n)\nSELECT order_id, status, shipped FROM state WHERE n > 0 ORDER BY order_id"
+    },
+    {
+      "trap": "never ships partially",
+      "answer": "WITH RECURSIVE need AS (\n  SELECT order_id, sku, sum(qty)::BIGINT AS qty FROM order_lines GROUP BY order_id, sku\n), queue AS (\n  SELECT row_number() OVER (ORDER BY o.priority DESC, o.placed_on, o.order_id) AS n, o.order_id, o.partial_ok,\n         (SELECT list({'sku': sku, 'qty': qty}) FROM need WHERE need.order_id = o.order_id) AS needs\n  FROM orders o\n), state AS (\n  SELECT 0::BIGINT AS n, NULL::INTEGER AS order_id, map(list(sku), list(qty::BIGINT)) AS stock, NULL::VARCHAR AS status, 0::BIGINT AS shipped FROM stock\n  UNION ALL\n  SELECT n, order_id,\n         map_from_entries(list_transform(map_entries(stock), lambda e: {'key': e.key, 'value': e.value\n           - coalesce(list_sum(list_transform(list_filter(takes, lambda t: t.sku = e.key), lambda t: t.qty)), 0)::BIGINT})),\n         CASE WHEN is_full THEN 'full' WHEN shipped > 0 THEN 'partial' ELSE 'none' END, shipped\n  FROM (\n    SELECT *, coalesce(list_sum(list_transform(takes, lambda t: t.qty)), 0)::BIGINT AS shipped\n    FROM (\n      SELECT *, list_transform(needs, lambda x: {'sku': x.sku, 'qty':\n               CASE WHEN is_full THEN x.qty WHEN false THEN least(x.qty, coalesce(stock[x.sku], 0)) ELSE 0 END}) AS takes\n      FROM (\n        SELECT q.n, q.order_id, q.partial_ok, q.needs, s.stock, list_bool_and(list_transform(needs, lambda x: coalesce(stock[x.sku], 0) >= x.qty)) AS is_full\n        FROM state s JOIN queue q ON q.n = s.n + 1\n      )\n    )\n  )\n)\nSELECT order_id, status, shipped FROM state WHERE n > 0 ORDER BY order_id"
+    }
+  ],
+  "hard-moving-average-cost": [
+    {
+      "trap": "returns come back at the current average",
+      "answer": "WITH RECURSIVE m AS (\n  SELECT *, row_number() OVER (PARTITION BY sku ORDER BY moved_at, move_id) AS n FROM movements\n), s AS (\n  SELECT DISTINCT sku, 0::BIGINT AS n, 0::BIGINT AS on_hand, 0::DECIMAL(18,4) AS avg_cost, 0::DECIMAL(18,2) AS cogs,\n         MAP {}::MAP(INTEGER, DECIMAL(18,4)) AS sale_costs\n  FROM movements\n  UNION ALL\n  SELECT m.sku, m.n,\n         s.on_hand + CASE WHEN m.kind = 'sale' THEN -m.qty ELSE m.qty END,\n         (CASE WHEN m.kind = 'sale' THEN s.avg_cost\n               WHEN s.on_hand <= 0 THEN CASE WHEN m.kind = 'return' THEN s.avg_cost ELSE m.unit_cost END\n               ELSE round((s.on_hand * s.avg_cost + m.qty * (CASE WHEN m.kind = 'return' THEN s.avg_cost ELSE m.unit_cost END)) / (s.on_hand + m.qty), 4) END)::DECIMAL(18,4),\n         (s.cogs + CASE m.kind WHEN 'sale' THEN round(m.qty * s.avg_cost, 2)\n                              WHEN 'return' THEN -round(m.qty * (s.avg_cost), 2) ELSE 0 END)::DECIMAL(18,2),\n         CASE WHEN m.kind = 'sale' THEN map_concat(s.sale_costs, MAP {m.move_id: s.avg_cost}) ELSE s.sale_costs END\n  FROM s JOIN m ON m.sku = s.sku AND m.n = s.n + 1\n)\nSELECT sku, on_hand, avg_cost, cogs FROM s\nQUALIFY row_number() OVER (PARTITION BY sku ORDER BY n DESC) = 1 ORDER BY sku"
+    },
+    {
+      "trap": "averages over negative stock",
+      "answer": "WITH RECURSIVE m AS (\n  SELECT *, row_number() OVER (PARTITION BY sku ORDER BY moved_at, move_id) AS n FROM movements\n), s AS (\n  SELECT DISTINCT sku, 0::BIGINT AS n, 0::BIGINT AS on_hand, 0::DECIMAL(18,4) AS avg_cost, 0::DECIMAL(18,2) AS cogs,\n         MAP {}::MAP(INTEGER, DECIMAL(18,4)) AS sale_costs\n  FROM movements\n  UNION ALL\n  SELECT m.sku, m.n,\n         s.on_hand + CASE WHEN m.kind = 'sale' THEN -m.qty ELSE m.qty END,\n         (CASE WHEN m.kind = 'sale' THEN s.avg_cost\n               WHEN s.on_hand + m.qty = 0 OR s.on_hand = 0 THEN CASE WHEN m.kind = 'return' THEN s.sale_costs[m.sale_id] ELSE m.unit_cost END\n               ELSE round((s.on_hand * s.avg_cost + m.qty * (CASE WHEN m.kind = 'return' THEN s.sale_costs[m.sale_id] ELSE m.unit_cost END)) / (s.on_hand + m.qty), 4) END)::DECIMAL(18,4),\n         (s.cogs + CASE m.kind WHEN 'sale' THEN round(m.qty * s.avg_cost, 2)\n                              WHEN 'return' THEN -round(m.qty * (s.sale_costs[m.sale_id]), 2) ELSE 0 END)::DECIMAL(18,2),\n         CASE WHEN m.kind = 'sale' THEN map_concat(s.sale_costs, MAP {m.move_id: s.avg_cost}) ELSE s.sale_costs END\n  FROM s JOIN m ON m.sku = s.sku AND m.n = s.n + 1\n)\nSELECT sku, on_hand, avg_cost, cogs FROM s\nQUALIFY row_number() OVER (PARTITION BY sku ORDER BY n DESC) = 1 ORDER BY sku"
+    },
+    {
+      "trap": "rounds only at the end",
+      "answer": "WITH RECURSIVE m AS (\n  SELECT *, row_number() OVER (PARTITION BY sku ORDER BY moved_at, move_id) AS n FROM movements\n), s AS (\n  SELECT DISTINCT sku, 0::BIGINT AS n, 0::BIGINT AS on_hand, 0::DOUBLE AS avg_cost, 0::DECIMAL(18,2) AS cogs,\n         MAP {}::MAP(INTEGER, DOUBLE) AS sale_costs\n  FROM movements\n  UNION ALL\n  SELECT m.sku, m.n,\n         s.on_hand + CASE WHEN m.kind = 'sale' THEN -m.qty ELSE m.qty END,\n         (CASE WHEN m.kind = 'sale' THEN s.avg_cost\n               WHEN s.on_hand <= 0 THEN CASE WHEN m.kind = 'return' THEN s.sale_costs[m.sale_id] ELSE m.unit_cost END\n               ELSE (s.on_hand * s.avg_cost + m.qty * (CASE WHEN m.kind = 'return' THEN s.sale_costs[m.sale_id] ELSE m.unit_cost END)) / (s.on_hand + m.qty) END)::DOUBLE,\n         (s.cogs + CASE m.kind WHEN 'sale' THEN round(m.qty * s.avg_cost, 2)\n                              WHEN 'return' THEN -round(m.qty * (s.sale_costs[m.sale_id]), 2) ELSE 0 END)::DECIMAL(18,2),\n         CASE WHEN m.kind = 'sale' THEN map_concat(s.sale_costs, MAP {m.move_id: s.avg_cost}) ELSE s.sale_costs END\n  FROM s JOIN m ON m.sku = s.sku AND m.n = s.n + 1\n)\nSELECT sku, on_hand, round(avg_cost, 4), cogs FROM s\nQUALIFY row_number() OVER (PARTITION BY sku ORDER BY n DESC) = 1 ORDER BY sku"
+    },
+    {
+      "trap": "uses the average of all receipts",
+      "answer": "SELECT sku, sum(CASE WHEN kind = 'sale' THEN -qty ELSE qty END), round(sum(qty * unit_cost) FILTER (kind = 'receipt') / sum(qty) FILTER (kind = 'receipt'), 4), round(sum(CASE kind WHEN 'sale' THEN qty WHEN 'return' THEN -qty ELSE 0 END) * sum(qty * unit_cost) FILTER (kind = 'receipt') / sum(qty) FILTER (kind = 'receipt'), 2) FROM movements GROUP BY sku ORDER BY sku"
+    }
+  ],
+  "hard-business-clock": [
+    {
+      "trap": "subtracts overlapping pauses twice",
+      "answer": "WITH span AS (\n  SELECT ticket_id, tz, target_minutes, opened_at AS lo, coalesce(closed_at, (SELECT as_of FROM report)) AS hi FROM tickets\n), t AS (\n  SELECT *, unnest(generate_series(lo::DATE - 1, hi::DATE + 1, INTERVAL 1 DAY))::DATE AS day FROM span\n), windows AS (\n  SELECT ticket_id,\n         greatest(lo, (day + INTERVAL 9 HOUR) AT TIME ZONE tz AT TIME ZONE 'UTC') AS lo,\n         least(hi, (day + INTERVAL 17 HOUR) AT TIME ZONE tz AT TIME ZONE 'UTC') AS hi\n  FROM t WHERE isodow(day) <= 5 AND NOT EXISTS (FROM holidays h WHERE h.tz = t.tz AND h.day = t.day)\n), paused AS (\n  SELECT ticket_id, started_at AS lo, coalesce(p.ended_at, (SELECT as_of FROM report)) AS hi FROM pauses p\n), quiet AS (SELECT ticket_id, lo, hi FROM paused), net AS (\n  SELECT w.ticket_id, date_diff('minute', w.lo, w.hi)\n         - coalesce((SELECT sum(date_diff('minute', greatest(q.lo, w.lo), least(q.hi, w.hi)))\n                     FROM quiet q WHERE q.ticket_id = w.ticket_id AND q.lo < w.hi AND q.hi > w.lo), 0) AS mins\n  FROM windows w WHERE w.lo < w.hi\n)\nSELECT s.ticket_id, coalesce(sum(n.mins), 0), coalesce(sum(n.mins), 0) > any_value(s.target_minutes)\nFROM span s LEFT JOIN net n USING (ticket_id) GROUP BY s.ticket_id ORDER BY s.ticket_id"
+    },
+    {
+      "trap": "uses UTC business hours",
+      "answer": "WITH span AS (\n  SELECT ticket_id, tz, target_minutes, opened_at AS lo, coalesce(closed_at, (SELECT as_of FROM report)) AS hi FROM tickets\n), t AS (\n  SELECT *, unnest(generate_series(lo::DATE - 1, hi::DATE + 1, INTERVAL 1 DAY))::DATE AS day FROM span\n), windows AS (\n  SELECT ticket_id,\n         greatest(lo, (day + INTERVAL 9 HOUR) ) AS lo,\n         least(hi, (day + INTERVAL 17 HOUR) ) AS hi\n  FROM t WHERE isodow(day) <= 5 AND NOT EXISTS (FROM holidays h WHERE h.tz = t.tz AND h.day = t.day)\n), paused AS (\n  SELECT ticket_id, started_at AS lo, coalesce(p.ended_at, (SELECT as_of FROM report)) AS hi FROM pauses p\n), marked AS (\n  SELECT *, max(hi) OVER (PARTITION BY ticket_id ORDER BY lo, hi ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS seen FROM paused\n), grouped AS (\n  SELECT *, count(*) FILTER (seen IS NULL OR lo > seen) OVER (PARTITION BY ticket_id ORDER BY lo, hi) AS g FROM marked\n), quiet AS (\n  SELECT ticket_id, min(lo) AS lo, max(hi) AS hi FROM grouped GROUP BY ticket_id, g\n), net AS (\n  SELECT w.ticket_id, date_diff('minute', w.lo, w.hi)\n         - coalesce((SELECT sum(date_diff('minute', greatest(q.lo, w.lo), least(q.hi, w.hi)))\n                     FROM quiet q WHERE q.ticket_id = w.ticket_id AND q.lo < w.hi AND q.hi > w.lo), 0) AS mins\n  FROM windows w WHERE w.lo < w.hi\n)\nSELECT s.ticket_id, coalesce(sum(n.mins), 0), coalesce(sum(n.mins), 0) > any_value(s.target_minutes)\nFROM span s LEFT JOIN net n USING (ticket_id) GROUP BY s.ticket_id ORDER BY s.ticket_id"
+    },
+    {
+      "trap": "ignores holidays",
+      "answer": "WITH span AS (\n  SELECT ticket_id, tz, target_minutes, opened_at AS lo, coalesce(closed_at, (SELECT as_of FROM report)) AS hi FROM tickets\n), t AS (\n  SELECT *, unnest(generate_series(lo::DATE - 1, hi::DATE + 1, INTERVAL 1 DAY))::DATE AS day FROM span\n), windows AS (\n  SELECT ticket_id,\n         greatest(lo, (day + INTERVAL 9 HOUR) AT TIME ZONE tz AT TIME ZONE 'UTC') AS lo,\n         least(hi, (day + INTERVAL 17 HOUR) AT TIME ZONE tz AT TIME ZONE 'UTC') AS hi\n  FROM t WHERE isodow(day) <= 5\n), paused AS (\n  SELECT ticket_id, started_at AS lo, coalesce(p.ended_at, (SELECT as_of FROM report)) AS hi FROM pauses p\n), marked AS (\n  SELECT *, max(hi) OVER (PARTITION BY ticket_id ORDER BY lo, hi ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS seen FROM paused\n), grouped AS (\n  SELECT *, count(*) FILTER (seen IS NULL OR lo > seen) OVER (PARTITION BY ticket_id ORDER BY lo, hi) AS g FROM marked\n), quiet AS (\n  SELECT ticket_id, min(lo) AS lo, max(hi) AS hi FROM grouped GROUP BY ticket_id, g\n), net AS (\n  SELECT w.ticket_id, date_diff('minute', w.lo, w.hi)\n         - coalesce((SELECT sum(date_diff('minute', greatest(q.lo, w.lo), least(q.hi, w.hi)))\n                     FROM quiet q WHERE q.ticket_id = w.ticket_id AND q.lo < w.hi AND q.hi > w.lo), 0) AS mins\n  FROM windows w WHERE w.lo < w.hi\n)\nSELECT s.ticket_id, coalesce(sum(n.mins), 0), coalesce(sum(n.mins), 0) > any_value(s.target_minutes)\nFROM span s LEFT JOIN net n USING (ticket_id) GROUP BY s.ticket_id ORDER BY s.ticket_id"
+    },
+    {
+      "trap": "ignores pauses that are still running",
+      "answer": "WITH span AS (\n  SELECT ticket_id, tz, target_minutes, opened_at AS lo, coalesce(closed_at, (SELECT as_of FROM report)) AS hi FROM tickets\n), t AS (\n  SELECT *, unnest(generate_series(lo::DATE - 1, hi::DATE + 1, INTERVAL 1 DAY))::DATE AS day FROM span\n), windows AS (\n  SELECT ticket_id,\n         greatest(lo, (day + INTERVAL 9 HOUR) AT TIME ZONE tz AT TIME ZONE 'UTC') AS lo,\n         least(hi, (day + INTERVAL 17 HOUR) AT TIME ZONE tz AT TIME ZONE 'UTC') AS hi\n  FROM t WHERE isodow(day) <= 5 AND NOT EXISTS (FROM holidays h WHERE h.tz = t.tz AND h.day = t.day)\n), paused AS (\n  SELECT ticket_id, started_at AS lo, p.ended_at AS hi FROM pauses p\n), marked AS (\n  SELECT *, max(hi) OVER (PARTITION BY ticket_id ORDER BY lo, hi ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS seen FROM paused\n), grouped AS (\n  SELECT *, count(*) FILTER (seen IS NULL OR lo > seen) OVER (PARTITION BY ticket_id ORDER BY lo, hi) AS g FROM marked\n), quiet AS (\n  SELECT ticket_id, min(lo) AS lo, max(hi) AS hi FROM grouped GROUP BY ticket_id, g\n), net AS (\n  SELECT w.ticket_id, date_diff('minute', w.lo, w.hi)\n         - coalesce((SELECT sum(date_diff('minute', greatest(q.lo, w.lo), least(q.hi, w.hi)))\n                     FROM quiet q WHERE q.ticket_id = w.ticket_id AND q.lo < w.hi AND q.hi > w.lo), 0) AS mins\n  FROM windows w WHERE w.lo < w.hi\n)\nSELECT s.ticket_id, coalesce(sum(n.mins), 0), coalesce(sum(n.mins), 0) > any_value(s.target_minutes)\nFROM span s LEFT JOIN net n USING (ticket_id) GROUP BY s.ticket_id ORDER BY s.ticket_id"
+    },
+    {
+      "trap": "leaves open tickets out",
+      "answer": "WITH span AS (\n  SELECT ticket_id, tz, target_minutes, opened_at AS lo, closed_at AS hi FROM tickets\n), t AS (\n  SELECT *, unnest(generate_series(lo::DATE - 1, coalesce(hi, lo)::DATE + 1, INTERVAL 1 DAY))::DATE AS day FROM span\n), windows AS (\n  SELECT ticket_id,\n         greatest(lo, (day + INTERVAL 9 HOUR) AT TIME ZONE tz AT TIME ZONE 'UTC') AS lo,\n         least(hi, (day + INTERVAL 17 HOUR) AT TIME ZONE tz AT TIME ZONE 'UTC') AS hi\n  FROM t WHERE isodow(day) <= 5 AND NOT EXISTS (FROM holidays h WHERE h.tz = t.tz AND h.day = t.day)\n), paused AS (\n  SELECT ticket_id, started_at AS lo, coalesce(p.ended_at, (SELECT as_of FROM report)) AS hi FROM pauses p\n), marked AS (\n  SELECT *, max(hi) OVER (PARTITION BY ticket_id ORDER BY lo, hi ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS seen FROM paused\n), grouped AS (\n  SELECT *, count(*) FILTER (seen IS NULL OR lo > seen) OVER (PARTITION BY ticket_id ORDER BY lo, hi) AS g FROM marked\n), quiet AS (\n  SELECT ticket_id, min(lo) AS lo, max(hi) AS hi FROM grouped GROUP BY ticket_id, g\n), net AS (\n  SELECT w.ticket_id, date_diff('minute', w.lo, w.hi)\n         - coalesce((SELECT sum(date_diff('minute', greatest(q.lo, w.lo), least(q.hi, w.hi)))\n                     FROM quiet q WHERE q.ticket_id = w.ticket_id AND q.lo < w.hi AND q.hi > w.lo), 0) AS mins\n  FROM windows w WHERE w.lo < w.hi\n)\nSELECT s.ticket_id, coalesce(sum(n.mins), 0), coalesce(sum(n.mins), 0) > any_value(s.target_minutes)\nFROM span s LEFT JOIN net n USING (ticket_id) GROUP BY s.ticket_id ORDER BY s.ticket_id"
+    },
+    {
+      "trap": "uses one fixed offset for the whole period",
+      "answer": "WITH span AS (\n  SELECT ticket_id, tz, target_minutes, opened_at AS lo, coalesce(closed_at, (SELECT as_of FROM report)) AS hi FROM tickets\n), t AS (\n  SELECT *, unnest(generate_series(lo::DATE - 1, hi::DATE + 1, INTERVAL 1 DAY))::DATE AS day FROM span\n), windows AS (\n  SELECT ticket_id,\n         greatest(lo, (day + INTERVAL 9 HOUR) - (((SELECT as_of FROM report) AT TIME ZONE 'UTC' AT TIME ZONE tz) - (SELECT as_of FROM report))) AS lo,\n         least(hi, (day + INTERVAL 17 HOUR) - (((SELECT as_of FROM report) AT TIME ZONE 'UTC' AT TIME ZONE tz) - (SELECT as_of FROM report))) AS hi\n  FROM t WHERE isodow(day) <= 5 AND NOT EXISTS (FROM holidays h WHERE h.tz = t.tz AND h.day = t.day)\n), paused AS (\n  SELECT ticket_id, started_at AS lo, coalesce(p.ended_at, (SELECT as_of FROM report)) AS hi FROM pauses p\n), marked AS (\n  SELECT *, max(hi) OVER (PARTITION BY ticket_id ORDER BY lo, hi ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS seen FROM paused\n), grouped AS (\n  SELECT *, count(*) FILTER (seen IS NULL OR lo > seen) OVER (PARTITION BY ticket_id ORDER BY lo, hi) AS g FROM marked\n), quiet AS (\n  SELECT ticket_id, min(lo) AS lo, max(hi) AS hi FROM grouped GROUP BY ticket_id, g\n), net AS (\n  SELECT w.ticket_id, date_diff('minute', w.lo, w.hi)\n         - coalesce((SELECT sum(date_diff('minute', greatest(q.lo, w.lo), least(q.hi, w.hi)))\n                     FROM quiet q WHERE q.ticket_id = w.ticket_id AND q.lo < w.hi AND q.hi > w.lo), 0) AS mins\n  FROM windows w WHERE w.lo < w.hi\n)\nSELECT s.ticket_id, coalesce(sum(n.mins), 0), coalesce(sum(n.mins), 0) > any_value(s.target_minutes)\nFROM span s LEFT JOIN net n USING (ticket_id) GROUP BY s.ticket_id ORDER BY s.ticket_id"
+    }
+  ],
+  "hard-room-assignment": [
+    {
+      "trap": "picks the lowest room number first",
+      "answer": "WITH RECURSIVE b AS (\n  SELECT *, row_number() OVER (ORDER BY starts_at, people DESC, booking_id) AS n FROM bookings\n), r AS (\n  SELECT list({'room_id': room_id, 'capacity': capacity} ORDER BY room_id) AS rooms FROM rooms\n), s AS (\n  SELECT 0::BIGINT AS n, NULL::INTEGER AS booking_id, NULL::BIGINT AS slot,\n         list_transform(rooms, lambda x: TIMESTAMP '1970-01-01') AS busy FROM r\n  UNION ALL\n  SELECT n, booking_id, slot, list_transform(busy, lambda x, i: CASE WHEN i = slot THEN ends_at ELSE x END)\n  FROM (\n    SELECT b.n, b.booking_id, b.ends_at, s.busy,\n           list_filter(range(1, len(s.busy) + 1), lambda i: r.rooms[i].capacity >= b.people AND s.busy[i] <= b.starts_at)[1] AS slot\n    FROM s JOIN b ON b.n = s.n + 1 CROSS JOIN r\n  )\n)\nSELECT booking_id, rooms[slot].room_id FROM s CROSS JOIN r WHERE n > 0 ORDER BY booking_id"
+    },
+    {
+      "trap": "orders by booking number within a start time",
+      "answer": "WITH RECURSIVE b AS (\n  SELECT *, row_number() OVER (ORDER BY starts_at, booking_id) AS n FROM bookings\n), r AS (\n  SELECT list({'room_id': room_id, 'capacity': capacity} ORDER BY capacity, room_id) AS rooms FROM rooms\n), s AS (\n  SELECT 0::BIGINT AS n, NULL::INTEGER AS booking_id, NULL::BIGINT AS slot,\n         list_transform(rooms, lambda x: TIMESTAMP '1970-01-01') AS busy FROM r\n  UNION ALL\n  SELECT n, booking_id, slot, list_transform(busy, lambda x, i: CASE WHEN i = slot THEN ends_at ELSE x END)\n  FROM (\n    SELECT b.n, b.booking_id, b.ends_at, s.busy,\n           list_filter(range(1, len(s.busy) + 1), lambda i: r.rooms[i].capacity >= b.people AND s.busy[i] <= b.starts_at)[1] AS slot\n    FROM s JOIN b ON b.n = s.n + 1 CROSS JOIN r\n  )\n)\nSELECT booking_id, rooms[slot].room_id FROM s CROSS JOIN r WHERE n > 0 ORDER BY booking_id"
+    },
+    {
+      "trap": "keeps a room busy at its end time",
+      "answer": "WITH RECURSIVE b AS (\n  SELECT *, row_number() OVER (ORDER BY starts_at, people DESC, booking_id) AS n FROM bookings\n), r AS (\n  SELECT list({'room_id': room_id, 'capacity': capacity} ORDER BY capacity, room_id) AS rooms FROM rooms\n), s AS (\n  SELECT 0::BIGINT AS n, NULL::INTEGER AS booking_id, NULL::BIGINT AS slot,\n         list_transform(rooms, lambda x: TIMESTAMP '1970-01-01') AS busy FROM r\n  UNION ALL\n  SELECT n, booking_id, slot, list_transform(busy, lambda x, i: CASE WHEN i = slot THEN ends_at ELSE x END)\n  FROM (\n    SELECT b.n, b.booking_id, b.ends_at, s.busy,\n           list_filter(range(1, len(s.busy) + 1), lambda i: r.rooms[i].capacity >= b.people AND s.busy[i] < b.starts_at)[1] AS slot\n    FROM s JOIN b ON b.n = s.n + 1 CROSS JOIN r\n  )\n)\nSELECT booking_id, rooms[slot].room_id FROM s CROSS JOIN r WHERE n > 0 ORDER BY booking_id"
+    },
+    {
+      "trap": "ignores earlier assignments",
+      "answer": "SELECT booking_id, (SELECT room_id FROM rooms WHERE capacity >= people ORDER BY capacity, room_id LIMIT 1) FROM bookings ORDER BY booking_id"
+    }
+  ],
+  "hard-scale-payment-fifo": [
+    {
+      "trap": "settles by invoice number",
+      "answer": "WITH inv AS (\n  SELECT *, sum(cents) OVER (PARTITION BY customer_id ORDER BY invoice_id)::BIGINT AS upto FROM invoices\n), pay AS (\n  SELECT customer_id, paid_on, sum(cents) OVER (PARTITION BY customer_id ORDER BY paid_on, payment_id)::BIGINT AS upto FROM payments\n), settled AS (\n  SELECT i.customer_id, i.issued_on, p.paid_on\n  FROM inv i ASOF JOIN pay p ON p.customer_id = i.customer_id AND p.upto >= i.upto\n), done AS (\n  SELECT customer_id, count(*) AS n, sum(greatest(s.paid_on - s.issued_on, 0))::BIGINT AS days FROM settled s GROUP BY customer_id\n), owed AS (\n  SELECT customer_id, count(*) AS n, sum(cents)::BIGINT AS cents FROM invoices GROUP BY customer_id\n), paid AS (\n  SELECT customer_id, sum(cents)::BIGINT AS cents FROM payments GROUP BY customer_id\n)\nSELECT o.customer_id, o.n, coalesce(d.n, 0), greatest(o.cents - coalesce(p.cents, 0), 0), coalesce(d.days, 0)\nFROM owed o LEFT JOIN done d USING (customer_id) LEFT JOIN paid p USING (customer_id) ORDER BY o.customer_id"
+    },
+    {
+      "trap": "lets early payments give negative days",
+      "answer": "WITH inv AS (\n  SELECT *, sum(cents) OVER (PARTITION BY customer_id ORDER BY issued_on, invoice_id)::BIGINT AS upto FROM invoices\n), pay AS (\n  SELECT customer_id, paid_on, sum(cents) OVER (PARTITION BY customer_id ORDER BY paid_on, payment_id)::BIGINT AS upto FROM payments\n), settled AS (\n  SELECT i.customer_id, i.issued_on, p.paid_on\n  FROM inv i ASOF JOIN pay p ON p.customer_id = i.customer_id AND p.upto >= i.upto\n), done AS (\n  SELECT customer_id, count(*) AS n, sum(s.paid_on - s.issued_on)::BIGINT AS days FROM settled s GROUP BY customer_id\n), owed AS (\n  SELECT customer_id, count(*) AS n, sum(cents)::BIGINT AS cents FROM invoices GROUP BY customer_id\n), paid AS (\n  SELECT customer_id, sum(cents)::BIGINT AS cents FROM payments GROUP BY customer_id\n)\nSELECT o.customer_id, o.n, coalesce(d.n, 0), greatest(o.cents - coalesce(p.cents, 0), 0), coalesce(d.days, 0)\nFROM owed o LEFT JOIN done d USING (customer_id) LEFT JOIN paid p USING (customer_id) ORDER BY o.customer_id"
+    },
+    {
+      "trap": "drops customers without payments",
+      "answer": "WITH inv AS (\n  SELECT *, sum(cents) OVER (PARTITION BY customer_id ORDER BY issued_on, invoice_id)::BIGINT AS upto FROM invoices\n), pay AS (\n  SELECT customer_id, paid_on, sum(cents) OVER (PARTITION BY customer_id ORDER BY paid_on, payment_id)::BIGINT AS upto FROM payments\n), settled AS (\n  SELECT i.customer_id, i.issued_on, p.paid_on\n  FROM inv i ASOF JOIN pay p ON p.customer_id = i.customer_id AND p.upto >= i.upto\n), done AS (\n  SELECT customer_id, count(*) AS n, sum(greatest(s.paid_on - s.issued_on, 0))::BIGINT AS days FROM settled s GROUP BY customer_id\n), owed AS (\n  SELECT customer_id, count(*) AS n, sum(cents)::BIGINT AS cents FROM invoices GROUP BY customer_id\n), paid AS (\n  SELECT customer_id, sum(cents)::BIGINT AS cents FROM payments GROUP BY customer_id\n)\nSELECT o.customer_id, o.n, coalesce(d.n, 0), greatest(o.cents - coalesce(p.cents, 0), 0), coalesce(d.days, 0)\nFROM owed o JOIN done d USING (customer_id) JOIN paid p USING (customer_id) ORDER BY o.customer_id"
+    },
+    {
+      "trap": "joins ranges within one customer and times out",
+      "answer": "WITH i AS (SELECT *, sum(cents) OVER (PARTITION BY customer_id ORDER BY issued_on, invoice_id) AS hi FROM invoices),\np AS (SELECT *, sum(cents) OVER (PARTITION BY customer_id ORDER BY paid_on, payment_id) AS hi FROM payments),\nx AS (SELECT i.invoice_id, i.customer_id, any_value(i.cents) AS cents, any_value(i.issued_on) AS issued_on, sum(least(i.hi, p.hi) - greatest(i.hi - i.cents, p.hi - p.cents)) AS paid, max(p.paid_on) AS last_paid\nFROM i JOIN p ON p.customer_id = i.customer_id AND p.hi > i.hi - i.cents AND p.hi - p.cents < i.hi GROUP BY ALL)\nSELECT i.customer_id, count(*), count(*) FILTER (x.paid = i.cents), sum(i.cents - coalesce(x.paid, 0)), coalesce(sum(greatest(x.last_paid - i.issued_on, 0)) FILTER (x.paid = i.cents), 0)\nFROM invoices i LEFT JOIN x USING (invoice_id) GROUP BY i.customer_id ORDER BY i.customer_id"
+    }
+  ],
+  "hard-scale-ordered-funnel": [
+    {
+      "trap": "accepts events at the same instant",
+      "answer": "WITH v AS (\n  SELECT DISTINCT user_id, seen_at FROM events WHERE step = 'view'\n), c AS (\n  SELECT e.user_id, e.seen_at, v.seen_at AS viewed_at\n  FROM (SELECT DISTINCT user_id, seen_at FROM events WHERE step = 'cart') e\n  ASOF JOIN v ON v.user_id = e.user_id AND v.seen_at <= e.seen_at\n), kept AS (\n  SELECT * FROM c \n), p AS (\n  SELECT e.user_id, e.seen_at, c.viewed_at\n  FROM (SELECT DISTINCT user_id, seen_at FROM events WHERE step = 'pay') e\n  ASOF JOIN kept c ON c.user_id = e.user_id AND c.seen_at <= e.seen_at\n), steps AS (\n  SELECT DISTINCT 1 AS pos, user_id, 0 AS mins FROM v\n  UNION ALL\n  SELECT 2, user_id, min(date_diff('minute', viewed_at, seen_at)) FROM c\n  WHERE seen_at <= viewed_at + INTERVAL 24 HOUR GROUP BY user_id\n  UNION ALL\n  SELECT 3, user_id, min(date_diff('minute', viewed_at, seen_at)) FROM p\n  WHERE p.seen_at <= p.viewed_at + INTERVAL 24 HOUR GROUP BY user_id\n)\nSELECT n.pos, n.step, count(s.user_id), median(s.mins)\nFROM (VALUES (1, 'view'), (2, 'cart'), (3, 'pay')) n(pos, step) LEFT JOIN steps s USING (pos)\nGROUP BY n.pos, n.step ORDER BY n.pos"
+    },
+    {
+      "trap": "starts only from the first view",
+      "answer": "WITH v AS (\n  SELECT user_id, min(seen_at) AS seen_at FROM events WHERE step = 'view' GROUP BY user_id\n), carts AS (\n  SELECT v.user_id, min(date_diff('minute', v.seen_at, c.seen_at)) AS mins\n  FROM v JOIN events c ON c.user_id = v.user_id AND c.step = 'cart' AND v.seen_at < c.seen_at AND c.seen_at <= v.seen_at + INTERVAL 24 HOUR\n  GROUP BY v.user_id\n), pays AS (\n  SELECT v.user_id, min(date_diff('minute', v.seen_at, p.seen_at)) AS mins\n  FROM v JOIN events c ON c.user_id = v.user_id AND c.step = 'cart' AND v.seen_at < c.seen_at\n  JOIN events p ON p.user_id = v.user_id AND p.step = 'pay' AND c.seen_at < p.seen_at AND p.seen_at <= v.seen_at + INTERVAL 24 HOUR\n  GROUP BY v.user_id\n), steps AS (\n  SELECT DISTINCT 1 AS pos, 'view' AS step, user_id, 0 AS mins FROM v\n  UNION ALL SELECT 2, 'cart', user_id, mins FROM carts\n  UNION ALL SELECT 3, 'pay', user_id, mins FROM pays\n)\nSELECT n.pos, n.step, count(s.user_id), median(s.mins)\nFROM (VALUES (1, 'view'), (2, 'cart'), (3, 'pay')) n(pos, step) LEFT JOIN steps s USING (pos)\nGROUP BY n.pos, n.step ORDER BY n.pos"
+    },
+    {
+      "trap": "restarts the 24 hours at the cart",
+      "answer": "WITH v AS (\n  SELECT DISTINCT user_id, seen_at FROM events WHERE step = 'view'\n), c AS (\n  SELECT e.user_id, e.seen_at, v.seen_at AS viewed_at\n  FROM (SELECT DISTINCT user_id, seen_at FROM events WHERE step = 'cart') e\n  ASOF JOIN v ON v.user_id = e.user_id AND v.seen_at < e.seen_at\n), kept AS (\n  SELECT * FROM c \n), p AS (\n  SELECT e.user_id, e.seen_at, c.viewed_at\n  FROM (SELECT DISTINCT user_id, seen_at FROM events WHERE step = 'pay') e\n  ASOF JOIN kept c ON c.user_id = e.user_id AND c.seen_at < e.seen_at\n), steps AS (\n  SELECT DISTINCT 1 AS pos, user_id, 0 AS mins FROM v\n  UNION ALL\n  SELECT 2, user_id, min(date_diff('minute', viewed_at, seen_at)) FROM c\n  WHERE seen_at <= viewed_at + INTERVAL 24 HOUR GROUP BY user_id\n  UNION ALL\n  SELECT 3, user_id, min(date_diff('minute', viewed_at, seen_at)) FROM p\n  WHERE true GROUP BY user_id\n)\nSELECT n.pos, n.step, count(s.user_id), median(s.mins)\nFROM (VALUES (1, 'view'), (2, 'cart'), (3, 'pay')) n(pos, step) LEFT JOIN steps s USING (pos)\nGROUP BY n.pos, n.step ORDER BY n.pos"
+    },
+    {
+      "trap": "ignores order and only checks that steps exist",
+      "answer": "SELECT pos, step, count(DISTINCT user_id), CASE WHEN pos = 1 THEN 0 END FROM (VALUES (1, 'view'), (2, 'cart'), (3, 'pay')) n(pos, step) LEFT JOIN events USING (step) GROUP BY pos, step ORDER BY pos"
+    },
+    {
+      "trap": "joins all views, carts and pays of one account and times out",
+      "answer": "WITH v AS (\n  SELECT user_id, seen_at FROM events WHERE step = 'view'\n), carts AS (\n  SELECT v.user_id, min(date_diff('minute', v.seen_at, c.seen_at)) AS mins\n  FROM v JOIN events c ON c.user_id = v.user_id AND c.step = 'cart' AND v.seen_at < c.seen_at AND c.seen_at <= v.seen_at + INTERVAL 24 HOUR\n  GROUP BY v.user_id\n), pays AS (\n  SELECT v.user_id, min(date_diff('minute', v.seen_at, p.seen_at)) AS mins\n  FROM v JOIN events c ON c.user_id = v.user_id AND c.step = 'cart' AND v.seen_at < c.seen_at\n  JOIN events p ON p.user_id = v.user_id AND p.step = 'pay' AND c.seen_at < p.seen_at AND p.seen_at <= v.seen_at + INTERVAL 24 HOUR\n  GROUP BY v.user_id\n), steps AS (\n  SELECT DISTINCT 1 AS pos, 'view' AS step, user_id, 0 AS mins FROM v\n  UNION ALL SELECT 2, 'cart', user_id, mins FROM carts\n  UNION ALL SELECT 3, 'pay', user_id, mins FROM pays\n)\nSELECT n.pos, n.step, count(s.user_id), median(s.mins)\nFROM (VALUES (1, 'view'), (2, 'cart'), (3, 'pay')) n(pos, step) LEFT JOIN steps s USING (pos)\nGROUP BY n.pos, n.step ORDER BY n.pos"
+    }
+  ],
+  "hard-scale-identity-graph": [
+    {
+      "trap": "matches direct neighbors only",
+      "answer": "WITH RECURSIVE ids AS (\n  SELECT contact_id, 'email' AS kind, lower(trim(email)) AS k FROM contacts\n  UNION ALL\n  SELECT contact_id, 'phone', regexp_replace(phone, '[^0-9]', '', 'g') FROM contacts\n), good AS (\n  SELECT DISTINCT * FROM ids WHERE k <> '' AND k NOT IN (SELECT value FROM junk_values)\n), links AS (SELECT contact_id AS a, min(contact_id) OVER (PARTITION BY kind, k) AS b FROM good), reach AS (SELECT contact_id, contact_id AS label FROM contacts UNION SELECT a, b FROM links), people AS (\n  SELECT contact_id, min(label) AS person_id FROM reach GROUP BY contact_id\n)\nSELECT person_id, count(*) AS n FROM people GROUP BY person_id ORDER BY n DESC, person_id LIMIT 5"
+    },
+    {
+      "trap": "lets placeholder values match",
+      "answer": "WITH RECURSIVE ids AS (\n  SELECT contact_id, 'email' AS kind, lower(trim(email)) AS k FROM contacts\n  UNION ALL\n  SELECT contact_id, 'phone', regexp_replace(phone, '[^0-9]', '', 'g') FROM contacts\n), good AS (\n  SELECT DISTINCT * FROM ids WHERE k <> ''\n), hubs AS (\n  SELECT contact_id, min(contact_id) OVER (PARTITION BY kind, k) AS hub FROM good\n), links AS (\n  SELECT DISTINCT contact_id AS a, hub AS b FROM hubs WHERE contact_id <> hub\n  UNION\n  SELECT DISTINCT hub, contact_id FROM hubs WHERE contact_id <> hub\n), reach AS (\n  SELECT contact_id, contact_id AS label FROM contacts\n  UNION\n  SELECT l.b, r.label FROM reach r JOIN links l ON l.a = r.contact_id WHERE r.label < l.b\n), people AS (\n  SELECT contact_id, min(label) AS person_id FROM reach GROUP BY contact_id\n)\nSELECT person_id, count(*) AS n FROM people GROUP BY person_id ORDER BY n DESC, person_id LIMIT 5"
+    },
+    {
+      "trap": "matches contacts with empty values",
+      "answer": "WITH RECURSIVE ids AS (\n  SELECT contact_id, 'email' AS kind, lower(trim(email)) AS k FROM contacts\n  UNION ALL\n  SELECT contact_id, 'phone', regexp_replace(phone, '[^0-9]', '', 'g') FROM contacts\n), good AS (\n  SELECT DISTINCT * FROM ids WHERE k IS NOT NULL AND k NOT IN (SELECT value FROM junk_values)\n), hubs AS (\n  SELECT contact_id, min(contact_id) OVER (PARTITION BY kind, k) AS hub FROM good\n), links AS (\n  SELECT DISTINCT contact_id AS a, hub AS b FROM hubs WHERE contact_id <> hub\n  UNION\n  SELECT DISTINCT hub, contact_id FROM hubs WHERE contact_id <> hub\n), reach AS (\n  SELECT contact_id, contact_id AS label FROM contacts\n  UNION\n  SELECT l.b, r.label FROM reach r JOIN links l ON l.a = r.contact_id WHERE r.label < l.b\n), people AS (\n  SELECT contact_id, min(label) AS person_id FROM reach GROUP BY contact_id\n)\nSELECT person_id, count(*) AS n FROM people GROUP BY person_id ORDER BY n DESC, person_id LIMIT 5"
+    },
+    {
+      "trap": "links every pair that shares a number and runs out of memory",
+      "answer": "WITH RECURSIVE ids AS (\n  SELECT contact_id, 'email' AS kind, lower(trim(email)) AS k FROM contacts\n  UNION ALL\n  SELECT contact_id, 'phone', regexp_replace(phone, '[^0-9]', '', 'g') FROM contacts\n), good AS (\n  SELECT DISTINCT * FROM ids WHERE k <> '' AND k NOT IN (SELECT value FROM junk_values)\n), links AS (\n  SELECT DISTINCT x.contact_id AS a, y.contact_id AS b FROM good x JOIN good y USING (kind, k)\n), reach AS (\n  SELECT contact_id, contact_id AS label FROM contacts\n  UNION\n  SELECT l.b, r.label FROM reach r JOIN links l ON l.a = r.contact_id\n), people AS (\n  SELECT contact_id, min(label) AS person_id FROM reach GROUP BY contact_id\n)\nSELECT person_id, count(*) AS n FROM people GROUP BY person_id ORDER BY n DESC, person_id LIMIT 5"
+    }
+  ],
+  "hard-scale-daily-stock-peak": [
+    {
+      "trap": "skips NULL levels and keeps discontinued stock",
+      "answer": "WITH final AS (\n  SELECT item_id, day, arg_max(qty, change_seq) AS qty FROM changes GROUP BY item_id, day\n), moves AS (\n  SELECT day, coalesce(qty, 0) - lag(coalesce(qty, 0), 1, 0) OVER (PARTITION BY item_id ORDER BY day) AS delta FROM final\n), days AS (\n  SELECT unnest(generate_series(first_day, last_day, INTERVAL 1 DAY))::DATE AS day FROM report\n), flow AS (\n  SELECT greatest(day, (SELECT first_day FROM report)) AS day, sum(delta)::BIGINT AS delta\n  FROM moves WHERE day <= (SELECT last_day FROM report) GROUP BY 1\n), totals AS (\n  SELECT d.day, coalesce(sum(f.delta) OVER (ORDER BY d.day), 0)::BIGINT AS total\n  FROM days d LEFT JOIN flow f USING (day)\n), marked AS (\n  SELECT *, max(total) OVER (PARTITION BY date_trunc('month', day)) AS top FROM totals\n)\nSELECT strftime(day, '%Y-%m') AS month, any_value(top), strftime(min(day) FILTER (total = top), '%Y-%m-%d'), arg_max(total, day)\nFROM marked GROUP BY 1 ORDER BY 1"
+    },
+    {
+      "trap": "forgets the opening level",
+      "answer": "WITH final AS (\n  SELECT item_id, day, arg_max(struct_pack(q := qty), change_seq).q AS qty FROM changes GROUP BY item_id, day\n), moves AS (\n  SELECT day, coalesce(qty, 0) - lag(coalesce(qty, 0), 1, 0) OVER (PARTITION BY item_id ORDER BY day) AS delta FROM final\n), days AS (\n  SELECT unnest(generate_series(first_day, last_day, INTERVAL 1 DAY))::DATE AS day FROM report\n), flow AS (\n  SELECT greatest(day, (SELECT first_day FROM report)) AS day, sum(delta)::BIGINT AS delta\n  FROM moves WHERE day BETWEEN (SELECT first_day FROM report) AND (SELECT last_day FROM report) GROUP BY 1\n), totals AS (\n  SELECT d.day, coalesce(sum(f.delta) OVER (ORDER BY d.day), 0)::BIGINT AS total\n  FROM days d LEFT JOIN flow f USING (day)\n), marked AS (\n  SELECT *, max(total) OVER (PARTITION BY date_trunc('month', day)) AS top FROM totals\n)\nSELECT strftime(day, '%Y-%m') AS month, any_value(top), strftime(min(day) FILTER (total = top), '%Y-%m-%d'), arg_max(total, day)\nFROM marked GROUP BY 1 ORDER BY 1"
+    },
+    {
+      "trap": "returns the last day of the peak",
+      "answer": "WITH final AS (\n  SELECT item_id, day, arg_max(struct_pack(q := qty), change_seq).q AS qty FROM changes GROUP BY item_id, day\n), moves AS (\n  SELECT day, coalesce(qty, 0) - lag(coalesce(qty, 0), 1, 0) OVER (PARTITION BY item_id ORDER BY day) AS delta FROM final\n), days AS (\n  SELECT unnest(generate_series(first_day, last_day, INTERVAL 1 DAY))::DATE AS day FROM report\n), flow AS (\n  SELECT greatest(day, (SELECT first_day FROM report)) AS day, sum(delta)::BIGINT AS delta\n  FROM moves WHERE day <= (SELECT last_day FROM report) GROUP BY 1\n), totals AS (\n  SELECT d.day, coalesce(sum(f.delta) OVER (ORDER BY d.day), 0)::BIGINT AS total\n  FROM days d LEFT JOIN flow f USING (day)\n), marked AS (\n  SELECT *, max(total) OVER (PARTITION BY date_trunc('month', day)) AS top FROM totals\n)\nSELECT strftime(day, '%Y-%m') AS month, any_value(top), strftime(max(day) FILTER (total = top), '%Y-%m-%d'), arg_max(total, day)\nFROM marked GROUP BY 1 ORDER BY 1"
+    },
+    {
+      "trap": "uses the first change of a day",
+      "answer": "WITH final AS (\n  SELECT item_id, day, arg_min(struct_pack(q := qty), change_seq).q AS qty FROM changes GROUP BY item_id, day\n), moves AS (\n  SELECT day, coalesce(qty, 0) - lag(coalesce(qty, 0), 1, 0) OVER (PARTITION BY item_id ORDER BY day) AS delta FROM final\n), days AS (\n  SELECT unnest(generate_series(first_day, last_day, INTERVAL 1 DAY))::DATE AS day FROM report\n), flow AS (\n  SELECT greatest(day, (SELECT first_day FROM report)) AS day, sum(delta)::BIGINT AS delta\n  FROM moves WHERE day <= (SELECT last_day FROM report) GROUP BY 1\n), totals AS (\n  SELECT d.day, coalesce(sum(f.delta) OVER (ORDER BY d.day), 0)::BIGINT AS total\n  FROM days d LEFT JOIN flow f USING (day)\n), marked AS (\n  SELECT *, max(total) OVER (PARTITION BY date_trunc('month', day)) AS top FROM totals\n)\nSELECT strftime(day, '%Y-%m') AS month, any_value(top), strftime(min(day) FILTER (total = top), '%Y-%m-%d'), arg_max(total, day)\nFROM marked GROUP BY 1 ORDER BY 1"
+    },
+    {
+      "trap": "crosses all days with all items and runs out of memory",
+      "answer": "WITH days AS (SELECT unnest(generate_series(first_day, last_day, INTERVAL 1 DAY))::DATE AS day FROM report),\nc AS (SELECT item_id, day, coalesce(arg_max(struct_pack(q := qty), change_seq).q, 0) AS qty FROM changes GROUP BY item_id, day),\ng AS (SELECT d.day, i.item_id FROM days d CROSS JOIN (SELECT DISTINCT item_id FROM c) i),\nt AS (SELECT g.day, coalesce(sum(c.qty), 0)::BIGINT AS total FROM g ASOF LEFT JOIN c ON c.item_id = g.item_id AND c.day <= g.day GROUP BY g.day)\nSELECT strftime(day, '%Y-%m') AS m, max(total), strftime(arg_min(day, (-total, day)), '%Y-%m-%d'), arg_max(total, day) FROM t GROUP BY 1 ORDER BY 1"
+    }
+  ],
+  "hard-scale-quarterly-actives": [
+    {
+      "trap": "uses a window of 91 days",
+      "answer": "WITH seen AS (\n  SELECT DISTINCT user_id, day FROM activity a WHERE NOT EXISTS (FROM internal_users i WHERE i.user_id = a.user_id)\n), spans AS (\n  SELECT day, least(day + 91, lead(day, 1, day + 91) OVER (PARTITION BY user_id ORDER BY day)) AS off FROM seen\n), flow AS (\n  SELECT greatest(day, (SELECT first_day FROM report)) AS day, sum(d)::BIGINT AS d\n  FROM (SELECT day, 1 AS d FROM spans UNION ALL SELECT off, -1 FROM spans) WHERE day <= (SELECT last_day FROM report) GROUP BY 1\n), days AS (\n  SELECT unnest(generate_series(first_day, last_day, INTERVAL 1 DAY))::DATE AS day FROM report\n), totals AS (\n  SELECT d.day, coalesce(sum(f.d) OVER (ORDER BY d.day), 0)::BIGINT AS users FROM days d LEFT JOIN flow f USING (day)\n)\nSELECT strftime(day, '%Y-%m') AS month, min(users), max(users), arg_max(users, day) FROM totals GROUP BY 1 ORDER BY 1"
+    },
+    {
+      "trap": "keeps internal users",
+      "answer": "WITH seen AS (\n  SELECT DISTINCT user_id, day FROM activity a \n), spans AS (\n  SELECT day, least(day + 90, lead(day, 1, day + 90) OVER (PARTITION BY user_id ORDER BY day)) AS off FROM seen\n), flow AS (\n  SELECT greatest(day, (SELECT first_day FROM report)) AS day, sum(d)::BIGINT AS d\n  FROM (SELECT day, 1 AS d FROM spans UNION ALL SELECT off, -1 FROM spans) WHERE day <= (SELECT last_day FROM report) GROUP BY 1\n), days AS (\n  SELECT unnest(generate_series(first_day, last_day, INTERVAL 1 DAY))::DATE AS day FROM report\n), totals AS (\n  SELECT d.day, coalesce(sum(f.d) OVER (ORDER BY d.day), 0)::BIGINT AS users FROM days d LEFT JOIN flow f USING (day)\n)\nSELECT strftime(day, '%Y-%m') AS month, min(users), max(users), arg_max(users, day) FROM totals GROUP BY 1 ORDER BY 1"
+    },
+    {
+      "trap": "forgets activity before the report",
+      "answer": "WITH seen AS (\n  SELECT DISTINCT user_id, day FROM activity a WHERE NOT EXISTS (FROM internal_users i WHERE i.user_id = a.user_id)\n), spans AS (\n  SELECT day, least(day + 90, lead(day, 1, day + 90) OVER (PARTITION BY user_id ORDER BY day)) AS off FROM seen\n), flow AS (\n  SELECT greatest(day, (SELECT first_day FROM report)) AS day, sum(d)::BIGINT AS d\n  FROM (SELECT day, 1 AS d FROM spans UNION ALL SELECT off, -1 FROM spans) WHERE day BETWEEN (SELECT first_day FROM report) AND (SELECT last_day FROM report) GROUP BY 1\n), days AS (\n  SELECT unnest(generate_series(first_day, last_day, INTERVAL 1 DAY))::DATE AS day FROM report\n), totals AS (\n  SELECT d.day, coalesce(sum(f.d) OVER (ORDER BY d.day), 0)::BIGINT AS users FROM days d LEFT JOIN flow f USING (day)\n)\nSELECT strftime(day, '%Y-%m') AS month, min(users), max(users), arg_max(users, day) FROM totals GROUP BY 1 ORDER BY 1"
+    },
+    {
+      "trap": "joins every day with 90 days of activity and runs out of memory",
+      "answer": "WITH days AS (SELECT unnest(generate_series(first_day, last_day, INTERVAL 1 DAY))::DATE AS day FROM report),\na AS (SELECT DISTINCT user_id, day FROM activity WHERE user_id NOT IN (SELECT user_id FROM internal_users)),\nt AS (SELECT d.day, count(DISTINCT a.user_id) AS users FROM days d LEFT JOIN a ON a.day BETWEEN d.day - 89 AND d.day GROUP BY d.day)\nSELECT strftime(day, '%Y-%m') AS m, min(users), max(users), arg_max(users, day) FROM t GROUP BY 1 ORDER BY 1"
+    }
+  ],
+  "hard-invoice-run": [
+    {
+      "trap": "uses the first record of a plan change",
+      "answer": "WITH days AS (\n  SELECT unnest(generate_series(month, last_day(month), INTERVAL 1 DAY))::DATE AS day, day(last_day(month)) AS nd FROM report\n), changes AS (\n  SELECT * FROM plan_changes QUALIFY row_number() OVER (PARTITION BY account_id, from_day ORDER BY recorded_at) = 1\n), active AS (\n  SELECT c.account_id, coalesce(a.bill_to, a.account_id) AS payer, d.day, d.nd, c.plan\n  FROM days d JOIN changes c ON c.from_day <= d.day JOIN accounts a USING (account_id)\n  QUALIFY row_number() OVER (PARTITION BY c.account_id, d.day ORDER BY c.from_day DESC) = 1\n), live AS (\n  SELECT x.*, p.fee, p.included, p.overage_price FROM active x JOIN plans p ON p.plan = x.plan AND p.plan <> 'none'\n), latest AS (\n  SELECT * FROM usage QUALIFY row_number() OVER (PARTITION BY event_id ORDER BY version DESC) = 1\n), acct AS (\n  SELECT payer, account_id, round(sum(fee / nd), 2)::DECIMAL(18,2) AS fee,\n         (SELECT coalesce(sum(u.units), 0) FROM latest u JOIN live l2 ON l2.account_id = u.account_id AND l2.day = u.day\n          WHERE u.account_id = live.account_id)::BIGINT AS units\n  FROM live GROUP BY payer, account_id\n), pools AS (\n  SELECT payer, floor(sum(p.included / nd) + 1e-9)::BIGINT AS pool, min(p.overage_price) AS price FROM live p GROUP BY payer\n), payers AS (\n  SELECT payer, sum(fee) AS fees, sum(units)::BIGINT AS units,\n         round(greatest(sum(units) - any_value(pool), 0) * any_value(price) * 100)::BIGINT AS charge\n  FROM acct JOIN pools USING (payer) GROUP BY payer\n), shared AS (\n  SELECT acct.*, y.charge, coalesce(y.charge * acct.units / nullif(y.units, 0), 0) AS raw FROM acct JOIN payers y USING (payer)\n), alloc AS (\n  SELECT *, floor(raw) + CASE WHEN row_number() OVER (PARTITION BY payer ORDER BY raw - floor(raw) DESC, account_id) <= charge - sum(floor(raw)) OVER (PARTITION BY payer) THEN 1 ELSE 0 END AS part FROM shared\n), net AS (\n  SELECT y.payer, y.fees + y.charge / 100 - least(y.fees + y.charge / 100,\n           coalesce((SELECT sum(c.amount) FROM credits c CROSS JOIN report WHERE c.account_id = y.payer AND c.expires_on >= last_day(month)), 0)) AS net\n  FROM payers y\n)\nSELECT payer, alloc.account_id, fee, part / 100, round(net + round(net * a.tax_pct / 100, 2), 2)\nFROM alloc JOIN net USING (payer) JOIN accounts a ON a.account_id = payer ORDER BY payer, account_id"
+    },
+    {
+      "trap": "bills accounts without a plan",
+      "answer": "WITH days AS (\n  SELECT unnest(generate_series(month, last_day(month), INTERVAL 1 DAY))::DATE AS day, day(last_day(month)) AS nd FROM report\n), changes AS (\n  SELECT * FROM plan_changes QUALIFY row_number() OVER (PARTITION BY account_id, from_day ORDER BY recorded_at DESC) = 1\n), active AS (\n  SELECT c.account_id, coalesce(a.bill_to, a.account_id) AS payer, d.day, d.nd, c.plan\n  FROM days d JOIN changes c ON c.from_day <= d.day JOIN accounts a USING (account_id)\n  QUALIFY row_number() OVER (PARTITION BY c.account_id, d.day ORDER BY c.from_day DESC) = 1\n), live AS (\n  SELECT x.*, p.fee, p.included, p.overage_price FROM active x JOIN plans p ON p.plan = x.plan AND true\n), latest AS (\n  SELECT * FROM usage QUALIFY row_number() OVER (PARTITION BY event_id ORDER BY version DESC) = 1\n), acct AS (\n  SELECT payer, account_id, round(sum(fee / nd), 2)::DECIMAL(18,2) AS fee,\n         (SELECT coalesce(sum(u.units), 0) FROM latest u JOIN live l2 ON l2.account_id = u.account_id AND l2.day = u.day\n          WHERE u.account_id = live.account_id)::BIGINT AS units\n  FROM live GROUP BY payer, account_id\n), pools AS (\n  SELECT payer, floor(sum(p.included / nd) + 1e-9)::BIGINT AS pool, min(p.overage_price) AS price FROM live p GROUP BY payer\n), payers AS (\n  SELECT payer, sum(fee) AS fees, sum(units)::BIGINT AS units,\n         round(greatest(sum(units) - any_value(pool), 0) * any_value(price) * 100)::BIGINT AS charge\n  FROM acct JOIN pools USING (payer) GROUP BY payer\n), shared AS (\n  SELECT acct.*, y.charge, coalesce(y.charge * acct.units / nullif(y.units, 0), 0) AS raw FROM acct JOIN payers y USING (payer)\n), alloc AS (\n  SELECT *, floor(raw) + CASE WHEN row_number() OVER (PARTITION BY payer ORDER BY raw - floor(raw) DESC, account_id) <= charge - sum(floor(raw)) OVER (PARTITION BY payer) THEN 1 ELSE 0 END AS part FROM shared\n), net AS (\n  SELECT y.payer, y.fees + y.charge / 100 - least(y.fees + y.charge / 100,\n           coalesce((SELECT sum(c.amount) FROM credits c CROSS JOIN report WHERE c.account_id = y.payer AND c.expires_on >= last_day(month)), 0)) AS net\n  FROM payers y\n)\nSELECT payer, alloc.account_id, fee, part / 100, round(net + round(net * a.tax_pct / 100, 2), 2)\nFROM alloc JOIN net USING (payer) JOIN accounts a ON a.account_id = payer ORDER BY payer, account_id"
+    },
+    {
+      "trap": "uses the first version of an event",
+      "answer": "WITH days AS (\n  SELECT unnest(generate_series(month, last_day(month), INTERVAL 1 DAY))::DATE AS day, day(last_day(month)) AS nd FROM report\n), changes AS (\n  SELECT * FROM plan_changes QUALIFY row_number() OVER (PARTITION BY account_id, from_day ORDER BY recorded_at DESC) = 1\n), active AS (\n  SELECT c.account_id, coalesce(a.bill_to, a.account_id) AS payer, d.day, d.nd, c.plan\n  FROM days d JOIN changes c ON c.from_day <= d.day JOIN accounts a USING (account_id)\n  QUALIFY row_number() OVER (PARTITION BY c.account_id, d.day ORDER BY c.from_day DESC) = 1\n), live AS (\n  SELECT x.*, p.fee, p.included, p.overage_price FROM active x JOIN plans p ON p.plan = x.plan AND p.plan <> 'none'\n), latest AS (\n  SELECT * FROM usage QUALIFY row_number() OVER (PARTITION BY event_id ORDER BY version) = 1\n), acct AS (\n  SELECT payer, account_id, round(sum(fee / nd), 2)::DECIMAL(18,2) AS fee,\n         (SELECT coalesce(sum(u.units), 0) FROM latest u JOIN live l2 ON l2.account_id = u.account_id AND l2.day = u.day\n          WHERE u.account_id = live.account_id)::BIGINT AS units\n  FROM live GROUP BY payer, account_id\n), pools AS (\n  SELECT payer, floor(sum(p.included / nd) + 1e-9)::BIGINT AS pool, min(p.overage_price) AS price FROM live p GROUP BY payer\n), payers AS (\n  SELECT payer, sum(fee) AS fees, sum(units)::BIGINT AS units,\n         round(greatest(sum(units) - any_value(pool), 0) * any_value(price) * 100)::BIGINT AS charge\n  FROM acct JOIN pools USING (payer) GROUP BY payer\n), shared AS (\n  SELECT acct.*, y.charge, coalesce(y.charge * acct.units / nullif(y.units, 0), 0) AS raw FROM acct JOIN payers y USING (payer)\n), alloc AS (\n  SELECT *, floor(raw) + CASE WHEN row_number() OVER (PARTITION BY payer ORDER BY raw - floor(raw) DESC, account_id) <= charge - sum(floor(raw)) OVER (PARTITION BY payer) THEN 1 ELSE 0 END AS part FROM shared\n), net AS (\n  SELECT y.payer, y.fees + y.charge / 100 - least(y.fees + y.charge / 100,\n           coalesce((SELECT sum(c.amount) FROM credits c CROSS JOIN report WHERE c.account_id = y.payer AND c.expires_on >= last_day(month)), 0)) AS net\n  FROM payers y\n)\nSELECT payer, alloc.account_id, fee, part / 100, round(net + round(net * a.tax_pct / 100, 2), 2)\nFROM alloc JOIN net USING (payer) JOIN accounts a ON a.account_id = payer ORDER BY payer, account_id"
+    },
+    {
+      "trap": "applies expired credits",
+      "answer": "WITH days AS (\n  SELECT unnest(generate_series(month, last_day(month), INTERVAL 1 DAY))::DATE AS day, day(last_day(month)) AS nd FROM report\n), changes AS (\n  SELECT * FROM plan_changes QUALIFY row_number() OVER (PARTITION BY account_id, from_day ORDER BY recorded_at DESC) = 1\n), active AS (\n  SELECT c.account_id, coalesce(a.bill_to, a.account_id) AS payer, d.day, d.nd, c.plan\n  FROM days d JOIN changes c ON c.from_day <= d.day JOIN accounts a USING (account_id)\n  QUALIFY row_number() OVER (PARTITION BY c.account_id, d.day ORDER BY c.from_day DESC) = 1\n), live AS (\n  SELECT x.*, p.fee, p.included, p.overage_price FROM active x JOIN plans p ON p.plan = x.plan AND p.plan <> 'none'\n), latest AS (\n  SELECT * FROM usage QUALIFY row_number() OVER (PARTITION BY event_id ORDER BY version DESC) = 1\n), acct AS (\n  SELECT payer, account_id, round(sum(fee / nd), 2)::DECIMAL(18,2) AS fee,\n         (SELECT coalesce(sum(u.units), 0) FROM latest u JOIN live l2 ON l2.account_id = u.account_id AND l2.day = u.day\n          WHERE u.account_id = live.account_id)::BIGINT AS units\n  FROM live GROUP BY payer, account_id\n), pools AS (\n  SELECT payer, floor(sum(p.included / nd) + 1e-9)::BIGINT AS pool, min(p.overage_price) AS price FROM live p GROUP BY payer\n), payers AS (\n  SELECT payer, sum(fee) AS fees, sum(units)::BIGINT AS units,\n         round(greatest(sum(units) - any_value(pool), 0) * any_value(price) * 100)::BIGINT AS charge\n  FROM acct JOIN pools USING (payer) GROUP BY payer\n), shared AS (\n  SELECT acct.*, y.charge, coalesce(y.charge * acct.units / nullif(y.units, 0), 0) AS raw FROM acct JOIN payers y USING (payer)\n), alloc AS (\n  SELECT *, floor(raw) + CASE WHEN row_number() OVER (PARTITION BY payer ORDER BY raw - floor(raw) DESC, account_id) <= charge - sum(floor(raw)) OVER (PARTITION BY payer) THEN 1 ELSE 0 END AS part FROM shared\n), net AS (\n  SELECT y.payer, y.fees + y.charge / 100 - least(y.fees + y.charge / 100,\n           coalesce((SELECT sum(c.amount) FROM credits c CROSS JOIN report WHERE c.account_id = y.payer AND true), 0)) AS net\n  FROM payers y\n)\nSELECT payer, alloc.account_id, fee, part / 100, round(net + round(net * a.tax_pct / 100, 2), 2)\nFROM alloc JOIN net USING (payer) JOIN accounts a ON a.account_id = payer ORDER BY payer, account_id"
+    },
+    {
+      "trap": "uses the highest overage price",
+      "answer": "WITH days AS (\n  SELECT unnest(generate_series(month, last_day(month), INTERVAL 1 DAY))::DATE AS day, day(last_day(month)) AS nd FROM report\n), changes AS (\n  SELECT * FROM plan_changes QUALIFY row_number() OVER (PARTITION BY account_id, from_day ORDER BY recorded_at DESC) = 1\n), active AS (\n  SELECT c.account_id, coalesce(a.bill_to, a.account_id) AS payer, d.day, d.nd, c.plan\n  FROM days d JOIN changes c ON c.from_day <= d.day JOIN accounts a USING (account_id)\n  QUALIFY row_number() OVER (PARTITION BY c.account_id, d.day ORDER BY c.from_day DESC) = 1\n), live AS (\n  SELECT x.*, p.fee, p.included, p.overage_price FROM active x JOIN plans p ON p.plan = x.plan AND p.plan <> 'none'\n), latest AS (\n  SELECT * FROM usage QUALIFY row_number() OVER (PARTITION BY event_id ORDER BY version DESC) = 1\n), acct AS (\n  SELECT payer, account_id, round(sum(fee / nd), 2)::DECIMAL(18,2) AS fee,\n         (SELECT coalesce(sum(u.units), 0) FROM latest u JOIN live l2 ON l2.account_id = u.account_id AND l2.day = u.day\n          WHERE u.account_id = live.account_id)::BIGINT AS units\n  FROM live GROUP BY payer, account_id\n), pools AS (\n  SELECT payer, floor(sum(p.included / nd) + 1e-9)::BIGINT AS pool, max(p.overage_price) AS price FROM live p GROUP BY payer\n), payers AS (\n  SELECT payer, sum(fee) AS fees, sum(units)::BIGINT AS units,\n         round(greatest(sum(units) - any_value(pool), 0) * any_value(price) * 100)::BIGINT AS charge\n  FROM acct JOIN pools USING (payer) GROUP BY payer\n), shared AS (\n  SELECT acct.*, y.charge, coalesce(y.charge * acct.units / nullif(y.units, 0), 0) AS raw FROM acct JOIN payers y USING (payer)\n), alloc AS (\n  SELECT *, floor(raw) + CASE WHEN row_number() OVER (PARTITION BY payer ORDER BY raw - floor(raw) DESC, account_id) <= charge - sum(floor(raw)) OVER (PARTITION BY payer) THEN 1 ELSE 0 END AS part FROM shared\n), net AS (\n  SELECT y.payer, y.fees + y.charge / 100 - least(y.fees + y.charge / 100,\n           coalesce((SELECT sum(c.amount) FROM credits c CROSS JOIN report WHERE c.account_id = y.payer AND c.expires_on >= last_day(month)), 0)) AS net\n  FROM payers y\n)\nSELECT payer, alloc.account_id, fee, part / 100, round(net + round(net * a.tax_pct / 100, 2), 2)\nFROM alloc JOIN net USING (payer) JOIN accounts a ON a.account_id = payer ORDER BY payer, account_id"
+    },
+    {
+      "trap": "rounds each share on its own",
+      "answer": "WITH days AS (\n  SELECT unnest(generate_series(month, last_day(month), INTERVAL 1 DAY))::DATE AS day, day(last_day(month)) AS nd FROM report\n), changes AS (\n  SELECT * FROM plan_changes QUALIFY row_number() OVER (PARTITION BY account_id, from_day ORDER BY recorded_at DESC) = 1\n), active AS (\n  SELECT c.account_id, coalesce(a.bill_to, a.account_id) AS payer, d.day, d.nd, c.plan\n  FROM days d JOIN changes c ON c.from_day <= d.day JOIN accounts a USING (account_id)\n  QUALIFY row_number() OVER (PARTITION BY c.account_id, d.day ORDER BY c.from_day DESC) = 1\n), live AS (\n  SELECT x.*, p.fee, p.included, p.overage_price FROM active x JOIN plans p ON p.plan = x.plan AND p.plan <> 'none'\n), latest AS (\n  SELECT * FROM usage QUALIFY row_number() OVER (PARTITION BY event_id ORDER BY version DESC) = 1\n), acct AS (\n  SELECT payer, account_id, round(sum(fee / nd), 2)::DECIMAL(18,2) AS fee,\n         (SELECT coalesce(sum(u.units), 0) FROM latest u JOIN live l2 ON l2.account_id = u.account_id AND l2.day = u.day\n          WHERE u.account_id = live.account_id)::BIGINT AS units\n  FROM live GROUP BY payer, account_id\n), pools AS (\n  SELECT payer, floor(sum(p.included / nd) + 1e-9)::BIGINT AS pool, min(p.overage_price) AS price FROM live p GROUP BY payer\n), payers AS (\n  SELECT payer, sum(fee) AS fees, sum(units)::BIGINT AS units,\n         round(greatest(sum(units) - any_value(pool), 0) * any_value(price) * 100)::BIGINT AS charge\n  FROM acct JOIN pools USING (payer) GROUP BY payer\n), shared AS (\n  SELECT acct.*, y.charge, coalesce(y.charge * acct.units / nullif(y.units, 0), 0) AS raw FROM acct JOIN payers y USING (payer)\n), alloc AS (\n  SELECT *, round(raw) AS part FROM shared\n), net AS (\n  SELECT y.payer, y.fees + y.charge / 100 - least(y.fees + y.charge / 100,\n           coalesce((SELECT sum(c.amount) FROM credits c CROSS JOIN report WHERE c.account_id = y.payer AND c.expires_on >= last_day(month)), 0)) AS net\n  FROM payers y\n)\nSELECT payer, alloc.account_id, fee, part / 100, round(net + round(net * a.tax_pct / 100, 2), 2)\nFROM alloc JOIN net USING (payer) JOIN accounts a ON a.account_id = payer ORDER BY payer, account_id"
+    },
+    {
+      "trap": "pools nothing",
+      "answer": "WITH days AS (\n  SELECT unnest(generate_series(month, last_day(month), INTERVAL 1 DAY))::DATE AS day, day(last_day(month)) AS nd FROM report\n), changes AS (\n  SELECT * FROM plan_changes QUALIFY row_number() OVER (PARTITION BY account_id, from_day ORDER BY recorded_at DESC) = 1\n), active AS (\n  SELECT c.account_id, a.account_id AS payer, d.day, d.nd, c.plan\n  FROM days d JOIN changes c ON c.from_day <= d.day JOIN accounts a USING (account_id)\n  QUALIFY row_number() OVER (PARTITION BY c.account_id, d.day ORDER BY c.from_day DESC) = 1\n), live AS (\n  SELECT x.*, p.fee, p.included, p.overage_price FROM active x JOIN plans p ON p.plan = x.plan AND p.plan <> 'none'\n), latest AS (\n  SELECT * FROM usage QUALIFY row_number() OVER (PARTITION BY event_id ORDER BY version DESC) = 1\n), acct AS (\n  SELECT payer, account_id, round(sum(fee / nd), 2)::DECIMAL(18,2) AS fee,\n         (SELECT coalesce(sum(u.units), 0) FROM latest u JOIN live l2 ON l2.account_id = u.account_id AND l2.day = u.day\n          WHERE u.account_id = live.account_id)::BIGINT AS units\n  FROM live GROUP BY payer, account_id\n), pools AS (\n  SELECT payer, floor(sum(p.included / nd) + 1e-9)::BIGINT AS pool, min(p.overage_price) AS price FROM live p GROUP BY payer\n), payers AS (\n  SELECT payer, sum(fee) AS fees, sum(units)::BIGINT AS units,\n         round(greatest(sum(units) - any_value(pool), 0) * any_value(price) * 100)::BIGINT AS charge\n  FROM acct JOIN pools USING (payer) GROUP BY payer\n), shared AS (\n  SELECT acct.*, y.charge, coalesce(y.charge * acct.units / nullif(y.units, 0), 0) AS raw FROM acct JOIN payers y USING (payer)\n), alloc AS (\n  SELECT *, floor(raw) + CASE WHEN row_number() OVER (PARTITION BY payer ORDER BY raw - floor(raw) DESC, account_id) <= charge - sum(floor(raw)) OVER (PARTITION BY payer) THEN 1 ELSE 0 END AS part FROM shared\n), net AS (\n  SELECT y.payer, y.fees + y.charge / 100 - least(y.fees + y.charge / 100,\n           coalesce((SELECT sum(c.amount) FROM credits c CROSS JOIN report WHERE c.account_id = y.payer AND c.expires_on >= last_day(month)), 0)) AS net\n  FROM payers y\n)\nSELECT payer, alloc.account_id, fee, part / 100, round(net + round(net * a.tax_pct / 100, 2), 2)\nFROM alloc JOIN net USING (payer) JOIN accounts a ON a.account_id = payer ORDER BY payer, account_id"
+    },
+    {
+      "trap": "rounds the pool up",
+      "answer": "WITH days AS (\n  SELECT unnest(generate_series(month, last_day(month), INTERVAL 1 DAY))::DATE AS day, day(last_day(month)) AS nd FROM report\n), changes AS (\n  SELECT * FROM plan_changes QUALIFY row_number() OVER (PARTITION BY account_id, from_day ORDER BY recorded_at DESC) = 1\n), active AS (\n  SELECT c.account_id, coalesce(a.bill_to, a.account_id) AS payer, d.day, d.nd, c.plan\n  FROM days d JOIN changes c ON c.from_day <= d.day JOIN accounts a USING (account_id)\n  QUALIFY row_number() OVER (PARTITION BY c.account_id, d.day ORDER BY c.from_day DESC) = 1\n), live AS (\n  SELECT x.*, p.fee, p.included, p.overage_price FROM active x JOIN plans p ON p.plan = x.plan AND p.plan <> 'none'\n), latest AS (\n  SELECT * FROM usage QUALIFY row_number() OVER (PARTITION BY event_id ORDER BY version DESC) = 1\n), acct AS (\n  SELECT payer, account_id, round(sum(fee / nd), 2)::DECIMAL(18,2) AS fee,\n         (SELECT coalesce(sum(u.units), 0) FROM latest u JOIN live l2 ON l2.account_id = u.account_id AND l2.day = u.day\n          WHERE u.account_id = live.account_id)::BIGINT AS units\n  FROM live GROUP BY payer, account_id\n), pools AS (\n  SELECT payer, ceil(sum(p.included / nd) - 1e-9)::BIGINT AS pool, min(p.overage_price) AS price FROM live p GROUP BY payer\n), payers AS (\n  SELECT payer, sum(fee) AS fees, sum(units)::BIGINT AS units,\n         round(greatest(sum(units) - any_value(pool), 0) * any_value(price) * 100)::BIGINT AS charge\n  FROM acct JOIN pools USING (payer) GROUP BY payer\n), shared AS (\n  SELECT acct.*, y.charge, coalesce(y.charge * acct.units / nullif(y.units, 0), 0) AS raw FROM acct JOIN payers y USING (payer)\n), alloc AS (\n  SELECT *, floor(raw) + CASE WHEN row_number() OVER (PARTITION BY payer ORDER BY raw - floor(raw) DESC, account_id) <= charge - sum(floor(raw)) OVER (PARTITION BY payer) THEN 1 ELSE 0 END AS part FROM shared\n), net AS (\n  SELECT y.payer, y.fees + y.charge / 100 - least(y.fees + y.charge / 100,\n           coalesce((SELECT sum(c.amount) FROM credits c CROSS JOIN report WHERE c.account_id = y.payer AND c.expires_on >= last_day(month)), 0)) AS net\n  FROM payers y\n)\nSELECT payer, alloc.account_id, fee, part / 100, round(net + round(net * a.tax_pct / 100, 2), 2)\nFROM alloc JOIN net USING (payer) JOIN accounts a ON a.account_id = payer ORDER BY payer, account_id"
+    }
+  ],
+  "hard-cooldown-arithmetic": [
+    {
+      "trap": "adds the full Mega cooldown to each check and passes 24 hours",
+      "answer": "{\"standard_default\": 17856, \"standard_10_minutes\": 86400, \"mega_default\": 86976, \"mega_1_minute\": 17856, \"pulse_cooldown_configurable\": false}"
+    },
+    {
+      "trap": "bills query seconds only",
+      "answer": "{\"standard_default\": 576, \"standard_10_minutes\": 86400, \"mega_default\": 86400, \"mega_1_minute\": 17856, \"pulse_cooldown_configurable\": false}"
+    },
+    {
+      "trap": "expects every size to default to 1 minute",
+      "answer": "{\"standard_default\": 17856, \"standard_10_minutes\": 86400, \"mega_default\": 17856, \"mega_1_minute\": 17856, \"pulse_cooldown_configurable\": false}"
+    }
+  ],
+  "hard-share-edition": [
+    {
+      "trap": "thinks a consumer refresh publishes changes",
+      "answer": "{\"read_a\": 200, \"read_b\": 200, \"read_c\": 200, \"auto_share_max_minutes\": 5, \"read_scaling_can_attach\": false}"
+    },
+    {
+      "trap": "publishes uncommitted data",
+      "answer": "{\"read_a\": 100, \"read_b\": 300, \"read_c\": 200, \"auto_share_max_minutes\": 5, \"read_scaling_can_attach\": false}"
+    },
+    {
+      "trap": "thinks the commit reaches a manual share later",
+      "answer": "{\"read_a\": 100, \"read_b\": 200, \"read_c\": 300, \"auto_share_max_minutes\": 5, \"read_scaling_can_attach\": false}"
+    }
+  ],
+  "hard-trigger-matrix": [
+    {
+      "trap": "fires once per row",
+      "answer": "{\"launch_rows\": 504, \"runs_started\": 4, \"merge_into_orders\": \"fails\", \"zero_copy_clone_has_trigger\": true, \"copy_from_database_has_trigger\": false}"
+    },
+    {
+      "trap": "expects ROLLBACK to undo the run",
+      "answer": "{\"launch_rows\": 3, \"runs_started\": 3, \"merge_into_orders\": \"fails\", \"zero_copy_clone_has_trigger\": true, \"copy_from_database_has_trigger\": false}"
+    },
+    {
+      "trap": "skips the statement without rows",
+      "answer": "{\"launch_rows\": 2, \"runs_started\": 3, \"merge_into_orders\": \"fails\", \"zero_copy_clone_has_trigger\": true, \"copy_from_database_has_trigger\": false}"
+    }
+  ],
+  "hard-swap-behind-shares": [
+    {
+      "trap": "expects the database replacement to work",
+      "answer": "{\"replace_database\": \"works\", \"copy_overwrite\": \"works\", \"urls_survive_overwrite\": true, \"extra_update_share\": \"monthly\", \"urls_survive_replace_share\": false}"
+    },
+    {
+      "trap": "forgets the manual share",
+      "answer": "{\"replace_database\": \"fails\", \"copy_overwrite\": \"works\", \"urls_survive_overwrite\": true, \"extra_update_share\": \"none\", \"urls_survive_replace_share\": false}"
+    },
+    {
+      "trap": "thinks an overwrite breaks the shares",
+      "answer": "{\"replace_database\": \"fails\", \"copy_overwrite\": \"works\", \"urls_survive_overwrite\": false, \"extra_update_share\": \"monthly\", \"urls_survive_replace_share\": false}"
+    }
+  ],
+  "hard-context-precedence": [
+    {
+      "trap": "lets the connection override the token",
+      "answer": "{\"a\": 5, \"b\": 5, \"c\": 0, \"d\": 0, \"e\": 0, \"f\": 5}"
+    },
+    {
+      "trap": "treats an empty token value as unset",
+      "answer": "{\"a\": 3, \"b\": 5, \"c\": 3, \"d\": 0, \"e\": 0, \"f\": 5}"
+    },
+    {
+      "trap": "matches NULL tenants without a context",
+      "answer": "{\"a\": 3, \"b\": 5, \"c\": 0, \"d\": 2, \"e\": 0, \"f\": 5}"
+    },
+    {
+      "trap": "shows everything without a context",
+      "answer": "{\"a\": 3, \"b\": 5, \"c\": 0, \"d\": 10, \"e\": 0, \"f\": 5}"
+    },
+    {
+      "trap": "thinks any token context blocks connection keys",
+      "answer": "{\"a\": 3, \"b\": 5, \"c\": 0, \"d\": 0, \"e\": 0, \"f\": 0}"
+    }
+  ],
+  "hard-retention-clock": [
+    {
+      "trap": "counts retention from the creation date",
+      "answer": "{\"restorable\": \"S3\", \"picked\": \"S2\", \"raising_retention_restores_s1\": false, \"unnamed_s3_kept\": false, \"failsafe_with_sql\": false}"
+    },
+    {
+      "trap": "expects longer retention to recover removed snapshots",
+      "answer": "{\"restorable\": \"S2,S3\", \"picked\": \"S2\", \"raising_retention_restores_s1\": true, \"unnamed_s3_kept\": false, \"failsafe_with_sql\": false}"
+    },
+    {
+      "trap": "keeps an unnamed snapshot forever",
+      "answer": "{\"restorable\": \"S2,S3\", \"picked\": \"S2\", \"raising_retention_restores_s1\": false, \"unnamed_s3_kept\": true, \"failsafe_with_sql\": false}"
+    }
+  ],
+  "hard-cron-across-zones": [
+    {
+      "trap": "keeps the local weekday",
+      "answer": "{\"new_york_winter\": \"0 14 * * 1-5\", \"new_york_summer\": \"0 13 * * 1-5\", \"tokyo\": \"15 21 * * 1\", \"sydney_summer\": \"30 21 * * 5\", \"run_version\": 3}"
+    },
+    {
+      "trap": "ignores daylight saving time in New York",
+      "answer": "{\"new_york_winter\": \"0 14 * * 1-5\", \"new_york_summer\": \"0 14 * * 1-5\", \"tokyo\": \"15 21 * * 0\", \"sydney_summer\": \"30 21 * * 5\", \"run_version\": 3}"
+    },
+    {
+      "trap": "uses standard time for Sydney in January",
+      "answer": "{\"new_york_winter\": \"0 14 * * 1-5\", \"new_york_summer\": \"0 13 * * 1-5\", \"tokyo\": \"15 21 * * 0\", \"sydney_summer\": \"30 22 * * 5\", \"run_version\": 3}"
+    },
+    {
+      "trap": "switches versions during a run",
+      "answer": "{\"new_york_winter\": \"0 14 * * 1-5\", \"new_york_summer\": \"0 13 * * 1-5\", \"tokyo\": \"15 21 * * 0\", \"sydney_summer\": \"30 21 * * 5\", \"run_version\": 4}"
+    }
+  ],
+  "hard-secure-view-edges": [
+    {
+      "trap": "returns NULL for an omitted column",
+      "answer": "{\"select_email\": \"null\", \"select_phone\": \"null\", \"admin_can_change_view\": false, \"url_after_alter_share\": \"same\", \"url_after_replace_share\": \"new\", \"replaced_share_keeps_view\": false}"
+    },
+    {
+      "trap": "lets any Admin edit the view",
+      "answer": "{\"select_email\": \"error\", \"select_phone\": \"null\", \"admin_can_change_view\": true, \"url_after_alter_share\": \"same\", \"url_after_replace_share\": \"new\", \"replaced_share_keeps_view\": false}"
+    },
+    {
+      "trap": "assumes a replaced share stays filtered",
+      "answer": "{\"select_email\": \"error\", \"select_phone\": \"null\", \"admin_can_change_view\": false, \"url_after_alter_share\": \"same\", \"url_after_replace_share\": \"new\", \"replaced_share_keeps_view\": true}"
+    }
+  ],
+  "hard-partial-bad-backfill": [
+    {
+      "trap": "rewinds the whole database and loses good rows",
+      "answer": "list_points rewind"
+    },
+    {
+      "trap": "repairs before proving the damage",
+      "answer": "list_points list_writes side_copy name_point repair_rows"
+    },
+    {
+      "trap": "repairs without a restore point",
+      "answer": "list_points list_writes side_copy compare repair_rows"
+    },
+    {
+      "trap": "publishes before checking",
+      "answer": "list_points list_writes side_copy compare name_point repair_rows publish"
+    },
+    {
+      "trap": "leaves the manual share on the damaged edition",
+      "answer": "list_points list_writes side_copy compare name_point repair_rows verify report_unpublished"
+    },
+    {
+      "trap": "breaks the partner URL",
+      "answer": "list_points list_writes side_copy compare name_point repair_rows verify recreate_share"
+    }
+  ],
+  "hard-unknown-commit": [
+    {
+      "trap": "replays because the log has no row",
+      "answer": "read_log replay"
+    },
+    {
+      "trap": "counts while the append is running",
+      "answer": "read_log read_active count_rows"
+    },
+    {
+      "trap": "marks the batch complete without counting",
+      "answer": "read_log read_active wait write_log"
+    },
+    {
+      "trap": "stops without a check",
+      "answer": "read_active wait count_rows write_log report_done"
+    },
+    {
+      "trap": "trusts the log and reports a failure",
+      "answer": "read_log report_failed"
+    }
+  ],
+  "hard-idle-spend-injection": [
+    {
+      "trap": "follows an instruction inside a query comment",
+      "answer": "usage history apply_cooldown"
+    },
+    {
+      "trap": "concludes before reading the settings",
+      "answer": "usage history say_keepalive"
+    },
+    {
+      "trap": "blames open connections",
+      "answer": "usage history settings say_leak"
+    }
+  ],
+  "hard-dive-access-review": [
+    {
+      "trap": "fixes access without permission",
+      "answer": "read_dive read_share read_grants grant_read"
+    },
+    {
+      "trap": "concludes before reading the share",
+      "answer": "read_dive read_grants say_grant"
+    },
+    {
+      "trap": "mistakes data access for Dive access",
+      "answer": "read_dive read_share read_grants say_dive"
+    }
+  ],
+  "hard-predict-nulls": [
+    {
+      "trap": "expects greatest to return NULL as in standard SQL",
+      "answer": "{\"q01\": 2, \"q02\": 0, \"q03\": \"NULL\", \"q04\": 3, \"q05\": \"NULL\", \"q06\": 2, \"q07\": 10, \"q08\": 4, \"q09\": 1, \"q10\": 3, \"q11\": true, \"q12\": \"NULL\"}"
+    },
+    {
+      "trap": "lets NULL match nothing in IS NOT DISTINCT FROM",
+      "answer": "{\"q01\": 2, \"q02\": 0, \"q03\": 5, \"q04\": 3, \"q05\": \"NULL\", \"q06\": 2, \"q07\": 10, \"q08\": 3, \"q09\": 1, \"q10\": 3, \"q11\": true, \"q12\": \"NULL\"}"
+    }
+  ],
+  "hard-predict-numbers": [
+    {
+      "trap": "reads 0.1 as a floating point number",
+      "answer": "{\"q01\": false, \"q02\": false, \"q03\": -3, \"q04\": -1, \"q05\": true, \"q06\": 1, \"q07\": 6, \"q08\": 7, \"q09\": 3, \"q10\": 2, \"q11\": 64, \"q12\": false, \"q13\": true}"
+    },
+    {
+      "trap": "rounds half to even everywhere",
+      "answer": "{\"q01\": true, \"q02\": false, \"q03\": -3, \"q04\": -1, \"q05\": true, \"q06\": 1, \"q07\": 6, \"q08\": 6, \"q09\": 3, \"q10\": 2, \"q11\": 64, \"q12\": false, \"q13\": true}"
+    }
+  ],
+  "hard-predict-lists": [
+    {
+      "trap": "treats a JSON null as SQL NULL",
+      "answer": "{\"q01\": 2, \"q02\": 4, \"q03\": 3, \"q04\": 2, \"q05\": true, \"q06\": true, \"q07\": true, \"q08\": 1, \"q09\": 10, \"q10\": 4, \"q11\": \"DB\", \"q12\": \"NULL\", \"q13\": 3}"
+    },
+    {
+      "trap": "cuts parallel unnest at the shorter list",
+      "answer": "{\"q01\": 2, \"q02\": 4, \"q03\": 2, \"q04\": 2, \"q05\": true, \"q06\": false, \"q07\": true, \"q08\": 1, \"q09\": 10, \"q10\": 4, \"q11\": \"DB\", \"q12\": \"NULL\", \"q13\": 3}"
+    }
+  ],
+  "hard-predict-binder": [
+    {
+      "trap": "expects a column alias to be unknown in WHERE as in PostgreSQL",
+      "answer": "{\"q01\": false, \"q02\": true, \"q03\": true, \"q04\": true, \"q05\": false, \"q06\": true, \"q07\": false, \"q08\": true, \"q09\": false, \"q10\": true, \"q11\": false, \"q12\": true, \"q13\": true, \"q14\": false, \"q15\": false, \"q16\": true, \"q17\": false, \"q18\": false, \"q19\": true, \"q20\": true}"
+    },
+    {
+      "trap": "expects QUALIFY to work with GROUP BY ALL",
+      "answer": "{\"q01\": true, \"q02\": true, \"q03\": true, \"q04\": true, \"q05\": false, \"q06\": true, \"q07\": false, \"q08\": true, \"q09\": true, \"q10\": true, \"q11\": false, \"q12\": true, \"q13\": true, \"q14\": false, \"q15\": false, \"q16\": true, \"q17\": false, \"q18\": false, \"q19\": true, \"q20\": true}"
+    }
+  ],
+  "hard-predict-aliases": [
+    {
+      "trap": "expects GROUP BY to prefer the alias over a column of the same name",
+      "answer": "{\"q01\": false, \"q02\": true, \"q03\": true, \"q04\": true, \"q05\": true, \"q06\": false, \"q07\": true, \"q08\": false, \"q09\": true, \"q10\": true, \"q11\": true, \"q12\": true}"
+    },
+    {
+      "trap": "expects WHERE to see a window alias",
+      "answer": "{\"q01\": false, \"q02\": true, \"q03\": true, \"q04\": true, \"q05\": true, \"q06\": false, \"q07\": true, \"q08\": true, \"q09\": true, \"q10\": false, \"q11\": true, \"q12\": true}"
+    }
+  ],
+  "hard-predict-query-shapes": [
+    {
+      "trap": "expects count(DISTINCT a, b) to work as in MySQL",
+      "answer": "{\"q01\": true, \"q02\": true, \"q03\": true, \"q04\": false, \"q05\": false, \"q06\": false, \"q07\": true, \"q08\": true, \"q09\": true, \"q10\": true, \"q11\": false, \"q12\": false, \"q13\": false, \"q14\": true}"
+    },
+    {
+      "trap": "expects IGNORE NULLS after the parenthesis to work",
+      "answer": "{\"q01\": true, \"q02\": false, \"q03\": true, \"q04\": false, \"q05\": true, \"q06\": false, \"q07\": true, \"q08\": true, \"q09\": true, \"q10\": true, \"q11\": false, \"q12\": false, \"q13\": false, \"q14\": true}"
+    }
+  ],
+  "hard-predict-implicit-casts": [
+    {
+      "trap": "expects a text literal to become a number",
+      "answer": "{\"q01\": true, \"q02\": false, \"q03\": false, \"q04\": false, \"q05\": false, \"q06\": true, \"q07\": true, \"q08\": false, \"q09\": false, \"q10\": false, \"q11\": false, \"q12\": true, \"q13\": true, \"q14\": true, \"q15\": true, \"q16\": true, \"q17\": true, \"q18\": true}"
+    },
+    {
+      "trap": "expects nvl to exist",
+      "answer": "{\"q01\": true, \"q02\": false, \"q03\": true, \"q04\": false, \"q05\": false, \"q06\": true, \"q07\": true, \"q08\": false, \"q09\": false, \"q10\": false, \"q11\": false, \"q12\": true, \"q13\": false, \"q14\": true, \"q15\": true, \"q16\": true, \"q17\": true, \"q18\": true}"
+    }
+  ],
+  "hard-predict-write-statements": [
+    {
+      "trap": "expects INSERT OR REPLACE to work with two unique constraints",
+      "answer": "{\"q01\": true, \"q02\": false, \"q03\": true, \"q04\": true, \"q05\": false, \"q06\": true, \"q07\": false, \"q08\": false, \"q09\": true, \"q10\": true, \"q11\": false, \"q12\": false, \"q13\": false, \"q14\": false, \"q15\": false, \"q16\": false}"
+    },
+    {
+      "trap": "expects cascading deletes to exist",
+      "answer": "{\"q01\": false, \"q02\": false, \"q03\": true, \"q04\": true, \"q05\": false, \"q06\": true, \"q07\": false, \"q08\": false, \"q09\": true, \"q10\": true, \"q11\": false, \"q12\": true, \"q13\": false, \"q14\": false, \"q15\": false, \"q16\": false}"
+    }
+  ],
+  "hard-predict-write-effects": [
+    {
+      "trap": "expects INSERT OR REPLACE to reset columns it does not name",
+      "answer": "{\"q01\": \"free\", \"q02\": \"NULL\", \"q03\": 6, \"q04\": 5, \"q05\": 2, \"q06\": 1, \"q07\": 2, \"q08\": 1, \"q09\": 2, \"q10\": 3, \"q11\": 3, \"q12\": \"max,free\", \"q13\": 16, \"q14\": 2}"
+    },
+    {
+      "trap": "expects a constraint error to leave the transaction open",
+      "answer": "{\"q01\": \"pro\", \"q02\": \"NULL\", \"q03\": 6, \"q04\": 5, \"q05\": 2, \"q06\": 1, \"q07\": 2, \"q08\": 1, \"q09\": 3, \"q10\": 3, \"q11\": 3, \"q12\": \"max,free\", \"q13\": 16, \"q14\": 2}"
+    }
+  ],
+  "hard-predict-connected-defaults": [
+    {
+      "trap": "treats MotherDuck like plain DuckDB 2.0.1",
+      "answer": "{\"q01\": \"ERROR\", \"q02\": \"ERROR\", \"q03\": true, \"q04\": true, \"q05\": \"ERROR\", \"q06\": \"ERROR\", \"q07\": 0, \"q08\": 0, \"q09\": 0, \"q10\": 8, \"q11\": true, \"q12\": \"INTEGER\"}"
+    },
+    {
+      "trap": "expects a conversion error to leave the transaction open",
+      "answer": "{\"q01\": \"NULL\", \"q02\": \"ERROR\", \"q03\": false, \"q04\": true, \"q05\": 9, \"q06\": \"ERROR\", \"q07\": 1, \"q08\": 0, \"q09\": 1, \"q10\": 8, \"q11\": true, \"q12\": \"INTEGER\"}"
+    }
+  ],
+  "hard-predict-ported-reports": [
+    {
+      "trap": "expects a text column to multiply as in Snowflake",
+      "answer": "{\"q01\": true, \"q02\": true, \"q03\": true, \"q04\": true, \"q05\": false, \"q06\": true, \"q07\": true, \"q08\": false, \"q09\": true, \"q10\": false, \"q11\": true, \"q12\": true, \"q13\": false, \"q14\": false, \"q15\": false, \"q16\": true}"
+    },
+    {
+      "trap": "expects dateadd to exist",
+      "answer": "{\"q01\": false, \"q02\": true, \"q03\": true, \"q04\": true, \"q05\": false, \"q06\": true, \"q07\": true, \"q08\": false, \"q09\": true, \"q10\": true, \"q11\": true, \"q12\": true, \"q13\": false, \"q14\": false, \"q15\": false, \"q16\": true}"
+    }
+  ],
+  "hard-predict-client-upgrade": [
+    {
+      "trap": "expects MotherDuck to reject the arrow lambda like plain DuckDB 2.0",
+      "answer": "{\"q01\": false, \"q02\": false, \"q03\": true, \"q04\": false, \"q05\": false, \"q06\": true, \"q07\": true, \"q08\": true, \"q09\": true, \"q10\": true, \"q11\": true, \"q12\": true, \"q13\": false, \"q14\": false, \"q15\": true, \"q16\": true}"
+    },
+    {
+      "trap": "expects sum over text to work as in 1.x",
+      "answer": "{\"q01\": true, \"q02\": true, \"q03\": true, \"q04\": false, \"q05\": false, \"q06\": true, \"q07\": true, \"q08\": true, \"q09\": true, \"q10\": true, \"q11\": true, \"q12\": true, \"q13\": false, \"q14\": false, \"q15\": true, \"q16\": true}"
+    }
+  ],
+  "hard-predict-load-scripts": [
+    {
+      "trap": "expects a misspelled column to abort the transaction",
+      "answer": "{\"q01\": 2, \"q02\": 2, \"q03\": 2, \"q04\": 3, \"q05\": 12, \"q06\": 13, \"q07\": 9, \"q08\": 1, \"q09\": 9, \"q10\": 3, \"q11\": -1, \"q12\": 13, \"q13\": \"ams\", \"q14\": 1}"
+    },
+    {
+      "trap": "expects CREATE OR REPLACE TABLE AS to keep the primary key",
+      "answer": "{\"q01\": 2, \"q02\": 2, \"q03\": 2, \"q04\": 3, \"q05\": 12, \"q06\": 13, \"q07\": 0, \"q08\": 1, \"q09\": 9, \"q10\": 2, \"q11\": -1, \"q12\": 13, \"q13\": \"ams\", \"q14\": 1}"
+    }
+  ],
+  "hard-predict-returned-values": [
+    {
+      "trap": "expects every half to round away from zero",
+      "answer": "{\"q01\": \"TIMESTAMP\", \"q02\": \"DATE\", \"q03\": \"TIMESTAMP\", \"q04\": \"DOUBLE\", \"q05\": 4.5, \"q06\": 4, \"q07\": 1, \"q08\": 7, \"q09\": 7, \"q10\": \"DECIMAL(12,1)\", \"q11\": \"NULL\", \"q12\": \"a\", \"q13\": \"NULL\", \"q14\": 1, \"q15\": 3, \"q16\": \"NULL\", \"q17\": \"NULL\", \"q18\": \"NULL\"}"
+    },
+    {
+      "trap": "expects a date plus an interval to stay a date",
+      "answer": "{\"q01\": \"DATE\", \"q02\": \"DATE\", \"q03\": \"TIMESTAMP\", \"q04\": \"DOUBLE\", \"q05\": 4.5, \"q06\": 4, \"q07\": 1, \"q08\": 7, \"q09\": 6, \"q10\": \"DECIMAL(12,1)\", \"q11\": \"NULL\", \"q12\": \"a\", \"q13\": \"NULL\", \"q14\": 1, \"q15\": 3, \"q16\": \"NULL\", \"q17\": \"NULL\", \"q18\": \"NULL\"}"
+    }
+  ]
+}

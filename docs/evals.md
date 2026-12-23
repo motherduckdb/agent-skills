@@ -6,6 +6,7 @@
 | Is the answer better with skills installed? | The [paired behavior benchmark](paired-evals.md) |
 | Does an edit help compared with another checkout? | The [catalog comparison](paired-evals.md#compare-two-catalogs) |
 | How do we cover a new failure? | [Add a harder case](paired-evals.md#add-a-harder-case) and validate the [public fixtures](../evals/paired/examples/) |
+| Where do strong models still fail? | The [expert set](paired-evals.md#run-the-expert-set) |
 
 Routing is required to pass the public regression suite. A paired benchmark instead scores answers identically in both conditions and records skill use separately. Keep the two scores separate.
 

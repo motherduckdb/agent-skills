@@ -31,6 +31,7 @@ on:
       - 'tests/validate_portable_examples.py'
       - 'tests/test_skill_evals.py'
       - 'tests/test_behavior_eval.py'
+      - 'tests/test_expert_cases.py'
       - '.github/workflows/release-gemini-extension.yml'
       - '.github/workflows/validate-skills.yml'
   push:
@@ -62,6 +63,7 @@ on:
       - 'tests/validate_portable_examples.py'
       - 'tests/test_skill_evals.py'
       - 'tests/test_behavior_eval.py'
+      - 'tests/test_expert_cases.py'
       - '.github/workflows/release-gemini-extension.yml'
       - '.github/workflows/validate-skills.yml'
 
@@ -103,7 +105,9 @@ jobs:
         run: |
           uv run scripts/behavior_eval.py --dataset evals/paired/examples validate
           uv run scripts/behavior_eval.py --dataset evals/paired/hard validate
+          uv run scripts/behavior_eval.py --dataset evals/paired/expert validate
           uv run tests/test_behavior_eval.py
+          uv run tests/test_expert_cases.py
 
       - name: Verify version surfaces and watermarks match package.json
         run: uv run scripts/bump_version.py --check "$(node -p "require('./package.json').version")"

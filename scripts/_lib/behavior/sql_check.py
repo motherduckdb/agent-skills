@@ -9,6 +9,16 @@ from decimal import Decimal, localcontext
 
 import duckdb
 
+# MotherDuck connections keep these pre-2.0 defaults. Grade against them, not against plain DuckDB.
+MOTHERDUCK_DEFAULTS = {
+    "default_transaction_invalidation_policy": "SYNTACTIC_ERRORS_DO_NOT_INVALIDATE",
+    "delim_join_as_cte": False,
+    "error_on_division_by_zero": False,
+    "lambda_syntax": "ENABLE_SINGLE_ARROW",
+    "legacy_disable_null_type": True,
+    "regex_match_operator_semantics": "full",
+}
+
 
 def normalized(rows):
     # Preserve duplicates and NULLs, and keep string and numeric answers distinct.
@@ -27,7 +37,7 @@ def normalized(rows):
 
 
 def check(payload):
-    options = {
+    options = MOTHERDUCK_DEFAULTS | {
         "enable_external_access": False,
         "allow_community_extensions": False,
         "threads": 1,

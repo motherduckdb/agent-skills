@@ -342,7 +342,7 @@
   },
   "motherduck-duckdb-sql": {
     "name": "motherduck-duckdb-sql",
-    "description": "Check MotherDuck support and fix DuckDB SQL syntax, including triggers, VARIANT, stored views and client version errors.",
+    "description": "Check if DuckDB SQL runs on MotherDuck, what it returns or why it fails, including transactions, triggers, VARIANT and client versions. Use before porting or reviewing SQL and load scripts.",
     "layer": "utility",
     "depends_on": [],
     "references": [

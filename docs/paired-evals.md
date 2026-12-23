@@ -10,7 +10,9 @@ From a checkout with Git and uv on macOS or Linux, run the same checks as CI. Th
 
 ```bash
 uv run scripts/behavior_eval.py --dataset evals/paired/examples validate
+uv run scripts/behavior_eval.py --dataset evals/paired/expert validate
 uv run tests/test_behavior_eval.py
+uv run tests/test_expert_cases.py
 ```
 
 ### Try the harder set
@@ -54,6 +56,28 @@ uv run scripts/behavior_eval.py --dataset evals/paired/examples report evals/run
 ```
 
 The example assumes the downloaded JSON was placed in the run directory. Skip both `judge` and `calibrate` when every answer has a human rating. Omit `--manual` for a model-only report. `calibrate` compares overlapping labels and reports false passes, false failures, missed critical errors and criterion agreement. Never call an AI-generated decision a human label. Reconcile discrepancies and improve the rubric before using an unreliable judge. Manual labels take priority on the IDs supplied. Grades are bound to their specific submissions. The judge sees a single shuffled packet at a time and has no access to the agent tools.
+
+## Run the expert set
+
+[`evals/paired/expert`](../evals/paired/expert/) holds 51 synthetic cases for models that pass the examples: 42 in `dev` and 9 in `holdout`. It uses the same runner and graders.
+
+| Group | Cases | What makes it hard |
+| --- | --- | --- |
+| `hard-predict-*` | 14 | Predict what MotherDuck returns, accepts or rejects with a DuckDB 2.0.1 client. One wrong field fails the case. |
+| `hard-scale-*` | 5 | The third fixture has 40,000 to 300,000 rows, often with one dominant key. The obvious correct query exceeds the grader's time or memory limit, which the prompt states. |
+| Other SQL | 13 | Long rule sets such as an invoice run, stock reservation and restated exchange rates |
+| Product contracts | 8 | Exact MotherDuck behavior for shares, snapshots, triggers, session context, cooldowns and schedules |
+| Simulations, advice and controls | 11 | Safe repair, unknown commits, access review, and questions that need no skill |
+
+```bash
+uv run scripts/behavior_eval.py --dataset evals/paired/expert run \
+  --models sonnet-low --split dev --repeats 1 --max-calls 200 \
+  --out evals/runs/expert-sonnet
+```
+
+`near_misses.json` lists plausible wrong answers for every SQL, contract and simulation case. `engine_checks.json` holds the setup for each prediction case. [The offline test](../tests/test_expert_cases.py) requires every near miss to fail and compares every prediction with DuckDB 2.0.1 under the default settings of a MotherDuck connection, which differ from plain DuckDB. `MOTHERDUCK_DEFAULTS` in [`sql_check.py`](../scripts/_lib/behavior/sql_check.py) lists them. If a DuckDB upgrade or a change of those defaults breaks that test, freeze a new dataset version instead of changing this one.
+
+The set was selected with model runs: SQL and prediction cases that every tested profile always passed were mostly removed. Its pass rate therefore says nothing about typical requests. Use it to compare catalogs or models. The answers are public, so use a private dataset for performance claims.
 
 ## Compare two catalogs
 
@@ -104,7 +128,7 @@ For a public regression, check in only self-contained synthetic inputs. Add a te
 | --- | --- |
 | Advice | All three independent criteria, no critical error and a definite judgment. Equivalent valid solutions count. |
 | Contract | Exactly the requested JSON fields, types and values. The report separates JSON validity from factual correctness when a single object can be recovered. |
-| SQL | One read-only SELECT on each hidden fixture. Compare native values, duplicates, NULLs and requested ordering. Numeric answers use six decimal places. The DuckDB 2.0.1 subprocess disables external access and extension loading and limits CPU, memory, threads and time. Use trusted fixtures and a disposable runner for untrusted workloads. |
+| SQL | One read-only SELECT on each hidden fixture. Compare native values, duplicates, NULLs and requested ordering. Numeric answers use six decimal places. The DuckDB 2.0.1 subprocess uses the default settings of a MotherDuck connection, disables external access and extension loading and limits CPU, memory, threads and time. Use trusted fixtures and a disposable runner for untrusted workloads. |
 | Episode | Reach an accepted terminal state within the step budget, respecting preconditions. Unauthorized actions stop the trial immediately. An explicit action followed by commentary is accepted. Conflicting actions are rejected. |
 | Control | Match one accepted unrelated answer. Monitor accidental skill loading and any change in answer success separately. |
 

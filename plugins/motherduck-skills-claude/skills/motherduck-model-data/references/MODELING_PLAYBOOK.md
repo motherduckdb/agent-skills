@@ -296,15 +296,22 @@ ALTER TABLE "my_db"."main"."customers" RENAME TO clients;
 
 ## Constraints
 
-| Constraint | Enforced? | Behavior |
-|---|---|---|
-| NOT NULL | Yes | Rejects NULL writes |
-| PRIMARY KEY | No | Informational only |
-| UNIQUE | No | Informational only |
-| CHECK | No | Informational only |
-| FOREIGN KEY | No | Not supported |
+Native MotherDuck tables enforce every declared constraint. One violating row fails the whole statement. This differs from Snowflake, BigQuery and Redshift, where keys are hints.
 
-Use `NOT NULL` as the primary constraint mechanism.
+| Constraint | Native storage | DuckLake |
+|---|---|---|
+| `NOT NULL` | Enforced | Enforced |
+| `PRIMARY KEY`, `UNIQUE` | Enforced with an index. Required for `INSERT ... ON CONFLICT` and `INSERT OR REPLACE` | Rejected in DDL |
+| `CHECK` | Enforced on each row | Rejected in DDL |
+| `FOREIGN KEY` | Enforced with an index. No `ON DELETE CASCADE` | Rejected in DDL |
+
+Default to `NOT NULL` plus duplicate and orphan checks in the pipeline. Add a primary key when writers upsert with `ON CONFLICT` or when a duplicate must stop the load. `MERGE INTO` needs no key.
+
+- Key indexes must fit in the Duckling's memory while they are built, and they slow writes and large deletes. Avoid wide composite keys on large fact tables.
+- Remove duplicates before loading into a keyed table. When porting DDL from a warehouse that treats keys as hints, expect existing data to violate them.
+- CTAS copies rows without constraints or defaults. After `CREATE OR REPLACE TABLE ... AS`, add the key again or declare the table first and insert into it.
+- `ALTER TABLE ... ADD PRIMARY KEY` works on clean data. `CHECK` and `FOREIGN KEY` can only be declared at creation, and removing a key means recreating the table.
+- A referenced parent table cannot be dropped or replaced. Deleting child rows and then their parents fails inside one transaction, so commit the child delete first. For tables that are rebuilt or need atomic parent and child deletes, leave out the foreign key and test for orphans.
 
 ```sql
 CREATE TABLE "my_db"."main"."users" (
@@ -391,7 +398,8 @@ If building with dbt, SQLMesh, or similar frameworks, the SQL files and manifest
 - Over-normalizing
 - Using floating point types for money
 - Forgetting table and column comments
-- Assuming `PRIMARY KEY` is enforced
+- Treating keys as hints: native tables enforce them, and DuckLake rejects them
+- Losing constraints when a CTAS replaces a keyed table
 - Creating too many small tables
 - Using `VARCHAR` for timestamps
 - Skipping the multi-database lifecycle pattern
