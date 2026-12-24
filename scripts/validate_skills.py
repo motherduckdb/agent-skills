@@ -24,6 +24,7 @@ from _lib.claude_plugin import (
     CLAUDE_PACKAGED_PLUGIN_MANIFEST,
     CLAUDE_PACKAGED_PLUGIN_SKILLS,
     CLAUDE_SKILL_ARGUMENT_HINTS,
+    directory_problems,
 )
 from _lib import antigravity_plugin, copilot_plugin
 from _lib.evals import EvalError, load_tasks
@@ -282,6 +283,10 @@ def validate_claude_plugin() -> str:
         raise ValidationError(
             f"{CLAUDE_PACKAGED_PLUGIN_MANIFEST}: skills directory mismatch\nexpected: {expected_skills}\nfound:    {claude_skills}"
         )
+
+    problems = directory_problems(expected_skills)
+    if problems:
+        raise ValidationError(f"{CLAUDE_PACKAGED_PLUGIN}: not ready for the Claude plugin directory\n- " + "\n- ".join(problems))
 
     return plugin_name
 

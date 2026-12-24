@@ -51,9 +51,9 @@ For the full MotherDuck project, inject `MOTHERDUCK_TOKEN` through the process e
 ```bash
 cd skills/motherduck-build-data-pipeline/references/dlt-dbt-motherduck-project
 export MOTHERDUCK_PIPELINE_DB="tmp_pipeline_$(python3 -c 'import uuid; print(uuid.uuid4().hex)')"
-uv sync --python 3.12
-uv run python pipeline/run_all.py
-uv run python pipeline/cleanup.py
+uv sync --locked --python 3.12
+uv run --locked python pipeline/run_all.py
+uv run --locked python pipeline/cleanup.py
 ```
 
 ## Verified Notes
