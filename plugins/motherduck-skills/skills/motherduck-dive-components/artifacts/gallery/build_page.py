@@ -5,7 +5,8 @@
 Same code as the gallery Dive, compiled with esbuild. React, Recharts, d3 and
 lucide-react load as pinned UMD builds from public CDNs, Tailwind from its play CDN,
 and @motherduck/react-sql-query is replaced by a small stand-in (dive state becomes
-React state). Needs node (npx downloads esbuild once).
+React state). Needs node (npx downloads esbuild once). The bundle stays unminified so
+people and plugin directory scans can read the committed page.
 """
 
 import pathlib
@@ -94,7 +95,7 @@ def main():
             aliases.append(f"--alias:{mod}=./{f.name}")
         (t / "entry.tsx").write_text("import Gallery from './gallery.tsx';\nwindow.ReactDOM.createRoot(document.getElementById('gallery')).render(window.React.createElement(Gallery));\n")
         subprocess.run(
-            ["npx", "-y", "esbuild@0.24.0", "entry.tsx", "--bundle", "--minify", "--format=iife", "--target=es2019",
+            ["npx", "-y", "esbuild@0.24.0", "entry.tsx", "--bundle", "--format=iife", "--target=es2019",
              "--jsx-factory=React.createElement", "--jsx-fragment=React.Fragment", "--outfile=bundle.js", *aliases],
             cwd=t, check=True, capture_output=True,
         )

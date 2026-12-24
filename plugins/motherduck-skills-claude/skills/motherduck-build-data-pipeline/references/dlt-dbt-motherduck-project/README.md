@@ -73,19 +73,19 @@ export MOTHERDUCK_PIPELINE_DB="tmp_pipeline_$(python3 -c 'import uuid; print(uui
 Install dependencies with a supported Python:
 
 ```bash
-uv sync --python 3.12
+uv sync --locked --python 3.12
 ```
 
 Run the whole pipeline:
 
 ```bash
-uv run python pipeline/run_all.py
+uv run --locked python pipeline/run_all.py
 ```
 
 Drop the temporary MotherDuck database when you are done:
 
 ```bash
-uv run python pipeline/cleanup.py
+uv run --locked python pipeline/cleanup.py
 ```
 
 Cleanup automatically accepts only `tmp_pipeline_` followed by an 8- or 32-character lowercase hex suffix. For the documented
@@ -95,10 +95,10 @@ database is disposable.
 Run the steps individually if you want to inspect them:
 
 ```bash
-uv run python pipeline/bootstrap.py
-uv run python pipeline/load_raw.py
-DBT_PROFILES_DIR=. uv run dbt build
-uv run python pipeline/validate.py
+uv run --locked python pipeline/bootstrap.py
+uv run --locked python pipeline/load_raw.py
+DBT_PROFILES_DIR=. uv run --locked dbt build
+uv run --locked python pipeline/validate.py
 ```
 
 For validation or previews, read only the required columns and cap detail

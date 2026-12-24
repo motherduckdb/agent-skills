@@ -30,6 +30,23 @@ The canonical version is the top-level `version` in `package.json`. Every releas
 
 If you cannot push tags, run the **Release** workflow from `main` with the version and `publish` checked instead. It verifies the version surfaces, creates and pushes the tag with the workflow token, and publishes the same release. It refuses a version whose tag already exists.
 
+## Claude Plugin Directory
+
+Anthropic's directory lists `plugins/motherduck-skills-claude` as its own plugin, separate from the MotherDuck connector. The package contains skills only and has no MCP server configuration.
+
+Submit it once at [claude.ai/directory/manage](https://claude.ai/directory/manage) from the MotherDuck organization. On a Team or Enterprise plan this needs an Owner, or an Enterprise role with the Directory permission. The submitter's connected GitHub account needs push access to this repository.
+
+| Field | Value |
+| --- | --- |
+| Submission type | Plugin bundle |
+| Repository | `motherduckdb/agent-skills` |
+| Plugin path | `plugins/motherduck-skills-claude` |
+| Branch | `main` |
+
+After that, the directory scans each new commit on `main` and offers it as a new version. The listing text comes from the packaged `README.md` and `plugin.json`, so update both when the catalog or the data the skills send changes. `scripts/validate_skills.py` checks the README, license, icon, links and file limits. The [pre-submission checklist](https://claude.com/docs/plugins/pre-submission-checklist) covers the rest.
+
+The portal reads the icon only when the plugin is first saved there. Later changes to `icon.png` do not change the listing. The plugin `name` is permanent. Change `displayName` for a new label.
+
 ## Editing Published Notes
 
 Edit the version's section in `CHANGELOG.md` and merge it. The **Release notes** workflow rewrites every published release that has a section. Run it by hand (`workflow_dispatch`) or locally with `uv run scripts/release_notes.py sync` (needs an authenticated `gh`).

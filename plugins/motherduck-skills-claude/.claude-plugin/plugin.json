@@ -1,5 +1,6 @@
 {
   "name": "motherduck-skills",
+  "displayName": "MotherDuck Skills",
   "version": "3.9.2",
   "description": "MotherDuck skills for agents and developers: use the CLI and Guides, explore schemas, write DuckDB SQL, build Dives and Flights, and ship analytics apps and pipelines.",
   "author": {
@@ -9,6 +10,11 @@
   "homepage": "https://github.com/motherduckdb/agent-skills",
   "repository": "https://github.com/motherduckdb/agent-skills",
   "license": "MIT",
+  "icon": "./.claude-plugin/icon.png",
+  "documentationUrl": "https://motherduck.com/docs/key-tasks/ai-and-motherduck/agent-skills/",
+  "supportUrl": "https://motherduck.com/docs/troubleshooting/support/",
+  "privacyPolicyUrl": "https://motherduck.com/privacy-policy/",
+  "termsOfServiceUrl": "https://motherduck.com/terms-of-service/",
   "keywords": [
     "motherduck",
     "duckdb",

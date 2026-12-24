@@ -47,7 +47,7 @@ Use the PG endpoint for backend applications and BI tools that already want Post
 
 ## Language Focus
 
-- Prefer **Python** for data pipelines, notebooks, FastAPI backends, ETL, orchestration, and ad hoc operational scripts. Default to `uv run --with duckdb` for scripts; use `psycopg2` or SQLAlchemy on the PG endpoint and `duckdb` for native DuckDB API usage.
+- Prefer **Python** for data pipelines, notebooks, FastAPI backends, ETL, orchestration, and ad hoc operational scripts. Default to `uv run --with "duckdb==<version>"` for scripts; use `psycopg2` or SQLAlchemy on the PG endpoint and `duckdb` for native DuckDB API usage.
 - Prefer **TypeScript/Javascript** for backend APIs, serverless functions, Next.js or Express applications, and customer-facing analytics products. Default to `pg` for the PG endpoint and `@duckdb/node-api` for native DuckDB API usage.
 - For shell-driven ad hoc work where neither Python nor Node is appropriate, fall back to the DuckDB CLI. See `RUNTIME_SELECTION.md` for the install path and the runtime priority order overall.
 

@@ -21,7 +21,8 @@ COMMON_IGNORED_PARTS = {
     "node_modules",
     "target",
 }
-COMMON_IGNORED_NAMES = {".DS_Store"}
+# dbt writes .user.yml, a per-machine usage-statistics ID.
+COMMON_IGNORED_NAMES = {".DS_Store", ".user.yml"}
 COMMON_IGNORED_SUFFIXES = {".pyc"}
 
 
