@@ -26,7 +26,7 @@ license: MIT
 - `useSQLQuery` follows TanStack Query v5: drive first-load skeletons from `isPending` and a subtle "updating" cue from `isFetching`; `isLoading` is legacy (true on every refetch). Previous rows stay on screen while new SQL loads. A query disabled with `enabled: false` stays `isPending`, so check the enabling condition first and show a prompt instead of a skeleton.
 - New Dives start as Draft. Promote a validated Dive to Ready only when the requested delivery includes publication. Only an admin can mark a Dive Endorsed; never self-endorse an agent-created Dive.
 - When reusing existing work, prefer Endorsed and then Ready Dives. Archived Dives are retired and excluded from default agent listings unless explicitly requested.
-- When local preview uses `REQUIRED_DATABASES`, keep the export on one line and mirror the real share dependencies in metadata or save/update inputs. Avoid aliases that collide with existing database names.
+- Declare `REQUIRED_DATABASES` in the source and keep it when you publish, so viewers get the databases attached. Keep the export on one line and mirror the real share dependencies in metadata or save/update inputs. Avoid aliases that collide with existing database names.
 - Preserve an existing Dive’s visual system for scoped edits. For a new Dive, choose a concrete theme direction that fits its audience.
 - Prefer one query per visual section or interaction surface rather than one giant cross-purpose query.
 - Preview locally before saving when the environment supports it.
