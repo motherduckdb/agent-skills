@@ -1,131 +1,139 @@
-<h1><img src="assets/duck_skills.png" alt="MotherDuck Skills" height="80" align="center" /> MotherDuck Skills</h1>
+# MotherDuck Skills
 
 [![Latest release](https://img.shields.io/github/v/release/motherduckdb/agent-skills)](https://github.com/motherduckdb/agent-skills/releases/latest)
+[![Validation](https://github.com/motherduckdb/agent-skills/actions/workflows/validate-skills.yml/badge.svg?branch=main)](https://github.com/motherduckdb/agent-skills/actions/workflows/validate-skills.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-24 skills for coding agents working with [MotherDuck](https://motherduck.com). Explore a warehouse, write DuckDB SQL, ship a pipeline or build a dashboard. Start with a task in your own words.
+**Teach your coding agent how to work with [MotherDuck](https://motherduck.com).**
 
-> Five loaders and a backfill update the same orders table. Review the write path and show me how to retry a batch safely.
+24 skills that cover the path from a first query to a production app: explore a warehouse, write DuckDB SQL that runs on MotherDuck, load and model data, schedule jobs, build dashboards, and control access. Each skill holds the rules, limits, and examples an agent needs for that job, and loads only when the task calls for it.
 
-> Our finance team can open a Dive but sees no data. Check the dependencies and explain the missing permissions. Keep this read-only.
-
-> Use motherduck-deploy-blueprints to check which Flights will run if I change just this Dive. Flag any preview that could write to production.
-
-Skills load instructions, references and examples as needed. A connected [MotherDuck MCP server](https://motherduck.com/docs/key-tasks/ai-and-motherduck/mcp-workflows/mcp-setup/) supplies live tools under your account's permissions. The GitHub Copilot CLI and Google Antigravity plugins bundle the hosted server configuration. Other installs can use a connection you already have.
+[Install](#install) · [What to ask](#what-to-ask) · [Skills](#skills) · [Connect your data](#connect-your-data) · [Troubleshooting](#troubleshooting) · [Contributing](#contributing)
 
 ## Install
 
-Choose the install route for your agent. Commands starting with `/` run inside the agent; all others run in your terminal.
+In Claude Code, run:
+
+```text
+/plugin marketplace add motherduckdb/agent-skills
+/plugin install motherduck-skills@motherduck-skills
+```
+
+For other agents, commands that start with `/` run inside the agent. The rest run in your terminal.
 
 | Agent | Install |
 | --- | --- |
-| Claude Code | `/plugin marketplace add motherduckdb/agent-skills`, then `/plugin install motherduck-skills@motherduck-skills` |
-| GitHub Copilot CLI | `/plugin marketplace add motherduckdb/agent-skills`, then `/plugin install motherduck@motherduck-skills` |
-| Google Antigravity | `agy plugin install https://github.com/motherduckdb/agent-skills/tree/main/plugins/motherduck-skills-antigravity` |
 | Codex | `codex plugin marketplace add motherduckdb/agent-skills`, then open `/plugins` and install **MotherDuck Skills** |
+| GitHub Copilot CLI | `/plugin marketplace add motherduckdb/agent-skills`, then `/plugin install motherduck@motherduck-skills` |
 | Gemini CLI | `gemini extensions install https://github.com/motherduckdb/agent-skills` |
-| Cursor / VS Code / other agents | Use the Skills CLI below |
+| Google Antigravity | `agy plugin install https://github.com/motherduckdb/agent-skills/tree/main/plugins/motherduck-skills-antigravity` |
+| Cursor | `npx -y skills add motherduckdb/agent-skills --agent cursor --skill '*' --yes --global` |
+| VS Code | `npx -y skills add motherduckdb/agent-skills --agent github-copilot --skill '*' --yes --global` |
+| Any other agent | `npx -y skills add motherduckdb/agent-skills`, then pick your skills and agent |
 
-The [Skills CLI](https://github.com/vercel-labs/skills) requires Git and [Node.js 22.20+](https://github.com/vercel-labs/skills/blob/main/package.json). Run it without a global install.
+The `npx` commands use the [Skills CLI](https://github.com/vercel-labs/skills), which needs Git and [Node.js 22.20+](https://github.com/vercel-labs/skills/blob/main/package.json). Omit `--global` to install for one project. The [install matrix](docs/install-matrix.md) covers updates and manual installs, and [HARNESSES.md](HARNESSES.md) shows how to verify each one.
 
-```bash
-npx -y skills add motherduckdb/agent-skills
-```
+## What to ask
 
-Pick skills and target agents interactively, or install the full catalog in one command (for example, Cursor):
+Describe the task in your own words. Your agent picks the skills, or you can name one.
 
-```bash
-npx -y skills add motherduckdb/agent-skills --agent cursor --skill '*' --yes --global
-```
-
-Swap `--agent cursor` for `--agent github-copilot` (VS Code / GitHub Copilot) or another supported agent, and omit `--global` for a project-scoped install.
-
-See the [install matrix](docs/install-matrix.md) for updates, verification, and manual installs, and [HARNESSES.md](HARNESSES.md) for native plugin surfaces and discovery paths.
-
-## Work with MotherDuck MCP
-
-1. **Connect once.** Use the bundled OAuth sign-in, an existing MotherDuck app connection or the [setup instructions](skills/motherduck-connect/references/MCP_SETUP.md). For local DuckDB files, use a native client or the [local MCP server](https://github.com/motherduckdb/mcp-server-motherduck). Keep credentials out of prompts and committed files.
-2. **Check the target.** Ask the agent to confirm the organization and find a known table. The hosted server can search the catalog, read relevant [Guides](https://motherduck.com/docs/key-tasks/guides/) and check column types before the agent writes DuckDB SQL.
-3. **Choose the scope.** Ask for a read-only review, a local change or a deployment. The agent follows the connected tools' approval rules. Opening a Dive, reading its data and triggering a Flight require separate permissions.
-
-For a concrete task, name a skill directly or let the agent select it. For example, `motherduck-explore` finds the orders table and its grain. `motherduck-build-dashboard` turns those verified metrics into a Dive. The agent can reuse the same schema and Guide context.
-
-## Plan a deployment
-
-| Decision | Starting point |
+| Job | Try |
 | --- | --- |
-| Who writes? | [One read-write Duckling per owner](https://motherduck.com/docs/concepts/compute/reads-and-writes/) can serve multiple connections and databases. Batch through that owner and serialize overlapping refreshes. More tokens share the same compute. |
-| Who reads? | Grant a restricted share to a reader account and attach it there. [Bound read scaling](skills/motherduck-connect/references/CONNECTION_GUIDE.md#bound-read-concurrency-and-cost) by measured concurrency, latency, freshness and spend. Replicas may lag a committed batch. |
-| Who deploys? | In projects using both tools, [Terraform](https://github.com/motherduckdb/terraform-provider-motherduck) usually owns the platform and [Blueprints](https://github.com/motherduckdb/motherduck-blueprints) the application packages. Give each resource and grant set [one manager](skills/motherduck-security-governance/references/DEPLOYMENT_OWNERSHIP.md). |
+| Explore | "Find the orders table, check its grain, and tell me which joins are safe." |
+| Fix SQL | "This query is slow on MotherDuck. Find out why and rewrite it." |
+| Load data | "Five loaders and a backfill update the same orders table. Review the write path and show me how to retry a batch safely." |
+| Build a dashboard | "Build a dashboard for weekly active customers, with a trend and a breakdown by plan." |
+| Ship an app | "Design customer-facing analytics for 200 tenants, with each customer's data isolated." |
+| Fix access | "Our finance team can open a Dive but sees no data. Explain the missing permissions. Keep this read-only." |
+| Deploy | "Use motherduck-deploy-blueprints to check which Flights will run if I change this Dive. Flag any preview that could write to production." |
+| Migrate | "Plan our move from Postgres, with validation queries and a rollback step." |
 
-Try the [daily revenue project](skills/motherduck-deploy-blueprints/artifacts/daily-aggregate-blueprint/) to see how a Flight publishes a restricted share for a Dive. Follow the [offline walkthrough](skills/motherduck-deploy-blueprints/references/OPERATIONS.md) to check preview names, schedule and data access without using a MotherDuck token.
+## Skills
 
-## Skills Overview
+Four MotherDuck terms appear throughout. A **Dive** is an interactive data app built on live SQL. A **Flight** is a Python job that runs on MotherDuck. A **Guide** holds business definitions and conventions that agents read before they query. A **Duckling** is the compute that runs your queries.
 
-**Utility** skills handle individual operations. **Workflow** skills cover a MotherDuck capability. **Use-case** skills combine them for end-to-end work.
+**Utility** skills handle one operation, **Workflow** skills cover one MotherDuck capability, and **Use-case** skills combine them for end-to-end work.
+
+### Connect and query
 
 | Skill | Layer | Use it for |
 | --- | --- | --- |
-| `motherduck-connect` | Utility | Connections, MCP setup, writer concurrency and read scaling |
-| `motherduck-cli` | Utility | Terminal queries and file-based Dive/Flight workflows |
-| `motherduck-explore` | Utility | Databases, schemas, shares, and sample data |
-| `motherduck-query` | Utility | Writing, executing, and optimizing analytical SQL |
-| `motherduck-duckdb-sql` | Utility | DuckDB syntax, [trigger queues](skills/motherduck-duckdb-sql/artifacts/trigger_queue_example.py), VARIANT and version limits |
-| `motherduck-rest-api` | Utility | Service accounts, tokens, Ducklings, and embed sessions |
-| `motherduck-load-data` | Workflow | Bulk ingestion from files, storage, or external systems |
-| `motherduck-model-data` | Workflow | Analytical schemas and transformation models |
-| `motherduck-manage-guides` | Workflow | Business definitions, reusable context and Guide sharing |
-| `motherduck-share-data` | Workflow | Share audiences, grants, table filters, and refresh policy |
-| `motherduck-create-dive` | Workflow | Creating, editing, designing, publishing, sharing, or embedding Dives |
-| `motherduck-dive-components` | Workflow | Building Dive UIs from a component kit: stat cards, gauges, heatmaps, Sankey, treemaps, timelines, date pickers, brand themes, and custom components |
-| `motherduck-create-flight` | Workflow | Running and scheduling Python jobs on MotherDuck |
-| `motherduck-deploy-blueprints` | Workflow | [Previewing and promoting packages](skills/motherduck-deploy-blueprints/SKILL.md), importing existing resources and recovering deployments |
-| `motherduck-ducklake` | Workflow | DuckLake storage choices and operations |
-| `motherduck-security-governance` | Workflow | Permissions, isolation, Agent Chat data residency, Terraform and Blueprints |
-| `motherduck-pricing-roi` | Workflow | Flight hours, Duckling and AI usage, plan fit and ROI |
-| `motherduck-build-cfa-app` | Use-case | Customer-facing analytics with tenant isolation |
-| `motherduck-build-dashboard` | Use-case | A dashboard's analytical story, metrics, and section queries |
-| `motherduck-build-malleable-dive` | Use-case | A generated Dive: daily briefing with insights to investigate, and question-to-page answers that viewers can rearrange |
-| `motherduck-build-data-pipeline` | Use-case | Recurring ingestion, replay-safe writes and publication |
-| `motherduck-migrate-to-motherduck` | Use-case | Migration, reconciliation, cutover, and rollback |
-| `motherduck-enable-self-serve-analytics` | Use-case | Governed analytics for internal teams |
-| `motherduck-partner-delivery` | Use-case | Repeatable delivery across client engagements |
+| `motherduck-connect` | Utility | Connections, MCP setup, writer concurrency, and read scaling |
+| `motherduck-cli` | Utility | Terminal queries and file-based Dive and Flight work |
+| `motherduck-explore` | Utility | Databases, schemas, shares, and unexpected row counts |
+| `motherduck-query` | Utility | Writing, fixing, and speeding up analytical SQL |
+| `motherduck-duckdb-sql` | Utility | DuckDB syntax, transactions, [trigger queues](skills/motherduck-duckdb-sql/artifacts/trigger_queue_example.py), and version limits |
 
-Browse the [source skills](skills/) or the [machine-readable catalog](skills/catalog.json). For distribution through an agent host, see [loading skills on demand](docs/mcp-integration.md).
+### Load, model, and share
+
+| Skill | Layer | Use it for |
+| --- | --- | --- |
+| `motherduck-load-data` | Workflow | Files, cloud storage, dataframes, and incremental changes |
+| `motherduck-model-data` | Workflow | Analytical schemas and transformation models |
+| `motherduck-manage-guides` | Workflow | Business definitions and reusable context |
+| `motherduck-share-data` | Workflow | Share audiences, grants, table filters, and refresh policy |
+| `motherduck-ducklake` | Workflow | DuckLake storage choices and operations |
+| `motherduck-build-data-pipeline` | Use-case | Recurring ingestion, safe retries, and publication |
+| `motherduck-migrate-to-motherduck` | Use-case | Migration, reconciliation, cutover, and rollback |
+
+### Build dashboards and apps
+
+| Skill | Layer | Use it for |
+| --- | --- | --- |
+| `motherduck-create-dive` | Workflow | Creating, editing, publishing, sharing, and embedding Dives |
+| `motherduck-dive-components` | Workflow | A React component kit for Dives, from stat cards to Sankeys, with brand themes |
+| `motherduck-build-dashboard` | Use-case | A dashboard's story, metrics, and section queries |
+| `motherduck-build-malleable-dive` | Use-case | A daily briefing Dive that answers viewers' questions |
+| `motherduck-build-cfa-app` | Use-case | Customer-facing analytics with tenant isolation |
+
+### Automate, govern, and roll out
+
+| Skill | Layer | Use it for |
+| --- | --- | --- |
+| `motherduck-create-flight` | Workflow | Running, scheduling, and debugging Python jobs |
+| `motherduck-deploy-blueprints` | Workflow | [Previewing and promoting](skills/motherduck-deploy-blueprints/SKILL.md) Flights, Dives, and Guides from Git |
+| `motherduck-rest-api` | Utility | Service accounts, tokens, Ducklings, and embed sessions |
+| `motherduck-security-governance` | Workflow | Permissions, isolation, data residency, and Terraform |
+| `motherduck-pricing-roi` | Workflow | Cost estimates, usage attribution, and ROI |
+| `motherduck-enable-self-serve-analytics` | Use-case | Governed analytics for internal teams |
+| `motherduck-partner-delivery` | Use-case | Repeatable delivery across client projects |
+
+Browse the [source](skills/) or the [machine-readable catalog](skills/catalog.json). Planning a production setup? Start with [who writes, who reads, and who deploys](docs/deployment-planning.md).
+
+## Connect your data
+
+Skills give your agent knowledge. Access to your data comes from a connection you control.
+
+1. **Connect.** Add the [MotherDuck MCP server](https://motherduck.com/docs/key-tasks/ai-and-motherduck/mcp-workflows/mcp-setup/) and sign in with your account. The GitHub Copilot CLI and Google Antigravity plugins include its configuration. The [setup guide](skills/motherduck-connect/references/MCP_SETUP.md) covers other clients. For local DuckDB files, use a native client or the [local MCP server](https://github.com/motherduckdb/mcp-server-motherduck).
+2. **Check the target.** Ask the agent to confirm the organization and find a table you know. It can then search the catalog, read relevant [Guides](https://motherduck.com/docs/key-tasks/guides/), and check column types before it writes SQL.
+3. **Set the scope.** Ask for a read-only review, a local change, or a deployment. The agent works under your account's permissions and follows the connected tool's approval rules. Opening a Dive, reading its data, and triggering a Flight each need their own permission.
+
+Keep credentials out of prompts and committed files. The skills read tokens from environment variables such as `MOTHERDUCK_TOKEN`. Native DuckDB connections they create carry a tag with the skills version, agent name, and model name, which you can see in your query history. The tag contains no prompts or conversation text.
 
 ## Troubleshooting
 
-- **Skill not discovered:** check that it is installed for the agent you are using, reload the agent, and name the skill explicitly.
-- **Hosted MCP signs in but tools fail to load.** Check that the selected account has [an attached database it owns](skills/motherduck-connect/references/MCP_SETUP.md#remote-tools-fail-after-sign-in). A share alone is insufficient.
-- **Live queries fail:** verify the MCP server or database connection and its credentials. Skills provide guidance, not account access.
-- **PostgreSQL-only syntax:** use `motherduck-duckdb-sql`. PostgreSQL wire compatibility does not change the SQL dialect.
+| Problem | Check |
+| --- | --- |
+| The agent doesn't use a skill | Confirm it's installed for that agent, reload the agent, then name the skill in your request. |
+| MCP signs in but its tools fail to load | The account needs [an attached database it owns](skills/motherduck-connect/references/MCP_SETUP.md#remote-tools-fail-after-sign-in). A share alone is insufficient. |
+| Live queries fail | Check the MCP server or database connection and its credentials. Skills don't grant account access. |
+| PostgreSQL syntax fails | MotherDuck runs DuckDB SQL, including over the Postgres endpoint. Ask for `motherduck-duckdb-sql`. |
 
-## Evals
-
-Use the [routing suite](docs/evals.md) to check which skills an agent opens. The [paired benchmark](docs/paired-evals.md) measures whether answers improve with the catalog installed or after a skill edit. Both conditions are scored on the same task outcomes.
-
-Run the [public examples](evals/paired/examples/), the [harder set](evals/paired/hard/) and the grader checks without a login or model calls.
-
-```bash
-uv run scripts/behavior_eval.py --dataset evals/paired/examples validate
-uv run scripts/behavior_eval.py --dataset evals/paired/hard validate
-uv run tests/test_behavior_eval.py
-```
-
-CI checks the fixtures and graders. Live comparisons are opt-in. See [how to add a harder case](docs/paired-evals.md#add-a-harder-case).
+Found a mistake in a skill? [Open an issue](https://github.com/motherduckdb/agent-skills/issues). For your account or data, contact [MotherDuck support](https://motherduck.com/docs/troubleshooting/support/).
 
 ## Contributing
 
-Edit source skills under `skills/`; the `plugins/` directories contain generated packages. See [CONTRIBUTING.md](CONTRIBUTING.md) for checks and package synchronization, [skill authoring](docs/skill-authoring.md) for conventions, and [ARCHITECTURE.md](ARCHITECTURE.md) for catalog rules.
+Edit source skills under `skills/`. The packages under `plugins/` are generated from them.
 
-Releases use the [release process](docs/release-process.md) and `scripts/bump_version.py`; do not edit version numbers by hand.
+- [CONTRIBUTING.md](CONTRIBUTING.md): local checks and package sync
+- [Skill authoring](docs/skill-authoring.md) and [ARCHITECTURE.md](ARCHITECTURE.md): conventions and catalog rules
+- [Routing suite](docs/evals.md): which skills an agent opens for a request
+- [Paired benchmark](docs/paired-evals.md): whether answers improve with the skills installed, with [public](evals/paired/examples/) and [harder](evals/paired/hard/) cases you can validate offline
+- [Loading skills on demand](docs/mcp-integration.md): serving the catalog from your own agent host
+- [Release process](docs/release-process.md): versions are set by `scripts/bump_version.py`
 
-## Resources
-
-- [MotherDuck documentation](https://motherduck.com/docs/)
-- [DuckDB documentation](https://duckdb.org/docs/)
-- [Agent Skills specification](https://agentskills.io)
+Learn more in the [MotherDuck docs](https://motherduck.com/docs/), the [DuckDB docs](https://duckdb.org/docs/), and the [Agent Skills specification](https://agentskills.io).
 
 ## License
 
-[MIT](LICENSE).
+[MIT](LICENSE)
