@@ -2,6 +2,35 @@
 
 Customer-facing release notes for MotherDuck Skills. Each section becomes the GitHub release notes for its tag, and editing a published section updates that release when the change merges to `main`.
 
+## 3.9.3
+
+### Highlights
+
+- **`prompt_jev()` is on by default in every region, including the EU.** The query and governance skills stated that it was off by default in EU regions. It sends input to TypeSafe servers in the US, so an Admin must turn it off to keep text in region. The [governance guidance](https://github.com/motherduckdb/agent-skills/blob/v3.9.3/skills/motherduck-security-governance/references/SECURITY_GOVERNANCE_PLAYBOOK.md) now states this. [#89](https://github.com/motherduckdb/agent-skills/pull/89)
+- **DuckLake data inlining is on by default.** Inserts of up to 10 rows go into the metadata catalog. With a customer-owned bucket, those rows stay in the MotherDuck-managed catalog until they are flushed. The [DuckLake guidance](https://github.com/motherduckdb/agent-skills/blob/v3.9.3/skills/motherduck-ducklake/references/DUCKLAKE_PLAYBOOK.md) explains how to turn inlining off and how to flush. [#90](https://github.com/motherduckdb/agent-skills/pull/90)
+- **Published Dives keep `REQUIRED_DATABASES`.** The Dive guidance allowed deploy scripts to remove the declaration. A Dive without it can work for its author and fail with "Catalog does not exist" for other viewers. [#91](https://github.com/motherduckdb/agent-skills/pull/91)
+
+### Bug Fixes
+
+- The `ST_Transform` example returned wrong coordinates because `EPSG:4326` input is read latitude first. It now passes `always_xy := true`. The [spatial reference](https://github.com/motherduckdb/agent-skills/blob/v3.9.3/skills/motherduck-duckdb-sql/references/SYNTAX_REFERENCE.md) also states that `ST_Distance_Sphere` takes latitude first. [#90](https://github.com/motherduckdb/agent-skills/pull/90)
+- These examples failed and now use the correct form: [#90](https://github.com/motherduckdb/agent-skills/pull/90)
+  - `CREATE SNAPSHOT OF <database>`
+  - `CALL ducklake_flush_inlined_data(...)` with named schema and table arguments
+  - `embedding()` with the model passed by position
+  - `motherduck flight pull` with a Flight ID or app URL
+- `CREATE SNAPSHOT` does not interrupt running queries. The guidance now explains which writes it waits for and why to run it after a load finishes. [#90](https://github.com/motherduckdb/agent-skills/pull/90)
+- Recipients who attached a share can keep querying it for about a minute after it is dropped. The guidance stated that they lose access immediately. [#89](https://github.com/motherduckdb/agent-skills/pull/89)
+- The [Flight guidance](https://github.com/motherduckdb/agent-skills/blob/v3.9.3/skills/motherduck-create-flight/references/FLIGHTS_GUIDE.md) now states that `MD_GET_FLIGHT_LOGS` returns the last 100 lines without `"LIMIT"`, and that `max_runtime_sec` 0 is rejected on Lite and free trials. [#90](https://github.com/motherduckdb/agent-skills/pull/90)
+- Corrected limits and roles: hosted MCP queries return at most 2,000 rows, a share can have 1,000 secure views, and the Builder role can manage service accounts through the REST API. [#90](https://github.com/motherduckdb/agent-skills/pull/90)
+
+### Compatibility
+
+- Skill names are unchanged. If you have data residency requirements, check whether `prompt_jev()` is on in the AI Features settings. [#89](https://github.com/motherduckdb/agent-skills/pull/89)
+- If DuckLake rows must be stored in your own bucket, set `DATA_INLINING_ROW_LIMIT` to 0 and flush the rows that are already inlined. [#90](https://github.com/motherduckdb/agent-skills/pull/90)
+- If a deploy script removes `REQUIRED_DATABASES` from a Dive, keep the declaration and publish the Dive again. [#91](https://github.com/motherduckdb/agent-skills/pull/91)
+- Recalculate coordinates that were created with the earlier `ST_Transform` example. [#90](https://github.com/motherduckdb/agent-skills/pull/90)
+- Flight statuses have no `RUN_STATUS_` prefix on DuckDB 1.5.5 and later clients. Update filters that expect the prefix. [#90](https://github.com/motherduckdb/agent-skills/pull/90)
+
 ## 3.9.2
 
 ### Highlights

@@ -1,6 +1,6 @@
 {
   "name": "motherduck-skills",
-  "version": "3.9.2",
+  "version": "3.9.3",
   "description": "Opinionated MotherDuck skills for AI coding agents.",
   "devDependencies": {
     "typescript": "^6.0.3"

@@ -76,7 +76,7 @@ const clients: ClientConfig[] = [
 ```python
 import duckdb
 
-PARTNER_USER_AGENT = "agent-skills/3.9.2(harness-<harness>;llm-<llm>)"
+PARTNER_USER_AGENT = "agent-skills/3.9.3(harness-<harness>;llm-<llm>)"
 
 
 def provision_client(conn: duckdb.DuckDBPyConnection, slug: str, region: str) -> dict:
